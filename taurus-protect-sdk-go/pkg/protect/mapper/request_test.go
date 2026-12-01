@@ -117,13 +117,13 @@ func TestRequestFromDTO_WithAttributes(t *testing.T) {
 }
 
 func TestSignedRequestFromDTO_WithAttributes(t *testing.T) {
-	attrId := "attr-1"
+	attrID := "attr-1"
 	attrKey := "transaction_hash"
 	attrValue := "0xabc123"
 	attrContentType := "text/plain"
 	dto := openapi.RequestSignedRequest{
 		Attributes: []openapi.TgvalidatordSignedRequestAttribute{
-			{Id: &attrId, Key: &attrKey, Value: &attrValue, ContentType: &attrContentType},
+			{Id: &attrID, Key: &attrKey, Value: &attrValue, ContentType: &attrContentType},
 		},
 	}
 
@@ -132,7 +132,7 @@ func TestSignedRequestFromDTO_WithAttributes(t *testing.T) {
 	if len(got.Attributes) != 1 {
 		t.Fatalf("Attributes length = %v, want 1", len(got.Attributes))
 	}
-	want := model.SignedRequestAttribute{ID: attrId, Key: attrKey, Value: attrValue, ContentType: attrContentType}
+	want := model.SignedRequestAttribute{ID: attrID, Key: attrKey, Value: attrValue, ContentType: attrContentType}
 	if got.Attributes[0] != want {
 		t.Errorf("Attribute = %+v, want %+v", got.Attributes[0], want)
 	}
