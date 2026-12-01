@@ -999,3 +999,28 @@ generated clients of all four SDKs have the field; Java (`AttributeMapper`) and 
 - Close the matching paragraph in `docs/SDK_ALIGNMENT_REPORT.md` when done.
 
 **Depends on:** nothing; independent.
+
+---
+
+## Wallet list filters: add `blockchain` / `network` to Java, then pin them cross-SDK
+
+**What:** Give Java's `WalletService` a way to filter `getWallets` by blockchain and network, then
+add `FILTER_VECTORS` cases for `WalletService_GetWalletsV2` in
+`scripts/pagination-vectors/generate_requests.py`, so all four suites check the filters on the wire.
+
+**Why:** Go (`ListWalletsOptions.Blockchain` / `.Network`), Python (`ListWalletsOptions.blockchain` /
+`.network`) and TypeScript (`ListWalletsOptions.blockchain` / `.network`) send both filters; Java's
+`getWallets` overloads take only `limit`, `offset` and `excludeDisabled`, so a Java caller cannot
+filter wallets by chain at all. The shared list-request vectors cover only the paging options and
+`exclude_disabled` for this operation, so in Python and TypeScript nothing checks that the filters
+reach the request: a dropped line fails no test.
+
+**Context:** Go has its own guard since 2026-12-01: `TestListWalletsSendsEveryFilter` in
+`taurus-protect-sdk-go/pkg/protect/service/list_endpoints_test.go` sends each `ListWalletsOptions`
+filter alone and checks its wire name and that nothing else is sent. A shared vector cannot be
+added before Java has the filters, because every loader fails on an option it cannot map (repo-root
+`CLAUDE.md`, "Pagination (cross-SDK)"). Procedure: `scripts/pagination-vectors/CLAUDE.md`, "Adding
+or changing an operation", step 3; then the adapter rows and counts in all four loaders. Wire names
+from the generated client: `blockchain`, `network`.
+
+**Depends on:** the Java change first (a public API addition, so an overload or an options object).
