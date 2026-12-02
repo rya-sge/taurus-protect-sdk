@@ -46,6 +46,10 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
+          # Keep ~/.m2 between runs: Maven Central rate-limits (HTTP 429) runners that
+          # download every plugin and dependency on each job.
+          cache: maven
+          cache-dependency-path: taurus-protect-sdk-java/**/pom.xml
       - run: mvn -B test
 
   # Static analysis and the docs check: once, on the newest JDK.
@@ -64,6 +68,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
+          # Keep ~/.m2 between runs: Maven Central rate-limits (HTTP 429) runners that
+          # download every plugin and dependency on each job.
+          cache: maven
+          cache-dependency-path: taurus-protect-sdk-java/**/pom.xml
       # The checks run on the client module alone, so the generated modules must be installed
       # first; same flags as `./build.sh install`.
       - run: mvn -B install -DskipTests -Dspotbugs.skip=true -Dpmd.skip=true -Dcheckstyle.skip=true
