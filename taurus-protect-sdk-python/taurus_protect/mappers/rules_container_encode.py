@@ -151,9 +151,20 @@ def _tx_rules_to_proto(r: TransactionRules) -> Any:
     return m
 
 
+# The six RuleSourceType values this SDK can encode. Any (0) and AnyExchange (3) carry no
+# payload; the other four carry the matching sub-message.
+_KNOWN_RULE_SOURCE_TYPES = frozenset(range(6))
+
+
 def _rule_source_to_bytes(s: RuleSource) -> bytes:
     if s.raw:
         return s.raw
+    # A type this SDK does not model has no defined payload encoding. Emitting it as a bare
+    # {type} would drop the payload -- an address restriction vanishing from a container
+    # that is then signed -- so refuse it, as Go and TypeScript do. A source decoded from
+    # the wire with such a type keeps its bytes in ``raw`` and never reaches this point.
+    if s.type not in _KNOWN_RULE_SOURCE_TYPES:
+        raise ValueError(f"unknown rule source type {s.type}: it can only be encoded from its raw bytes")
     m = pb.RuleSource(type=s.type)
     if s.type == pb.RuleSource.RuleSourceInternalWallet and s.internal_wallet is not None:
         m.payload = pb.RuleSourceInternalWallet(path=s.internal_wallet.path or "").SerializeToString()

@@ -237,7 +237,7 @@ behaviour into a shared vector gate.
 ## 3. Promote the rich-container fixture to a shared vector
 
 **What:** Move the hand-built "rich container" fixture out of the four round-trip suites
-into `scripts/resources/`, the way the nine lossless vectors now are, and assert its
+into `scripts/resources/`, the way the lossless vectors now are, and assert its
 encoded bytes are identical across SDKs.
 
 **Why:** It is the most complex container the suites build — users, groups, thresholds,
@@ -588,33 +588,6 @@ documented in all four `docs/AUTHENTICATION.md` and on Go's `Client.RulesCache()
 **Depends on:** confirming validatord's role model for `GetRules`. If it is not role-gated,
 per-credential keying becomes safe and this can proceed; if it is, any scheme must keep
 per-user authorization off the address-verification path.
-
----
-
-## Two encoder outliers in the governance RuleSource path
-
-**What:** (a) Java `RulesContainerMapper.ruleSourceToBytes` treats any non-null `raw` as a
-verbatim passthrough; (b) Python `_rule_source_to_bytes` is an if/elif chain with no final
-`else`.
-
-**Why:** (a) An empty-but-non-null `raw` makes Java emit an empty source cell, which decodes
-as `RuleSourceAny` — "match any source" — silently widening a whitelisting rule in a container
-that is then signed. (b) A source whose `type` this SDK does not model serialises as a bare
-`{type: N}` with its payload dropped, so an address restriction vanishes from a signed
-container.
-
-**Context:** Go (`len(s.Raw) > 0`), TypeScript (`s.raw !== undefined && s.raw.length > 0`) and
-Python (`if s.raw:`) all require non-empty before the passthrough; Java alone checks only
-non-null. On the encoder side Go returns `unknown rule source type %d` and TypeScript throws;
-Python does neither. Neither defect is reachable by `governance-cell-vectors.json`, which is
-canonical-by-construction (all 39 vectors were produced by the Go encoder), so a new
-non-canonical vector in `governance-lossless-vectors.json` is the place to pin the fix —
-`explicit_empty_payload_noncanonical` is the worked example, and the count constant must be
-bumped in all four loaders in lockstep.
-
-**Depends on:** coordinate with the lossless guard added to `ruleSourceFromBytes` in Go, Python
-and TypeScript — the same functions are involved, so do both in one pass rather than touching
-them twice.
 
 ---
 

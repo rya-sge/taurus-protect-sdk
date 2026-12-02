@@ -12,7 +12,7 @@ suite, by `build.sh`, or by a script at the repo root:
 | Gate | File / command | Covers | Enforced |
 |---|---|---|---|
 | Cell wire parity | `scripts/resources/governance-cell-vectors.json` (39 vectors) | Each typed `RuleCell` encodes to exact recorded bytes and decodes back | all 4 unit suites |
-| Lossless / non-canonical parity | `scripts/resources/governance-lossless-vectors.json` (8 vectors) | Schema-newer and deliberately non-canonical wire forms survive a round trip | all 4 unit suites |
+| Lossless / non-canonical parity | `scripts/resources/governance-lossless-vectors.json` (11 vectors) | Schema-newer and deliberately non-canonical wire forms survive a round trip | all 4 unit suites |
 | Authorization-error parsing | `scripts/resources/authorization-error-vectors.json` (8 vectors) | The 403 role-list parser agrees on every server wording | all 4 unit suites |
 | Verification behaviour | `scripts/resources/verification-behaviour-vectors.json` (`rule_key` 12, `hash_coverage` 8, `contains_hash` 7, `memo_key` 8, **`legacy_hash` 7**, **`rule_tier_candidates` 5**) | The verification primitives: which `(blockchain, network)` selects the rules, hash coverage, memo-key injectivity, **which payload step 6 parses**, **which rule tiers apply when the network is unsigned** | all 4 unit suites |
 | Signed fixtures | `scripts/resources/verification-signed-fixtures.json` (10 SuperAdmin + 8 group vectors) | Both thresholds count DISTINCT SIGNING KEYS, not signature entries | all 4 unit suites |

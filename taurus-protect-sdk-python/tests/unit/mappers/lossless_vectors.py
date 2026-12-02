@@ -22,7 +22,7 @@ VECTORS_PATH = (
 
 # Asserted so a vector added to the shared file without being consumed here fails
 # loudly instead of being silently ignored by this SDK.
-VECTOR_COUNT = 9
+VECTOR_COUNT = 11
 
 
 def load_lossless_vectors() -> List[Dict[str, str]]:

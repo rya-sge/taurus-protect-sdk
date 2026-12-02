@@ -28,7 +28,7 @@ final class LosslessVectors {
      * Asserted so a vector added to the shared file without being consumed here fails
      * loudly instead of being silently ignored by this SDK.
      */
-    static final int VECTOR_COUNT = 9;
+    static final int VECTOR_COUNT = 11;
 
     private static final String[] CANDIDATES = {
             "../../scripts/resources/governance-lossless-vectors.json", // from client/

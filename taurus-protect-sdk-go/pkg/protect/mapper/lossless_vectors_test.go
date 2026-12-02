@@ -27,7 +27,7 @@ type losslessVector struct {
 
 // losslessVectorCount is asserted so a vector added to the shared file without being
 // consumed here fails loudly instead of being silently ignored by this SDK.
-const losslessVectorCount = 9
+const losslessVectorCount = 11
 
 func loadLosslessVectors(t *testing.T) []losslessVector {
 	t.Helper()

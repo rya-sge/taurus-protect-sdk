@@ -43,5 +43,15 @@
     "description": "RuleSource with an explicitly-present zero-length payload (non-canonical; re-encodes to 0801)",
     "scenario": "explicit_empty_payload_noncanonical",
     "wire_base64": "CAESAA=="
+  },
+  {
+    "description": "RuleSource of a type no SDK models (9), no payload: kept verbatim",
+    "scenario": "rule_source_lossless",
+    "wire_base64": "CAk="
+  },
+  {
+    "description": "RuleSource of a type no SDK models (9) with a payload: payload kept verbatim",
+    "scenario": "rule_source_lossless",
+    "wire_base64": "CAkSBQoDYWJj"
   }
 ]

@@ -76,6 +76,13 @@ Changes since 1.0.0 (commit `1bbce52`).
 
 ### Fixed
 
+- **Java, Python:** encoding a governance rules container could silently weaken a whitelisting
+  rule before it is signed. Java encoded a source with an empty (non-null) `raw` as an empty
+  cell, which reads as "match any source"; Python encoded a source of a type it does not model
+  without its payload, dropping the restriction. Java now ignores an empty `raw`, as the other
+  three SDKs do, and Java and Python refuse a typed source of an unknown type, as Go and
+  TypeScript do. A source decoded from the wire keeps its exact bytes, pinned by two new vectors
+  in `scripts/resources/governance-lossless-vectors.json`.
 - **Go, TypeScript:** listing addresses right after creating one no longer fails. Address creation
   is asynchronous, so a page can hold an address whose string is not generated yet; Go's
   `ListAddresses` and `AssetService.GetAssetAddresses`, and TypeScript's

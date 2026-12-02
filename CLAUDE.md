@@ -162,7 +162,7 @@ at [`docs/SDK_ALIGNMENT_REPORT.md`](docs/SDK_ALIGNMENT_REPORT.md).
 | Gate | File / command |
 |---|---|
 | Cell wire parity (39 vectors) | `scripts/resources/governance-cell-vectors.json` |
-| Lossless / non-canonical parity (9 vectors) | `scripts/resources/governance-lossless-vectors.json` |
+| Lossless / non-canonical parity (11 vectors) | `scripts/resources/governance-lossless-vectors.json` |
 | Authorization-error parsing (8 vectors) | `scripts/resources/authorization-error-vectors.json` |
 | **Verification behaviour (35 vectors)** | `scripts/resources/verification-behaviour-vectors.json` |
 | **Signed fixtures — both thresholds (10 SuperAdmin + 8 group vectors)** | `scripts/resources/verification-signed-fixtures.json` |
@@ -1369,7 +1369,7 @@ Shared invariants (identical in all four SDKs — keep them so):
 
 **Cross-SDK parity vectors beyond the golden-vectors file.** `governance-cell-vectors.json` covers
 *canonical* cell encodings only — every one of its 39 vectors was produced by Go, so it is blind to
-anything a decoder might silently rewrite. Seven further scenarios (9 vectors) are pinned by
+anything a decoder might silently rewrite. Eight further scenarios (11 vectors) are pinned by
 `scripts/resources/governance-lossless-vectors.json`, loaded by all four round-trip suites
 (`rule_cell_codec_lossless_test.go`, `test_rules_container_roundtrip.py`,
 `rules-container-roundtrip.test.ts`, `RulesContainerRoundtripTest.java`):
@@ -1383,6 +1383,7 @@ anything a decoder might silently rewrite. Seven further scenarios (9 vectors) a
 | a non-UTF-8 `RuleStringEqual` cell + a truncated `RuleFiatAmount` | one bad cell aborting the whole container |
 | an empty payload on a payload-carrying `RuleSource` arm | a decoder materializing a default sub-message, so the variant reads as an empty wallet instead of unset |
 | an explicitly-present zero-length payload (`08011200`) | a non-canonical source re-encoded to `0801`, dropping two bytes of a signed container; only the decode → re-encode → byte-compare guard sees it |
+| a `RuleSource` of a type no SDK models (9), without and with a payload | a decoder that hands such a source to the encoder: every encoder now REFUSES a typed source of an unknown type (emitting `{type}` alone would drop its payload), so the decoder must keep it raw first — Java's did not, and threw |
 
 Non-canonical cases cannot be produced by the Go encoder, which is why they are a separate file from
 the cell-vector gate. To add one: build the bytes with the Python protobuf runtime (it emits

@@ -156,7 +156,7 @@ describe('rules container round-trip', () => {
 });
 
 // A whitelisting RuleSource this SDK cannot fully represent keeps its exact wire bytes.
-// The same three base64 vectors are asserted in all four SDKs.
+// The shared rule_source_lossless vectors are asserted in all four SDKs.
 describe("RuleSource lossless guards", () => {
   // The vectors are loaded INSIDE the test, not in the describe body: a load at
   // collection time turns a missing shared file into "suite failed to run", which drops

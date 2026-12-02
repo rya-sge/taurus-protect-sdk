@@ -412,7 +412,7 @@ class RulesContainerRoundtripTest {
     }
 
     // A whitelisting RuleSource this SDK cannot fully represent keeps its exact wire
-    // bytes. The same three base64 vectors are asserted in all four SDKs.
+    // bytes. The shared rule_source_lossless vectors are asserted in all four SDKs.
     @Test
     void ruleSourcePreservesUnrepresentableVerbatim() {
         Map<String, String> cases = new LinkedHashMap<String, String>();
@@ -432,6 +432,41 @@ class RulesContainerRoundtripTest {
             assertArrayEquals(data, M.ruleSourceToBytes(src).toByteArray(),
                     e.getKey() + ": not re-emitted verbatim");
         }
+    }
+
+    // An EMPTY raw is not a verbatim source. Java emitted it as an empty cell, which decodes
+    // as RuleSourceAny ("match any source"), dropping the typed restriction beside it from a
+    // container that is then signed. Go, Python and TypeScript ignore an empty raw.
+    @Test
+    void emptyRawDoesNotReplaceTheTypedSource() {
+        com.taurushq.sdk.protect.client.model.rulescontainer.RuleSourceInternalAddress address =
+                new com.taurushq.sdk.protect.client.model.rulescontainer.RuleSourceInternalAddress();
+        address.setAddress("0xabc");
+        address.setPath("m/44'/60'/0'");
+        com.taurushq.sdk.protect.client.model.rulescontainer.RuleSource typed =
+                new com.taurushq.sdk.protect.client.model.rulescontainer.RuleSource();
+        typed.setType(com.taurushq.sdk.protect.client.model.rulescontainer.RuleSourceType.RuleSourceInternalAddress);
+        typed.setInternalAddress(address);
+        ByteString expected = M.ruleSourceToBytes(typed);
+
+        typed.setRaw(ByteString.EMPTY);
+        ByteString encoded = M.ruleSourceToBytes(typed);
+
+        assertEquals(expected, encoded);
+        assertEquals(com.taurushq.sdk.protect.client.model.rulescontainer.RuleSourceType.RuleSourceInternalAddress,
+                M.ruleSourceFromBytes(encoded).getType());
+    }
+
+    // A type this SDK does not model has no defined payload encoding; emitting it without its
+    // payload would drop a restriction. Refused, as in Go and TypeScript. A decoded one keeps
+    // its bytes in raw (ruleSourcePreservesUnrepresentableVerbatim) and never gets here.
+    @Test
+    void unrecognizedTypeWithoutRawIsRefused() {
+        com.taurushq.sdk.protect.client.model.rulescontainer.RuleSource unknown =
+                new com.taurushq.sdk.protect.client.model.rulescontainer.RuleSource();
+        unknown.setType(com.taurushq.sdk.protect.client.model.rulescontainer.RuleSourceType.UNRECOGNIZED);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> M.ruleSourceToBytes(unknown));
     }
 
     // Enum values newer than this SDK keep their numbers across a decode/encode round
