@@ -192,8 +192,7 @@ describe("Integration: Client Lifecycle", () => {
       // Verify client has expected high-level services
       expect(client.wallets).toBeDefined();
       expect(client.health).toBeDefined();
-      // Note: blockchainApi is available, but BlockchainService is not yet implemented
-      expect(client.blockchainApi).toBeDefined();
+      expect(client.blockchains).toBeDefined();
       expect(client.tags).toBeDefined();
       expect(client.statistics).toBeDefined();
       console.log("Client has all expected high-level service properties");

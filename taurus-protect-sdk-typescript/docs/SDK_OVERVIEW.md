@@ -74,10 +74,11 @@ The `ProtectClient` class is the main entry point that developers interact with.
 - **Configuration Validation** - Validates host URL, API credentials at creation time
 
 **Key Properties:**
-- 60 low-level API accessors (e.g., `walletsApi`, `addressesApi`); `governanceRulesApi` is
-  deliberately not among them, so governance reads stay signature-verified
+- 19 low-level API accessors, only for endpoints no service wraps (authentication, SCIM,
+  Steward, chain-specific requests); every other generated API is private, so no caller can
+  skip the mapping and verification its service performs (see "Raw API access" below)
 - 38 high-level service getters (e.g., `wallets`, `addresses`), plus 5 on the `taurusNetwork` namespace
-- TaurusNetwork namespace for low-level Taurus Network API access
+- TaurusNetwork namespace for the Taurus-NETWORK services
 - Additional service classes in `src/services/` available for direct instantiation
 
 ### Services Layer
@@ -215,7 +216,7 @@ All APIs and services are lazily initialized on first access:
 get wallets(): WalletService {
   this.ensureOpen();
   if (!this._walletService) {
-    this._walletService = new WalletService(this.walletsApi);
+    this._walletService = new WalletService(this.raw(WalletsApi));
   }
   return this._walletService;
 }
@@ -255,13 +256,12 @@ try {
 
 ### 5. TaurusNetwork Namespace Pattern
 
-TaurusNetwork APIs are grouped under a namespace:
+The Taurus-NETWORK services are grouped under a namespace:
 
 ```typescript
-// Access via namespace (low-level API access)
-const participants = await client.taurusNetwork.participantApi.getAllParticipants();
-const pledges = await client.taurusNetwork.pledgeApi.getAllPledges();
-const offers = await client.taurusNetwork.lendingApi.getAllLendingOffers();
+const participants = await client.taurusNetwork.participants.list();
+const { pledges } = await client.taurusNetwork.pledges.list();
+const offers = await client.taurusNetwork.lending.listLendingOffers();
 ```
 
 ## Build and Development
@@ -375,20 +375,27 @@ These services are accessible directly as getters on `ProtectClient`:
 
 ### TaurusNetwork Services
 
-The `taurusNetwork` namespace exposes both high-level services and the generated APIs:
-
-| High-level service | Low-level API |
-|---|---|
-| `taurusNetwork.participants` | `taurusNetwork.participantApi` |
-| `taurusNetwork.pledges` | `taurusNetwork.pledgeApi` |
-| `taurusNetwork.lending` | `taurusNetwork.lendingApi` |
-| `taurusNetwork.settlements` | `taurusNetwork.settlementApi` |
-| `taurusNetwork.sharing` | `taurusNetwork.sharedAddressAssetApi` |
+The `taurusNetwork` namespace exposes five services: `taurusNetwork.participants`,
+`.pledges`, `.lending`, `.settlements` and `.sharing`. Its generated APIs are private.
 
 Every service class in `src/services/` has a `ProtectClient` getter — an earlier version of
 this document listed twelve as having none, which was wrong in both directions: the getters
 exist, and the suggested workaround (reach for `client.businessRulesApi` instead) skipped
 the DTO mapping and, on the security paths, the signature verification the services perform.
+
+### Raw API access
+
+Since 1.1.0 only the generated APIs that no service wraps keep a public accessor:
+`authenticationApi`, `authenticationHMACApi`, `authenticationOIDCApi`,
+`authenticationSAMLApi`, `scimApi`, `stewardApi` and the 13 chain-specific request APIs
+(`requestsADAApi` … `requestsXTZApi`). The other 42 (37 on the client, 5 on the
+`taurusNetwork` namespace) were removed: each has a service beside it, and a raw call
+skipped what the service does. The raw governance API returned an unverified rules container
+and accepted an arbitrary base64 blob on write; the raw address-whitelisting API returned an
+unverified destination; the raw address, request, price and asset APIs returned addresses,
+request metadata and prices nothing had checked. Go keeps its generated client under
+`internal/`, Python under `_internal`, and Java removed `getOpenApiClient()` for the same
+reason. Internally the client reaches them through one private `raw(ApiClass)` accessor.
 
 ## Related Documentation
 

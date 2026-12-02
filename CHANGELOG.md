@@ -21,6 +21,15 @@ Changes since 1.0.0 (commit `1bbce52`).
   `@taurushq/protect-sdk/dist/internal/openapi/apis/GovernanceRulesApi`, fails with
   `ERR_PACKAGE_PATH_NOT_EXPORTED`: those files are the generated client, which returns unverified
   data.
+- **TypeScript:** 42 raw generated-API getters are removed: 37 on `ProtectClient`
+  (`walletsApi`, `addressesApi`, `requestsApi`, `pricesApi`, `assetsApi`, …) and the 5 on
+  `client.taurusNetwork` (`participantApi`, `pledgeApi`, `lendingApi`, `settlementApi`,
+  `sharedAddressAssetApi`). Each has a service beside it that maps the data and, on the security
+  paths, verifies it; a raw call skipped both, returning addresses, request metadata and prices
+  nothing had checked. Use the services (`client.wallets`, `client.taurusNetwork.participants`,
+  …). The 19 getters for endpoints no service wraps stay: authentication, SCIM, Steward and the
+  chain-specific request APIs. See `taurus-protect-sdk-typescript/docs/SDK_OVERVIEW.md`,
+  "Raw API access".
 - **Java:** `ProtectClient.getOpenApiClient()` is removed. It gave access to the generated client,
   which skips every verification the services perform (for example, reading the governance rules
   without checking the SuperAdmin signatures). Use the services instead; see

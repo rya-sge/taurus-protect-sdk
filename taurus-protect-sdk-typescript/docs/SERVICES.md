@@ -40,22 +40,14 @@ The SDK provides 44 high-level services (39 on `ProtectClient` plus 5 on the `ta
 
 ### Low-Level API Access
 
-Every feature also has a low-level OpenAPI-generated API on the client (`client.<name>Api`),
-useful for endpoints or parameters the high-level service does not surface. There is no
-longer any feature reachable *only* through a low-level API — all 44 services have
-high-level getters.
+Only the generated APIs that no service wraps keep a public accessor on the client:
+`authenticationApi`, `authenticationHMACApi`, `authenticationOIDCApi`, `authenticationSAMLApi`,
+`scimApi`, `stewardApi` and the chain-specific request APIs (`requestsADAApi` …
+`requestsXTZApi`). They return the generated DTOs as received. Every other generated API is
+private since 1.1.0, because each has a service beside it that maps and, on the security
+paths, verifies; a raw call skipped both.
 
-### TaurusNetwork APIs
-
-TaurusNetwork provides low-level API access for Taurus Network operations. Use the OpenAPI-generated APIs directly.
-
-| API | Access | Purpose |
-|-----|--------|---------|
-| [TaurusNetworkParticipantApi](#taurusnetworkparticipantapi) | `client.taurusNetwork.participantApi` | Participant management |
-| [TaurusNetworkPledgeApi](#taurusnetworkpledgeapi) | `client.taurusNetwork.pledgeApi` | Pledge lifecycle operations |
-| [TaurusNetworkLendingApi](#taurusnetworklendingapi) | `client.taurusNetwork.lendingApi` | Lending offers and agreements |
-| [TaurusNetworkSettlementApi](#taurusnetworksettlementapi) | `client.taurusNetwork.settlementApi` | Settlement operations |
-| [TaurusNetworkSharedAddressAssetApi](#taurusnetworksharedaddressassetapi) | `client.taurusNetwork.sharedAddressAssetApi` | Address and asset sharing |
+The Taurus-NETWORK services are listed under [Taurus-NETWORK Services](#taurus-network-services).
 
 ---
 
@@ -1118,7 +1110,7 @@ delete(webhookId: string): Promise<void>
 
 **Location:** `src/services/webhook-call-service.ts`
 
-> **Note:** This service does not have a client getter on `ProtectClient`. Use the low-level API via `client.webhookCallsApi` or instantiate `WebhookCallService` directly.
+**Access:** `client.webhookCalls`
 
 ### Methods
 
@@ -2030,446 +2022,171 @@ for (const reward of page.items) {
 
 ---
 
-## TaurusNetwork APIs
+## Taurus-NETWORK Services
 
-TaurusNetwork provides low-level API access through a namespace pattern. These are OpenAPI-generated APIs for direct control over API calls.
+The five Taurus-NETWORK services live on the `client.taurusNetwork` namespace. Their generated
+APIs (`TaurusNetworkParticipantApi` and the others) are private since 1.1.0: the services map the
+DTOs, and the pledge-action approval verifies before it signs.
 
-```typescript
-// Access TaurusNetwork APIs
-client.taurusNetwork.participantApi
-client.taurusNetwork.pledgeApi
-client.taurusNetwork.lendingApi
-client.taurusNetwork.settlementApi
-client.taurusNetwork.sharedAddressAssetApi
-```
-
-**Note:** TaurusNetwork currently provides only low-level API access. The examples below show how to use these APIs directly.
-
----
-
-## TaurusNetworkParticipantApi
-
-**Purpose:** Low-level API for Taurus Network participant management.
-
-**Access:** `client.taurusNetwork.participantApi`
-
-### Methods
-
-#### getMyParticipant
-
-Retrieves the current participant with settings.
-
-```typescript
-getMyParticipant(): Promise<TgvalidatordGetMyParticipantReply>
-```
-
-**Example:**
-```typescript
-const response = await client.taurusNetwork.participantApi.getMyParticipant();
-const myParticipant = response.result;
-console.log(`My participant: ${myParticipant?.participant?.name}`);
-console.log(`Settings: ${JSON.stringify(myParticipant?.settings)}`);
-```
-
-#### getParticipant
-
-Retrieves a participant by ID.
-
-```typescript
-getParticipant(params: { participantId: string; includeTotalPledgesValuation?: boolean }): Promise<TgvalidatordGetParticipantReply>
-```
-
-**Example:**
-```typescript
-const response = await client.taurusNetwork.participantApi.getParticipant({
-  participantId: 'participant-id',
-  includeTotalPledgesValuation: true,
-});
-const participant = response.result?.participant;
-console.log(`Outgoing pledges: ${participant?.outgoingTotalPledgesValuationBaseCurrency}`);
-```
-
-#### getAllParticipants
-
-Lists visible participants.
-
-```typescript
-getAllParticipants(params?: { includeTotalPledgesValuation?: boolean }): Promise<TgvalidatordGetAllParticipantsReply>
-```
-
-**Example:**
-```typescript
-const response = await client.taurusNetwork.participantApi.getAllParticipants();
-const participants = response.result?.participants ?? [];
-for (const p of participants) {
-  console.log(`${p.name}: ${p.country}`);
-}
-```
-
-### Key Response Types
-
-- `TgvalidatordGetMyParticipantReply` - Contains result with participant and settings
-- `TgvalidatordGetParticipantReply` - Contains result with participant details
-- `TgvalidatordGetAllParticipantsReply` - Contains result with participants array
+| Service | Access | Purpose |
+|---------|--------|---------|
+| [ParticipantService](#participantservice) | `client.taurusNetwork.participants` | Taurus-NETWORK participants |
+| [PledgeService](#pledgeservice) | `client.taurusNetwork.pledges` | Pledge lifecycle |
+| [LendingService](#lendingservice) | `client.taurusNetwork.lending` | Lending offers and lending agreements, including agreements pending approval and their attachments |
+| [SettlementService](#settlementservice) | `client.taurusNetwork.settlements` | Settlements between Taurus-NETWORK participants |
+| [SharingService](#sharingservice) | `client.taurusNetwork.sharing` | Sharing addresses and whitelisted assets with other participants |
 
 ---
 
-## TaurusNetworkPledgeApi
+## ParticipantService
 
-**Purpose:** Low-level API for Taurus Network pledge lifecycle operations.
+**Purpose:** Taurus-NETWORK participants: your own participant, the participants visible to you, and participant attributes.
 
-**Access:** `client.taurusNetwork.pledgeApi`
+**Access:** `client.taurusNetwork.participants`
+
+**Location:** `src/services/taurus-network/participant-service.ts`
 
 ### Methods
 
-#### getPledge
-
-Retrieves a pledge by ID.
-
 ```typescript
-getPledge(params: { pledgeId: string }): Promise<TgvalidatordGetPledgeReply>
+createParticipantAttribute(participantId: string, request: CreateParticipantAttributeRequest): Promise<void>
+deleteParticipantAttribute(participantId: string, attributeId: string): Promise<void>
+get(participantId: string, options?: GetParticipantOptions): Promise<Participant>
+getMyParticipant(): Promise<MyParticipant>
+list(options?: ListParticipantsOptions): Promise<Participant[]>
 ```
 
 **Example:**
 ```typescript
-const response = await client.taurusNetwork.pledgeApi.getPledge({ pledgeId: 'pledge-id' });
-const pledge = response.result?.pledge;
-console.log(`Pledge amount: ${pledge?.pledgedAmount}`);
+const me = await client.taurusNetwork.participants.getMyParticipant();
+console.log(me.participant?.name);
+
+const participants = await client.taurusNetwork.participants.list();
 ```
 
-#### getAllPledges
+---
 
-Lists pledges with filtering.
+## PledgeService
+
+**Purpose:** Pledge lifecycle: create, update, collateral, withdrawals, and the pledge actions approvers sign.
+
+**Access:** `client.taurusNetwork.pledges`
+
+**Location:** `src/services/taurus-network/pledge-service.ts`
+
+### Methods
 
 ```typescript
-getAllPledges(params?: {
-  ownerParticipantId?: string;
-  targetParticipantId?: string;
-  sharedAddressIds?: string[];
-  currencyId?: string;
-  statuses?: string[];
-  pageSize?: number;
-}): Promise<TgvalidatordGetAllPledgesReply>
+addCollateral(pledgeId: string, request: AddPledgeCollateralRequest): Promise<AddCollateralResult>
+approvePledgeActions(actions: PledgeAction[], privateKey: KeyObject, comment?: string): Promise<number>
+createPledge(request: CreatePledgeRequest): Promise<CreatePledgeResult>
+get(pledgeId: string): Promise<Pledge>
+initiateWithdrawPledge(pledgeId: string, request: InitiateWithdrawPledgeRequest): Promise<WithdrawPledgeResult>
+list(options?: ListPledgesOptions): Promise<{ pledges: Pledge[]; pagination: CursorPage; }>
+listPledgeActions(options?: ListPledgeActionsOptions): Promise<{ actions: PledgeAction[]; pagination: CursorPage; }>
+listPledgeActionsForApproval(options?: ListPledgeActionsForApprovalOptions): Promise<{ actions: PledgeAction[]; pagination: CursorPage; }>
+listPledgeWithdrawals(options?: ListPledgeWithdrawalsOptions): Promise<{ withdrawals: PledgeWithdrawal[]; pagination: CursorPage; }>
+rejectPledge(pledgeId: string, request: RejectPledgeRequest): Promise<void>
+rejectPledgeActions(request: RejectPledgeActionsRequest): Promise<void>
+unpledge(pledgeId: string): Promise<UnpledgeResult>
+updatePledge(pledgeId: string, request: UpdatePledgeRequest): Promise<void>
+withdrawPledge(pledgeId: string, request: WithdrawPledgeRequest): Promise<WithdrawPledgeResult>
 ```
 
 **Example:**
 ```typescript
-const response = await client.taurusNetwork.pledgeApi.getAllPledges({
-  statuses: ['ACTIVE'],
-  pageSize: 50,
-});
-const pledges = response.result?.pledges ?? [];
+const { pledges } = await client.taurusNetwork.pledges.list({ pageSize: 50 });
 for (const pledge of pledges) {
   console.log(`${pledge.id}: ${pledge.status}`);
 }
 ```
 
-#### createPledge
-
-Creates a new pledge.
-
-```typescript
-createPledge(params: { body: TgvalidatordCreatePledgeRequest }): Promise<TgvalidatordCreatePledgeReply>
-```
-
-**Example:**
-```typescript
-const response = await client.taurusNetwork.pledgeApi.createPledge({
-  body: {
-    sharedAddressId: '123',
-    currencyId: 'ETH',
-    amount: '1000000000000000000',
-    pledgeType: 'PLEDGEE_WITHDRAWALS_RIGHTS',
-  },
-});
-console.log(`Created pledge: ${response.result?.pledgeAction?.pledgeId}`);
-```
-
-#### getAllPledgeActions
-
-Lists pledge actions.
-
-```typescript
-getAllPledgeActions(params?: { pageSize?: number }): Promise<TgvalidatordGetAllPledgeActionsReply>
-```
-
-#### getAllPledgeActionsForApproval
-
-Lists pledge actions pending approval.
-
-```typescript
-getAllPledgeActionsForApproval(params?: { pageSize?: number }): Promise<TgvalidatordGetAllPledgeActionsForApprovalReply>
-```
-
-### Key Response Types
-
-- `TgvalidatordGetPledgeReply` - Contains result with pledge details
-- `TgvalidatordGetAllPledgesReply` - Contains result with pledges array and pagination
-- `TgvalidatordCreatePledgeReply` - Contains result with created pledge action
-
 ---
 
-## TaurusNetworkLendingApi
+## LendingService
 
-**Purpose:** Low-level API for lending offers and agreements in the Taurus Network.
+**Purpose:** Lending offers and lending agreements, including agreements pending approval and their attachments.
 
-**Access:** `client.taurusNetwork.lendingApi`
+**Access:** `client.taurusNetwork.lending`
+
+**Location:** `src/services/taurus-network/lending-service.ts`
 
 ### Methods
 
-#### getAllLendingOffers
-
-Lists lending offers.
-
 ```typescript
-getAllLendingOffers(params?: { pageSize?: number }): Promise<TgvalidatordGetAllLendingOffersReply>
+cancelLendingAgreement(lendingAgreementId: string): Promise<void>
+createLendingAgreement(request: CreateLendingAgreementRequest): Promise<string>
+createLendingAgreementAttachment(lendingAgreementId: string, request: CreateLendingAgreementAttachmentRequest): Promise<string>
+createLendingOffer(request: CreateLendingOfferRequest): Promise<string>
+deleteLendingOffer(offerId: string): Promise<void>
+deleteLendingOffers(): Promise<void>
+getLendingAgreement(lendingAgreementId: string): Promise<LendingAgreement>
+getLendingOffer(offerId: string): Promise<LendingOffer>
+listLendingAgreementAttachments(lendingAgreementId: string): Promise<LendingAgreementAttachment[]>
+listLendingAgreements(options?: ListLendingAgreementsOptions): Promise<{ agreements: LendingAgreement[]; pagination: CursorPage; }>
+listLendingAgreementsForApproval(options?: ListLendingAgreementsForApprovalOptions): Promise<{ agreements: LendingAgreement[]; pagination: CursorPage; }>
+listLendingOffers(options?: ListLendingOffersOptions): Promise<{ offers: LendingOffer[]; pagination: CursorPage; }>
+repayLendingAgreement(lendingAgreementId: string, request: RepayLendingAgreementRequest): Promise<void>
+updateLendingAgreement(lendingAgreementId: string, request: UpdateLendingAgreementRequest): Promise<void>
 ```
 
 **Example:**
 ```typescript
-const response = await client.taurusNetwork.lendingApi.getAllLendingOffers({ pageSize: 50 });
-const offers = response.result?.lendingOffers ?? [];
-for (const offer of offers) {
-  console.log(`${offer.id}: ${offer.annualPercentageYieldMainUnit} APY`);
-}
+const { offers } = await client.taurusNetwork.lending.listLendingOffers();
+const { agreements } = await client.taurusNetwork.lending.listLendingAgreements();
 ```
-
-#### getLendingOffer
-
-Gets a specific lending offer.
-
-```typescript
-getLendingOffer(params: { lendingOfferId: string }): Promise<TgvalidatordGetLendingOfferReply>
-```
-
-#### createLendingOffer
-
-Creates a new lending offer.
-
-```typescript
-createLendingOffer(params: { body: TgvalidatordCreateLendingOfferRequest }): Promise<TgvalidatordCreateLendingOfferReply>
-```
-
-**Example:**
-```typescript
-const response = await client.taurusNetwork.lendingApi.createLendingOffer({
-  body: {
-    currencyId: 'ETH',
-    amount: '10000000000000000000',
-    annualPercentageYield: '500',
-    duration: 'P30D',
-  },
-});
-console.log(`Created offer: ${response.result?.lendingOffer?.id}`);
-```
-
-#### getAllLendingAgreements
-
-Lists lending agreements.
-
-```typescript
-getAllLendingAgreements(params?: { pageSize?: number }): Promise<TgvalidatordGetAllLendingAgreementsReply>
-```
-
-**Example:**
-```typescript
-const response = await client.taurusNetwork.lendingApi.getAllLendingAgreements({ pageSize: 50 });
-const agreements = response.result?.lendingAgreements ?? [];
-console.log(`Found ${agreements.length} agreements`);
-```
-
-#### getAllLendingAgreementsForApproval
-
-Lists lending agreements pending approval.
-
-```typescript
-getAllLendingAgreementsForApproval(params?: { pageSize?: number }): Promise<TgvalidatordGetAllLendingAgreementsForApprovalReply>
-```
-
-### Key Response Types
-
-- `TgvalidatordGetAllLendingOffersReply` - Contains result with lendingOffers array
-- `TgvalidatordGetAllLendingAgreementsReply` - Contains result with lendingAgreements array
 
 ---
 
-## TaurusNetworkSettlementApi
+## SettlementService
 
-**Purpose:** Low-level API for settlements in the Taurus Network.
+**Purpose:** Settlements between Taurus-NETWORK participants.
 
-**Access:** `client.taurusNetwork.settlementApi`
+**Access:** `client.taurusNetwork.settlements`
+
+**Location:** `src/services/taurus-network/settlement-service.ts`
 
 ### Methods
 
-#### getSettlement
-
-Retrieves a settlement by ID.
-
 ```typescript
-getSettlement(params: { settlementId: string }): Promise<TgvalidatordGetSettlementReply>
+cancel(settlementId: string): Promise<void>
+create(request: CreateSettlementRequest): Promise<string>
+get(settlementId: string): Promise<Settlement>
+list(options?: ListSettlementsOptions): Promise<{ settlements: Settlement[]; pagination: CursorPage; }>
+listForApproval(options?: ListSettlementsForApprovalOptions): Promise<{ settlements: Settlement[]; pagination: CursorPage; }>
+replace(settlementId: string, request: ReplaceSettlementRequest): Promise<void>
 ```
 
 **Example:**
 ```typescript
-const response = await client.taurusNetwork.settlementApi.getSettlement({ settlementId: 'settlement-id' });
-const settlement = response.result?.settlement;
-console.log(`Settlement status: ${settlement?.status}`);
+const { settlements } = await client.taurusNetwork.settlements.list();
 ```
-
-#### getAllSettlements
-
-Lists settlements with filtering.
-
-```typescript
-getAllSettlements(params?: {
-  counterParticipantId?: string;
-  statuses?: string[];
-  pageSize?: number;
-}): Promise<TgvalidatordGetAllSettlementsReply>
-```
-
-**Example:**
-```typescript
-const response = await client.taurusNetwork.settlementApi.getAllSettlements({
-  statuses: ['PENDING'],
-  pageSize: 50,
-});
-const settlements = response.result?.settlements ?? [];
-for (const settlement of settlements) {
-  console.log(`${settlement.id}: ${settlement.status}`);
-}
-```
-
-#### getAllSettlementsForApproval
-
-Lists settlements pending approval.
-
-```typescript
-getAllSettlementsForApproval(params?: { pageSize?: number }): Promise<TgvalidatordGetAllSettlementsForApprovalReply>
-```
-
-#### createSettlement
-
-Creates a new settlement.
-
-```typescript
-createSettlement(params: { body: TgvalidatordCreateSettlementRequest }): Promise<TgvalidatordCreateSettlementReply>
-```
-
-**Example:**
-```typescript
-const response = await client.taurusNetwork.settlementApi.createSettlement({
-  body: {
-    targetParticipantId: 'participant-456',
-    firstLegParticipantId: 'participant-123',
-    firstLegAssets: [{
-      sourceSharedAddressId: 'addr-1',
-      destinationSharedAddressId: 'addr-2',
-      currencyId: 'ETH',
-      amount: '1000000000000000000',
-    }],
-    secondLegAssets: [{
-      sourceSharedAddressId: 'addr-3',
-      destinationSharedAddressId: 'addr-4',
-      currencyId: 'USDC',
-      amount: '2000000000',
-    }],
-  },
-});
-console.log(`Created settlement: ${response.result?.settlement?.id}`);
-```
-
-### Key Response Types
-
-- `TgvalidatordGetSettlementReply` - Contains result with settlement details
-- `TgvalidatordGetAllSettlementsReply` - Contains result with settlements array and pagination
 
 ---
 
-## TaurusNetworkSharedAddressAssetApi
+## SharingService
 
-**Purpose:** Low-level API for address and asset sharing in the Taurus Network.
+**Purpose:** Sharing addresses and whitelisted assets with other participants.
 
-**Access:** `client.taurusNetwork.sharedAddressAssetApi`
+**Access:** `client.taurusNetwork.sharing`
+
+**Location:** `src/services/taurus-network/sharing-service.ts`
 
 ### Methods
 
-#### getAllSharedAddressAssets
-
-Lists shared address assets with filtering.
-
 ```typescript
-getAllSharedAddressAssets(params?: {
-  participantId?: string;
-  ownerParticipantId?: string;
-  targetParticipantId?: string;
-  blockchain?: string;
-  network?: string;
-  statuses?: string[];
-  pageSize?: number;
-}): Promise<TgvalidatordGetAllSharedAddressAssetsReply>
+listSharedAddresses(options?: ListSharedAddressesOptions): Promise<{ sharedAddresses: SharedAddress[]; pagination: CursorPage; }>
+listSharedAssets(options?: ListSharedAssetsOptions): Promise<{ sharedAssets: SharedAsset[]; pagination: CursorPage; }>
+shareAddress(request: ShareAddressRequest): Promise<void>
+shareWhitelistedAsset(request: ShareWhitelistedAssetRequest): Promise<void>
+unshareAddress(sharedAddressId: string): Promise<void>
+unshareWhitelistedAsset(sharedAssetId: string): Promise<void>
 ```
 
 **Example:**
 ```typescript
-const response = await client.taurusNetwork.sharedAddressAssetApi.getAllSharedAddressAssets({
-  ownerParticipantId: myParticipantId,
-  pageSize: 50,
-});
-const sharedAssets = response.result?.sharedAddressAssets ?? [];
-for (const asset of sharedAssets) {
-  console.log(`${asset.id}: ${asset.address} (${asset.blockchain})`);
-}
+const { sharedAddresses } = await client.taurusNetwork.sharing.listSharedAddresses();
 ```
-
-#### getSharedAddressAsset
-
-Gets a specific shared address asset.
-
-```typescript
-getSharedAddressAsset(params: { sharedAddressAssetId: string }): Promise<TgvalidatordGetSharedAddressAssetReply>
-```
-
-#### shareAddress
-
-Shares an address with another participant.
-
-```typescript
-shareAddress(params: { body: TgvalidatordShareAddressRequest }): Promise<TgvalidatordShareAddressReply>
-```
-
-**Example:**
-```typescript
-await client.taurusNetwork.sharedAddressAssetApi.shareAddress({
-  body: {
-    addressId: 'addr-123',
-    toParticipantId: 'participant-456',
-    keyValueAttributes: [{ key: 'purpose', value: 'settlement' }],
-  },
-});
-```
-
-#### unshareAddress
-
-Unshares an address.
-
-```typescript
-unshareAddress(params: { sharedAddressId: string }): Promise<TgvalidatordUnshareAddressReply>
-```
-
-#### shareWhitelistedAsset / unshareWhitelistedAsset
-
-Shares or unshares a whitelisted asset.
-
-```typescript
-shareWhitelistedAsset(params: { body: TgvalidatordShareWhitelistedAssetRequest }): Promise<TgvalidatordShareWhitelistedAssetReply>
-unshareWhitelistedAsset(params: { sharedAssetId: string }): Promise<TgvalidatordUnshareWhitelistedAssetReply>
-```
-
-### Key Response Types
-
-- `TgvalidatordGetAllSharedAddressAssetsReply` - Contains result with sharedAddressAssets array and pagination
-- `TgvalidatordGetSharedAddressAssetReply` - Contains result with shared address asset details
 
 ---
 

@@ -30,10 +30,7 @@ import type { Wallet } from "../../src/models/wallet";
 import type { ProtectClient } from "../../src/client";
 import { decodePrivateKeyPem } from "../../src/crypto/keys";
 import { getSourceAddress, getDestinationAddress, getAmount } from "../../src/helpers/metadata-utils";
-import type {
-  TgvalidatordAddress,
-  TgvalidatordBalance,
-} from "../../src/internal/openapi";
+import type { Address, Balance } from "../../src/models/address";
 
 // ── Constants ───────────────────────────────────────────────────────────
 
@@ -142,8 +139,8 @@ function failedResult(symbol: string, errorMessage: string): CurrencyResult {
 
 interface AddressPair {
   config: CurrencyConfig;
-  source: TgvalidatordAddress;
-  destination: TgvalidatordAddress;
+  source: Address;
+  destination: Address;
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────
@@ -152,7 +149,7 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function getAvailableConfirmed(balance: TgvalidatordBalance | undefined): bigint {
+function getAvailableConfirmed(balance: Balance | undefined): bigint {
   if (!balance?.availableConfirmed) return 0n;
   try {
     return BigInt(balance.availableConfirmed);
@@ -173,25 +170,27 @@ async function findTwoFundedAddresses(
   config: CurrencyConfig,
 ): Promise<AddressPair | undefined> {
   const tag = `[${config.symbol}]`;
-  let candidates: TgvalidatordAddress[];
+  let candidates: Address[];
 
   // For tokens, build a native balance lookup so we can check gas availability
   const nativeBalanceByAddr = new Map<string, bigint>();
 
   if (config.isToken) {
     console.log(`${tag}   Step 0: Searching via AssetService...`);
-    const tokenReply = await client.assetsApi.walletServiceGetAssetAddresses({
-      body: { asset: { currency: config.symbol } },
+    const tokenReply = await client.assets.getAssetAddresses({
+      currency: config.symbol,
+      pageSize: 100,
     });
-    candidates = tokenReply.addresses ?? [];
+    candidates = [...tokenReply.items];
     console.log(`${tag}   Step 0: AssetService returned ${candidates.length} token addresses`);
 
     // Fetch native currency addresses to check gas balance
     console.log(`${tag}   Step 0: Fetching ${config.blockchain} addresses for gas balance check...`);
-    const gasReply = await client.assetsApi.walletServiceGetAssetAddresses({
-      body: { asset: { currency: config.blockchain } },
+    const gasReply = await client.assets.getAssetAddresses({
+      currency: config.blockchain,
+      pageSize: 100,
     });
-    const nativeAddresses = gasReply.addresses ?? [];
+    const nativeAddresses = gasReply.items;
     for (const nAddr of nativeAddresses) {
       const nBal = getAvailableConfirmed(nAddr.balance);
       nativeBalanceByAddr.set((nAddr.address ?? "").toLowerCase(), nBal);
@@ -227,7 +226,7 @@ async function findTwoFundedAddresses(
   }
 
   // Find source: needs sufficient balance AND (for tokens) native gas balance
-  let source: TgvalidatordAddress | undefined;
+  let source: Address | undefined;
   for (const addr of candidates) {
     const balance = getAvailableConfirmed(addr.balance);
     if (balance < config.minBalance) continue;
@@ -253,7 +252,7 @@ async function findTwoFundedAddresses(
   }
 
   // Find destination: any other address for the same currency
-  let destination: TgvalidatordAddress | undefined;
+  let destination: Address | undefined;
   for (const addr of candidates) {
     if (addr.id !== source.id) {
       destination = addr;
@@ -273,7 +272,7 @@ async function findTwoFundedAddresses(
 async function findNativeAddresses(
   client: ProtectClient,
   config: CurrencyConfig,
-): Promise<TgvalidatordAddress[]> {
+): Promise<Address[]> {
   const tag = `[${config.symbol}]`;
 
   const wallets: Wallet[] = [];
@@ -293,7 +292,7 @@ async function findNativeAddresses(
   }
   console.log(`${tag}     Found ${wallets.length} wallet(s) via getAssetWallets`);
 
-  const fundedAddresses: TgvalidatordAddress[] = [];
+  const fundedAddresses: Address[] = [];
   let totalScanned = 0;
 
   for (const wallet of wallets) {
@@ -302,14 +301,10 @@ async function findNativeAddresses(
     let offset = 0;
 
     while (true) {
-      // Use raw API to get addresses WITH balance
-      const response = await client.addressesApi.walletServiceGetAddresses({
-        walletId: wallet.id,
-        limit: String(limit),
-        offset: String(offset),
-      });
+      // Addresses come back with their balance, HSM signature verified.
+      const response = await client.addresses.list(Number(wallet.id), { limit, offset });
 
-      const addresses = response.result ?? [];
+      const addresses = response.items;
       if (addresses.length === 0) break;
 
       for (const addr of addresses) {
@@ -450,20 +445,6 @@ async function runTransferFlow(
           console.log(
             `${tag}   SignedRequest ID=${sr.id}, Status=${sr.status}` +
             `, Hash=${sr.hash}, Details=${sr.details}`,
-          );
-        }
-      }
-      // Trails still via raw API (Request model lacks trails field)
-      const rawResponse = await client.requestsApi.requestServiceGetRequest({
-        id: String(transferRequest.id),
-      });
-      const rawRequest = rawResponse.result;
-      if (rawRequest?.trails) {
-        console.log(`${tag}   Trails:`);
-        for (const trail of rawRequest.trails) {
-          console.log(
-            `${tag}     action=${trail.action}, status=${trail.requestStatus}` +
-            `, comment=${trail.comment}, date=${trail.date}`,
           );
         }
       }

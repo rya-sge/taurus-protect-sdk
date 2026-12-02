@@ -171,38 +171,6 @@ or a documentation one. Python's dead field is worth fixing either way.
 **Depends on:** the key-provenance answer.
 
 ---
-## 1. Seal TypeScript's remaining low-level `*Api` getters
-
-**What:** Make the ~60 generated `*Api` getters on `ProtectClient` non-public, or narrow
-them to the endpoints the high-level services genuinely do not wrap.
-
-**Why:** A raw `*Api` call skips the DTO mapping and, on the security paths, the signature
-verification the services perform. The governance getter was the acute case and is already
-sealed: `client.governanceRulesApi.ruleServiceGetRules()` returned an unverified DTO and
-`ruleServiceUpdateRulesProposal({rulesContainer})` accepted an arbitrary base64 blob, so
-client-side verification was opt-out in this SDK alone. The same shape applies, less
-sharply, to whitelist / request / change writes: `addressWhitelistingApi` and
-`requestsApi` can both bypass a verified path that exists right next to them.
-
-**Context:** Go makes this impossible by construction — its generated client lives under
-`internal/openapi`, which the compiler forbids external packages from importing. Java's
-`openapi` module is `provided` scope, so it is not transitively exposed. Python's is
-`taurus_protect/_internal/openapi` (convention only). TypeScript is the outlier.
-
-Start at `src/client.ts`: `governanceApi()` (formerly `get governanceRulesApi()`) is the
-pattern to copy — private method, `@internal`, with a comment saying why. The tests that
-enumerate getters are `tests/unit/client/protect-client.test.ts` (`apiGetters` array and
-the count assertion), plus `governance low-level API is not publicly reachable`, which is
-the assertion shape to reuse.
-
-Note this is a breaking change for any consumer using a raw API, and
-`taurus-protect-sdk-typescript/README.md` documents low-level access as a feature — that
-paragraph needs to change with it.
-
-**Depends on / blocked by:** Nothing. The governance seal (done) is the precedent.
-
----
-
 ## 2. Java's TaurusNetwork services are systematically thinner than the peers
 
 **What:** Implement the missing TaurusNetwork methods in Java.

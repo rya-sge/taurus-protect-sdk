@@ -79,7 +79,7 @@ This is a monorepo containing SDKs for the Taurus-PROTECT API, a cryptocurrency 
 | `taurus-protect-sdk-python/` | Python | Active development | 44 (39 + 5 TaurusNetwork) |
 | `taurus-protect-sdk-typescript/` | TypeScript | Active development | 44 (39 + 5 TaurusNetwork) |
 
-**Service Parity (All SDKs):** All four SDKs have 44 high-level service wrappers (39 core services + 5 TaurusNetwork services). TypeScript also provides access to all 63 OpenAPI-generated APIs. All SDKs split Taurus Network into 5 services (Participants, Pledges, Lending, Settlements, Sharing).
+**Service Parity (All SDKs):** All four SDKs have 44 high-level service wrappers (39 core services + 5 TaurusNetwork services). TypeScript also exposes the 19 generated APIs no service wraps (authentication, SCIM, Steward, chain-specific requests); like the other three, it keeps every API a service wraps private. All SDKs split Taurus Network into 5 services (Participants, Pledges, Lending, Settlements, Sharing).
 
 
 ## Build gates — one CI workflow per SDK
@@ -478,8 +478,8 @@ Before/after table: `docs/SDK_ALIGNMENT_REPORT.md`, "Decode tolerance pass".
   caller cannot get arbitrary bytes signed. The generated OpenAPI client must not be publicly
   reachable for governance: Go hides it under `internal/openapi` (compiler-enforced), Java's module
   is `provided` scope, Python's is `_internal`. TypeScript exposed `governanceRulesApi` publicly,
-  which made client-side verification opt-out in that SDK alone — the getter is private now
-  (`governanceApi()`); **do not re-expose it.** Guarded by
+  which made client-side verification opt-out in that SDK alone — it is private now, reached
+  through `raw(GovernanceRulesApi)` like every other API a service wraps; **do not re-expose it.** Guarded by
   `tests/unit/client/protect-client.test.ts` → "governance low-level API is not publicly reachable".
 - **The JSON bridge is an untyped, LOSSY escape hatch — never the submit path.** protobuf-JSON has no
   representation for unknown fields, so a schema-newer container loses data through it, and cells

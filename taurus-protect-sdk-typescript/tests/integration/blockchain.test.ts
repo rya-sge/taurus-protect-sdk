@@ -4,8 +4,9 @@
  * These tests require a live API connection. Configure via environment variables
  * or hard-coded defaults in helpers.ts.
  *
- * Note: BlockchainService is not yet implemented as a high-level service,
- * so these tests use the raw OpenAPI API (client.blockchainApi).
+ * Read through the BlockchainService (client.blockchains). The raw BlockchainApi
+ * is no longer public; this test used to read its reply's `result`, a field the
+ * reply does not have (it is `blockchains`), so it always saw an empty list.
  */
 
 import { skipIfNotIntegration, getTestClient } from "./helpers";
@@ -34,13 +35,7 @@ describe("Integration: Blockchain", () => {
 
     const client = getTestClient();
     try {
-      // Note: Using raw API as BlockchainService is not yet implemented
-      const response = await client.blockchainApi.blockchainServiceGetBlockchains();
-      const blockchains = (response as Record<string, unknown>).result as Array<{
-        name?: string;
-        symbol?: string;
-        network?: string;
-      }> ?? [];
+      const blockchains = await client.blockchains.list();
 
       console.log(`Found ${blockchains.length} blockchains`);
 
@@ -72,14 +67,8 @@ describe("Integration: Blockchain", () => {
 
     const client = getTestClient();
     try {
-      // Note: Using raw API as BlockchainService is not yet implemented
-      // First, get list to find a valid blockchain
-      const response = await client.blockchainApi.blockchainServiceGetBlockchains();
-      const blockchains = (response as Record<string, unknown>).result as Array<{
-        name?: string;
-        symbol?: string;
-        network?: string;
-      }> ?? [];
+      // First, get the list to find a valid blockchain
+      const blockchains = await client.blockchains.list();
 
       if (blockchains.length === 0) {
         console.log("No blockchains available for testing");
@@ -92,10 +81,7 @@ describe("Integration: Blockchain", () => {
         return;
       }
 
-      // Find the specific blockchain from the list (API doesn't have a get-by-id method)
-      const blockchain = blockchains.find(
-        (b) => b.symbol === first.symbol && b.network === first.network
-      );
+      const blockchain = await client.blockchains.get(first.symbol, first.network);
 
       console.log("Blockchain details:");
       console.log(`  Symbol: ${blockchain?.symbol}`);
