@@ -377,24 +377,6 @@ known-missing endpoints recorded in the root `CLAUDE.md`.
 
 ---
 
-## Confirm and fix Python per-signature PEM decoding
-
-**What:** Determine whether `whitelisted_address_verifier.py` re-decodes a user's PEM public
-key on every signature inside the group loop, and add a per-group key cache if so.
-
-**Why:** TypeScript already caches within a group (`whitelisted-address-verifier.ts:560`). PEM
-parsing per signature per group per OR-path multiplies with governance complexity, right next
-to the ECDSA verify.
-
-**Context:** Raised during the 2026-09-04 pass and left **unresolved rather than asserted** —
-the grep was inconclusive and the loop was not read. The signal that prompted it is the
-skipped-reason string `"failed to decode public key for user '…'"`, which implies decoding
-happens inside the loop.
-
-**Depends on:** nothing; a short check.
-
----
-
 ## Container failures must abort; row failures must exclude
 
 **What:** Make the two failure classes behave consistently. A row-level integrity failure is
