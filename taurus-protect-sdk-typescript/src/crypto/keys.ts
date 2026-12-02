@@ -43,9 +43,9 @@ export function decodePrivateKeyPem(pem: string): crypto.KeyObject {
     return key;
   } catch (error) {
     if (error instanceof Error) {
-      throw new Error(`Failed to decode private key: ${error.message}`);
+      throw new Error(`Failed to decode private key: ${error.message}`, { cause: error });
     }
-    throw new Error("Failed to decode private key: unknown error");
+    throw new Error("Failed to decode private key: unknown error", { cause: error });
   }
 }
 
@@ -84,9 +84,9 @@ export function decodePublicKeyPem(pem: string): crypto.KeyObject {
     return key;
   } catch (error) {
     if (error instanceof Error) {
-      throw new Error(`Failed to decode public key: ${error.message}`);
+      throw new Error(`Failed to decode public key: ${error.message}`, { cause: error });
     }
-    throw new Error("Failed to decode public key: unknown error");
+    throw new Error("Failed to decode public key: unknown error", { cause: error });
   }
 }
 

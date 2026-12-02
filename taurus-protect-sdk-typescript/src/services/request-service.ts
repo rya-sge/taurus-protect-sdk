@@ -793,7 +793,6 @@ export class RequestService extends BaseService {
       try {
         kept.push(this.verifiedRequest(dto));
       } catch (err) {
-        // eslint-disable-next-line no-console
         console.warn(
           `request excluded: metadata integrity verification failed ` +
             `(request_id=${dto?.id}, reason=${err instanceof Error ? err.message : String(err)})`

@@ -103,7 +103,7 @@ Baselines measured against committed `main`/`master` (see `CLAUDE.local.md` for 
 | Go 32-bit | `GOARCH=386 go build ./pkg/...` | worth checking; a `math.MaxUint32` compare broke it once |
 | Go vulnerabilities | `./build.sh vuln` (govulncheck v1.10.0, stdlib of the `go.mod` release) | 0 reachable at `go 1.26.11` — a failure means raise the `go` line (see the Go `CLAUDE.md`, "Go Module Version Policy") |
 | TS types | `npx tsc --noEmit` | clean — but **does not cover `tests/`** (see the TS CLAUDE.md) |
-| TS ESLint | `npx eslint src --ext .ts` | was **dead** (deps + `lint` script declared, no config); `.eslintrc.json` now exists |
+| TS ESLint | `npm run lint` (ESLint 10, `eslint.config.mjs`) | 0 — was **dead** until a config existed; moved from ESLint 8 to 10 on 2026-12-02 |
 | Python lint | `./build.sh lint` | **abandoned: 96 files fail flake8, 3008 mypy errors.** Never expect green; don't reformat the repo to chase it |
 | Docs match code | `./build.sh docs --check` (each SDK) | 0 — a real gate; exits 1 on a documented method that does not exist, or a stale generated index |
 | Cross-SDK API surface | `./scripts/api-surface/generate.sh all` | 0 missing services — see "API-surface parity gate" below |

@@ -549,7 +549,7 @@ cd taurus-protect-sdk-java && mvn compile -o -pl client \
 cd taurus-protect-sdk-python && .venv/bin/python -m pytest tests/unit -o addopts= -q
 
 # TypeScript
-cd taurus-protect-sdk-typescript && ./build.sh unit && npx eslint src --ext .ts
+cd taurus-protect-sdk-typescript && ./build.sh unit && npm run lint
 
 # Cross-SDK gates
 ./scripts/api-surface/generate.sh all check    # surface parity + docs match code

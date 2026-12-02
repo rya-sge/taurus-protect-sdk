@@ -11,7 +11,7 @@
 ./build.sh           # Default: build + unit tests
 ./build.sh unit      # Unit tests only
 ./build.sh build     # Build only
-./build.sh lint      # ESLint; config is .eslintrc.json (added — it was missing, so lint used to abort)
+./build.sh lint      # ESLint 10; config is eslint.config.mjs (flat config)
 ./build.sh generate  # OpenAPI + protobuf code generation
 ./build.sh clean     # Clean artifacts
 ```
@@ -30,14 +30,14 @@ failing test named. Compare the `Tests:` total against the last known-good numbe
 (Making `superAdminKeysPem` required passed `tsc` and
 broke `tests/unit/credentials.test.ts` exactly this way.)
 
-**ESLint config used to be absent.** `package.json` declares `eslint`, `@typescript-eslint/*`,
-`eslint-config-prettier`, `eslint-plugin-prettier` and a `"lint": "eslint src --ext .ts"` script, but no
-config file existed, so lint aborted with "couldn't find a configuration file" — i.e. the gate was red,
-not passing. `.eslintrc.json` now holds `eslint:recommended` + `plugin:@typescript-eslint/recommended`
-with `src/internal/**` ignored; the whole SDK reports **0** findings. The declared prettier integration is
-deliberately **not** enabled (it would surface formatting findings across the codebase) — enabling it is a
-team decision. Note ESLint resolves `parser`/`plugins` relative to the **config file's** directory, so a
-config outside the package cannot load them even with `--resolve-plugins-relative-to`.
+**ESLint 10, flat config.** The lint gate was once dead (deps and a `lint` script, no config file);
+then ESLint 8 with `.eslintrc.json`; since 2026-12-02 ESLint 10 with `eslint.config.mjs`: `@eslint/js`
+recommended + `typescript-eslint` recommended, `src/internal/**` ignored, **0** findings. ESLint 10 reads
+no `.eslintrc.*` and rejects `--ext`, so `lint` is plain `eslint src`. The move surfaced 6
+`preserve-caught-error` findings (a `catch` rethrowing without `{ cause }`) — fixed, keep attaching the
+cause — and a disable comment still naming typescript-eslint v6's `no-var-requires` (now
+`no-require-imports`). ESLint 10 needs Node ^22.13 (dev only; the SDK's `engines` stays >=22.0.0). The
+declared prettier integration is deliberately **not** enabled — enabling it is a team decision.
 
 ## Architecture
 
