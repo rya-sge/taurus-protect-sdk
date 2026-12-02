@@ -110,7 +110,7 @@ cd taurus-protect-sdk-python
 
 ## TypeScript SDK
 
-**Requirements:** Node.js 18+ (runtime), npm 9+ (package manager), Java 11+ (code generation)
+**Requirements:** Node.js 22+ (runtime), npm 9+ (package manager), Java 11+ (code generation)
 
 ```bash
 cd taurus-protect-sdk-typescript
@@ -129,7 +129,7 @@ cd taurus-protect-sdk-typescript
 
 | Aspect | Java | Go | Python | TypeScript |
 |--------|------|-----|--------|------------|
-| **Language Version** | Java 8+ | Go 1.26.11+ | Python 3.11+ | Node.js 18+ |
+| **Language Version** | Java 8+ | Go 1.26.11+ | Python 3.11+ | Node.js 22+ |
 | **Build Tool** | Maven | `go` tool | pip/setuptools | npm |
 | **HTTP Client** | OkHttp | Standard `net/http` | urllib3 | fetch API |
 | **DTO Mapping** | MapStruct (compile-time) | Manual functions | Manual functions + Pydantic models | Manual functions |

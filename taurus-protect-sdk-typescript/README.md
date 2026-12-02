@@ -19,7 +19,7 @@ A TypeScript SDK for interacting with the Taurus-PROTECT API, providing secure c
 
 ### Prerequisites
 
-- Node.js 18.0.0 or higher
+- Node.js 22.0.0 or higher
 - npm or yarn package manager
 
 ### Installation

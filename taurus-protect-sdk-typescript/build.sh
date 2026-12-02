@@ -10,6 +10,9 @@
 
 set -euo pipefail
 
+# Minimum Node.js major version; keep in step with "engines" in package.json.
+MIN_NODE_VERSION=22
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
@@ -39,8 +42,8 @@ check_node() {
     fi
 
     NODE_VERSION=$(node -v | cut -d'v' -f2 | cut -d'.' -f1)
-    if [ "$NODE_VERSION" -lt 18 ]; then
-        error "Node.js 18+ is required (found: $(node -v))"
+    if [ "$NODE_VERSION" -lt "$MIN_NODE_VERSION" ]; then
+        error "Node.js $MIN_NODE_VERSION+ is required (found: $(node -v))"
         exit 1
     fi
 
