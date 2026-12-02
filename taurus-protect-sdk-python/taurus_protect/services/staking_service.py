@@ -94,10 +94,6 @@ class StakingService(BaseService):
             )
             return self._map_eth_validators(resp, blockchain_upper, network)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def _map_eth_validators(
@@ -208,10 +204,6 @@ class StakingService(BaseService):
             return self._map_staking_info_from_dto(accounts[0], address_id)
 
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def _map_staking_info_from_dto(self, dto: Any, address_id: int) -> StakingInfo:

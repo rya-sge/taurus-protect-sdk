@@ -107,10 +107,6 @@ class FeeService(BaseService):
             return FeeEstimate(currency=currency)
 
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list(self) -> List[FeeEstimate]:
@@ -158,10 +154,6 @@ class FeeService(BaseService):
             return estimates
 
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, APIError):
-                raise
             raise self._handle_error(e) from e
 
     def _map_fee_estimate(

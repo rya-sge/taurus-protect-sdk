@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, List, Optional
 
+from taurus_protect.errors import (
+    NotFoundError,
+)
 from taurus_protect.mappers._base import safe_bool, safe_int, safe_string
 from taurus_protect.models.blockchain import Blockchain
 from taurus_protect.services._base import BaseService
@@ -127,10 +130,6 @@ class BlockchainService(BaseService):
             result = getattr(resp, "result", None) or getattr(resp, "blockchains", None)
             return blockchains_from_dto(result) if result else []
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, APIError):
-                raise
             raise self._handle_error(e) from e
 
     def get(
@@ -169,17 +168,11 @@ class BlockchainService(BaseService):
             blockchains = blockchains_from_dto(result) if result else []
 
             if not blockchains:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Blockchain {blockchain}/{network} not found")
 
             # Return the first matching blockchain
             return blockchains[0]
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_by_id(self, blockchain_id: str) -> Blockchain:

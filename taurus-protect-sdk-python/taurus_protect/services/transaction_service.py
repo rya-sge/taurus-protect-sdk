@@ -5,7 +5,6 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, List, Optional, Tuple
 
-from taurus_protect._internal.openapi.exceptions import ApiException
 from taurus_protect.errors import NotFoundError
 from taurus_protect.mappers.transaction import map_transaction, map_transactions
 from taurus_protect.models.pagination import (
@@ -106,9 +105,7 @@ class TransactionService(BaseService):
         except NotFoundError:
             raise
         except Exception as e:
-            if isinstance(e, ApiException):
-                raise self._handle_error(e)
-            raise
+            raise self._handle_error(e) from e
 
     def get_by_hash(self, tx_hash: str) -> Transaction:
         """
@@ -159,9 +156,7 @@ class TransactionService(BaseService):
         except NotFoundError:
             raise
         except Exception as e:
-            if isinstance(e, ApiException):
-                raise self._handle_error(e)
-            raise
+            raise self._handle_error(e) from e
 
     def list(
         self,
@@ -253,9 +248,7 @@ class TransactionService(BaseService):
             )
             return transactions, pagination
         except Exception as e:
-            if isinstance(e, ApiException):
-                raise self._handle_error(e)
-            raise
+            raise self._handle_error(e) from e
 
     def export(
         self,
@@ -312,9 +305,7 @@ class TransactionService(BaseService):
                 total_items=parse_count(reply.total_items, "totalItems"),
             )
         except Exception as e:
-            if isinstance(e, ApiException):
-                raise self._handle_error(e)
-            raise
+            raise self._handle_error(e) from e
 
     def export_csv(
         self,

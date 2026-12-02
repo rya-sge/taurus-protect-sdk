@@ -100,10 +100,6 @@ class BalanceService(BaseService):
             page = cursor_page(req.page_size, resp.cursor, total=resp.total, has_total=True)
             return balances, page
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_nft_collections(
@@ -154,8 +150,4 @@ class BalanceService(BaseService):
             balances = nft_collection_balances_from_dto(resp.balances or [])
             return balances, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e

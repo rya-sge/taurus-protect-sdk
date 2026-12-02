@@ -71,10 +71,6 @@ class StatisticsService(BaseService):
             result = getattr(resp, "result", None)
             return portfolio_statistics_from_dto(result)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, APIError):
-                raise
             raise self._handle_error(e) from e
 
     def get_transaction_stats(
@@ -136,8 +132,4 @@ class StatisticsService(BaseService):
                 outgoing_volume="0",
             )
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e

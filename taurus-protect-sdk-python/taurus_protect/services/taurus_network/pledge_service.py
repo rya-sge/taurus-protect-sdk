@@ -10,12 +10,7 @@ from cryptography.hazmat.primitives.asymmetric.ec import EllipticCurvePrivateKey
 
 from taurus_protect.crypto.hashing import calculate_hex_hash
 from taurus_protect.crypto.signing import sign_data
-from taurus_protect.errors import (
-    APIError,
-    IntegrityError,
-    NotFoundError,
-    WhitelistError,
-)
+from taurus_protect.errors import APIError, IntegrityError, NotFoundError
 from taurus_protect.mappers.taurus_network.pledge import (
     pledge_action_from_dto,
     pledge_actions_from_dto,
@@ -154,9 +149,6 @@ class PledgeService(BaseService):
 
             return pledge
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_pledges(
@@ -195,9 +187,6 @@ class PledgeService(BaseService):
             pledges = pledges_from_dto(resp.pledges or [])
             return pledges, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def create_pledge(
@@ -276,9 +265,6 @@ class PledgeService(BaseService):
 
             return pledge, action
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def update_pledge(
@@ -332,9 +318,6 @@ class PledgeService(BaseService):
 
             return pledge
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def add_pledge_collateral(
@@ -390,9 +373,6 @@ class PledgeService(BaseService):
 
             return pledge, action
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def withdraw_pledge(
@@ -455,9 +435,6 @@ class PledgeService(BaseService):
 
             return withdrawal, action
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def initiate_withdraw_pledge(
@@ -516,9 +493,6 @@ class PledgeService(BaseService):
 
             return withdrawal, action
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def unpledge(
@@ -566,9 +540,6 @@ class PledgeService(BaseService):
 
             return pledge, action
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def reject_pledge(
@@ -617,9 +588,6 @@ class PledgeService(BaseService):
 
             return pledge
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_pledge_actions(
@@ -658,9 +626,6 @@ class PledgeService(BaseService):
             _verify_pledge_action_metadata(actions)
             return actions, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_pledge_actions_for_approval(
@@ -702,9 +667,6 @@ class PledgeService(BaseService):
             _verify_pledge_action_metadata(actions)
             return actions, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def approve_pledge_actions(
@@ -792,9 +754,6 @@ class PledgeService(BaseService):
             # If no count returned, assume all were approved
             return len(actions)
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def reject_pledge_actions(
@@ -835,9 +794,6 @@ class PledgeService(BaseService):
             # If no count returned, assume all were rejected
             return len(req.ids)
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_pledge_withdrawals(
@@ -871,7 +827,4 @@ class PledgeService(BaseService):
             withdrawals = pledge_withdrawals_from_dto(resp.withdrawals or [])
             return withdrawals, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e

@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, List, Optional
 
+from taurus_protect.errors import (
+    APIError,
+    NotFoundError,
+)
 from taurus_protect.mappers.audit import (
     change_from_dto,
     changes_from_dto,
@@ -63,15 +67,9 @@ class ChangeService(BaseService):
             reply = self._changes_api.change_service_create_change(body)
             result = getattr(reply, "result", None)
             if result is None:
-                from taurus_protect.errors import APIError
-
                 raise APIError("createChange returned no result")
             return getattr(result, "id", "")
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get(self, change_id: str) -> Change:
@@ -95,22 +93,14 @@ class ChangeService(BaseService):
 
             result = getattr(resp, "result", None)
             if result is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Change {change_id} not found")
 
             change = change_from_dto(result)
             if change is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Change {change_id} not found")
 
             return change
         except Exception as e:
-            from taurus_protect.errors import APIError, NotFoundError
-
-            if isinstance(e, (APIError, NotFoundError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list(
@@ -149,10 +139,6 @@ class ChangeService(BaseService):
                 page=cursor_page(req.page_size, resp.cursor),
             )
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_for_approval(
@@ -194,10 +180,6 @@ class ChangeService(BaseService):
                 page=cursor_page(req.page_size, resp.cursor),
             )
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def approve_change(self, change_id: str) -> None:
@@ -215,10 +197,6 @@ class ChangeService(BaseService):
         try:
             self._changes_api.change_service_approve_change(change_id, body={})
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def approve_changes(self, change_ids: List[str]) -> None:
@@ -242,10 +220,6 @@ class ChangeService(BaseService):
             body = TgvalidatordApproveChangesRequest(ids=change_ids)
             self._changes_api.change_service_approve_changes(body)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def reject_change(self, change_id: str) -> None:
@@ -263,10 +237,6 @@ class ChangeService(BaseService):
         try:
             self._changes_api.change_service_reject_change(change_id, body={})
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def reject_changes(self, change_ids: List[str]) -> None:
@@ -290,8 +260,4 @@ class ChangeService(BaseService):
             body = TgvalidatordRejectChangesRequest(ids=change_ids)
             self._changes_api.change_service_reject_changes(body)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e

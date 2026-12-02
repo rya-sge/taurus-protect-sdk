@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, List, Optional
 
+from taurus_protect.errors import (
+    NotFoundError,
+)
 from taurus_protect.mappers.taurus_network.participant import (
     my_participant_from_dto,
     participant_from_dto,
@@ -78,19 +81,10 @@ class ParticipantService(BaseService):
 
             result = my_participant_from_dto(resp)
             if result is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError("My participant not found")
 
             return result
         except Exception as e:
-            from taurus_protect._internal.openapi.exceptions import ApiException
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
-            if isinstance(e, ApiException):
-                raise self._handle_error(e) from e
             raise self._handle_error(e) from e
 
     def get(
@@ -128,25 +122,14 @@ class ParticipantService(BaseService):
 
             result = getattr(resp, "result", None)
             if result is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Participant {participant_id} not found")
 
             participant = participant_from_dto(result)
             if participant is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Participant {participant_id} not found")
 
             return participant
         except Exception as e:
-            from taurus_protect._internal.openapi.exceptions import ApiException
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
-            if isinstance(e, ApiException):
-                raise self._handle_error(e) from e
             raise self._handle_error(e) from e
 
     def list(
@@ -183,13 +166,6 @@ class ParticipantService(BaseService):
             result = getattr(resp, "result", None)
             return participants_from_dto(result) if result else []
         except Exception as e:
-            from taurus_protect._internal.openapi.exceptions import ApiException
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, APIError):
-                raise
-            if isinstance(e, ApiException):
-                raise self._handle_error(e) from e
             raise self._handle_error(e) from e
 
     def create_participant_attribute(
@@ -250,13 +226,6 @@ class ParticipantService(BaseService):
                 body=body,
             )
         except Exception as e:
-            from taurus_protect._internal.openapi.exceptions import ApiException
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
-            if isinstance(e, ApiException):
-                raise self._handle_error(e) from e
             raise self._handle_error(e) from e
 
     def delete_participant_attribute(
@@ -292,11 +261,4 @@ class ParticipantService(BaseService):
                 attribute_id=attribute_id,
             )
         except Exception as e:
-            from taurus_protect._internal.openapi.exceptions import ApiException
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
-            if isinstance(e, ApiException):
-                raise self._handle_error(e) from e
             raise self._handle_error(e) from e

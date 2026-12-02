@@ -6,6 +6,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
+from taurus_protect.errors import (
+    NotFoundError,
+)
 from taurus_protect.models.pagination import CursorPage, cursor_page
 from taurus_protect.models.taurus_network.settlement import (
     ListSettlementsForApprovalOptions,
@@ -231,24 +234,14 @@ class SettlementService(BaseService):
 
             result = getattr(resp, "result", None)
             if result is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Settlement {settlement_id} not found")
 
             settlement = _settlement_from_dto(result)
             if settlement is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Settlement {settlement_id} not found")
 
             return settlement
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_settlements(
@@ -284,12 +277,6 @@ class SettlementService(BaseService):
             ]
             return settlements, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_settlements_for_approval(
@@ -324,12 +311,6 @@ class SettlementService(BaseService):
             ]
             return settlements, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def create_settlement(self, request: CreateSettlementRequest) -> str:
@@ -396,12 +377,6 @@ class SettlementService(BaseService):
             # Check for id directly on response
             return getattr(resp, "id", "") or ""
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def cancel_settlement(self, settlement_id: str) -> None:
@@ -420,12 +395,6 @@ class SettlementService(BaseService):
         try:
             self._settlement_api.taurus_network_service_cancel_settlement(settlement_id, body={})
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def replace_settlement(self, settlement_id: str, request: CreateSettlementRequest) -> None:
@@ -491,10 +460,4 @@ class SettlementService(BaseService):
 
             self._settlement_api.taurus_network_service_replace_settlement(settlement_id, body=body)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e

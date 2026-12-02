@@ -79,10 +79,6 @@ class CurrencyService(BaseService):
             result = getattr(resp, "currencies", None) or getattr(resp, "result", None)
             return currencies_from_dto(result) if result else []
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, APIError):
-                raise
             raise self._handle_error(e) from e
 
     def get(self, currency_id: str) -> Currency:
@@ -117,10 +113,6 @@ class CurrencyService(BaseService):
         except NotFoundError:
             raise
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_by_blockchain(
@@ -178,10 +170,6 @@ class CurrencyService(BaseService):
         except NotFoundError:
             raise
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_base_currency(self) -> Currency:
@@ -211,8 +199,4 @@ class CurrencyService(BaseService):
         except NotFoundError:
             raise
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, APIError):
-                raise
             raise self._handle_error(e) from e

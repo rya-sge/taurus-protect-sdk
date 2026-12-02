@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives.asymmetric.ec import (
 )
 
 from taurus_protect._strict_base64 import strict_b64decode
-from taurus_protect.errors import APIError, IntegrityError, WhitelistError
+from taurus_protect.errors import IntegrityError
 from taurus_protect.helpers.signature_verifier import verify_governance_rules
 from taurus_protect.mappers.governance_rules import rules_container_from_base64
 from taurus_protect.models.governance_rules import (
@@ -145,15 +145,6 @@ class GovernanceRuleService(BaseService):
         except IntegrityError:
             raise
         except Exception as e:
-            # Funnel on the SDK error taxonomy, not on the raw generated ApiException.
-            # Keying on ApiException left every other failure -- a urllib3 transport
-            # error, say -- propagating unmapped, so a caller could not treat it as an
-            # APIError at all. And the pass-through list must name IntegrityError and
-            # WhitelistError explicitly: both are plain Exceptions, so _handle_error
-            # would map them to ServerError(500), whose is_retryable() is True. That
-            # inverts the documented "security error, DO NOT retry" contract.
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_rules_by_id(self, rules_id: str) -> Optional[GovernanceRules]:
@@ -184,10 +175,6 @@ class GovernanceRuleService(BaseService):
         except IntegrityError:
             raise
         except Exception as e:
-            # See above: funnel on the SDK taxonomy, and never let IntegrityError or
-            # WhitelistError be remapped to a retryable ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_rules_proposal(self) -> Optional[GovernanceRules]:
@@ -211,10 +198,6 @@ class GovernanceRuleService(BaseService):
             # Proposal rules are not verified
             return self._map_rules_from_dto(result)
         except Exception as e:
-            # See above: funnel on the SDK taxonomy, and never let IntegrityError or
-            # WhitelistError be remapped to a retryable ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def update_rules_proposal(self, container: DecodedRulesContainer) -> None:
@@ -247,10 +230,6 @@ class GovernanceRuleService(BaseService):
                 body=TgvalidatordUpdateRulesProposalRequest(rules_container=encoded)
             )
         except Exception as e:
-            # See above: funnel on the SDK taxonomy, and never let IntegrityError or
-            # WhitelistError be remapped to a retryable ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def proposal_container_hash(self, rules: GovernanceRules) -> str:
@@ -376,10 +355,6 @@ class GovernanceRuleService(BaseService):
                 body=TgvalidatordApproveRulesProposalRequest(signature=signature, comment=comment)
             )
         except Exception as e:
-            # See above: funnel on the SDK taxonomy, and never let IntegrityError or
-            # WhitelistError be remapped to a retryable ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def reject_rules_proposal(self, comment: str) -> None:
@@ -400,10 +375,6 @@ class GovernanceRuleService(BaseService):
                 body=TgvalidatordRejectRulesProposalRequest(comment=comment)
             )
         except Exception as e:
-            # See above: funnel on the SDK taxonomy, and never let IntegrityError or
-            # WhitelistError be remapped to a retryable ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_rules_history(
@@ -468,10 +439,6 @@ class GovernanceRuleService(BaseService):
                 excluded_unverified=excluded,
             )
         except Exception as e:
-            # See above: funnel on the SDK taxonomy, and never let IntegrityError or
-            # WhitelistError be remapped to a retryable ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_public_keys(self) -> List[SuperAdminPublicKey]:
@@ -502,10 +469,6 @@ class GovernanceRuleService(BaseService):
 
             return result
         except Exception as e:
-            # See above: funnel on the SDK taxonomy, and never let IntegrityError or
-            # WhitelistError be remapped to a retryable ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def _verified_ruleset(self, rules: GovernanceRules) -> GovernanceRules:

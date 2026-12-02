@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, List, Optional, Tuple
 
+from taurus_protect.errors import (
+    APIError,
+    NotFoundError,
+)
 from taurus_protect.mappers.user_device import (
     user_device_pairing_from_dto,
     user_device_pairing_info_from_dto,
@@ -102,8 +106,6 @@ class UserDeviceService(BaseService):
         """
         self._validate_required(device_id, "device_id")
 
-        from taurus_protect.errors import NotFoundError
-
         raise NotFoundError(
             f"Device {device_id} not found. Use get_pairing_status(pairing_id, nonce) instead."
         )
@@ -126,16 +128,10 @@ class UserDeviceService(BaseService):
 
             pairing = user_device_pairing_from_dto(resp)
             if pairing is None:
-                from taurus_protect.errors import APIError
-
                 raise APIError(500, "Failed to create pairing: invalid response")
 
             return pairing
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, APIError):
-                raise
             raise self._handle_error(e) from e
 
     def start_pairing(
@@ -177,10 +173,6 @@ class UserDeviceService(BaseService):
                 body=body,
             )
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def approve_pairing(
@@ -218,10 +210,6 @@ class UserDeviceService(BaseService):
                 body=body,
             )
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_pairing_status(
@@ -258,14 +246,8 @@ class UserDeviceService(BaseService):
 
             info = user_device_pairing_info_from_dto(resp)
             if info is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Pairing {pairing_id} not found")
 
             return info
         except Exception as e:
-            from taurus_protect.errors import APIError, NotFoundError
-
-            if isinstance(e, (APIError, NotFoundError, ValueError)):
-                raise
             raise self._handle_error(e) from e

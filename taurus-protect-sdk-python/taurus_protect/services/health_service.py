@@ -7,6 +7,9 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
 
+from taurus_protect.errors import (
+    APIError,
+)
 from taurus_protect.services._base import BaseService
 
 if TYPE_CHECKING:
@@ -150,8 +153,6 @@ class HealthService(BaseService):
             )
         except Exception as e:
             # If health check fails, return unhealthy status
-            from taurus_protect.errors import APIError
-
             if isinstance(e, APIError):
                 return HealthStatus(status="unhealthy", message=str(e))
             raise self._handle_error(e) from e
@@ -188,10 +189,6 @@ class HealthService(BaseService):
 
             return GetAllHealthChecksResult(components=components)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, APIError):
-                raise
             raise self._handle_error(e) from e
 
     def _map_components(

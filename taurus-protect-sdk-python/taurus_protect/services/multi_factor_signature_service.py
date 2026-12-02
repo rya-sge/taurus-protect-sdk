@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, List, Optional, Union
 
-from taurus_protect.errors import APIError, IntegrityError, WhitelistError
 from taurus_protect.models.multi_factor_signature import (
     MultiFactorSignatureApprovalResult,
     MultiFactorSignatureEntityType,
@@ -103,8 +102,6 @@ class MultiFactorSignatureService(BaseService):
                 entity_type=_entity_type_from_dto(getattr(reply, "entity_type", None)),
             )
         except Exception as e:
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def create_multi_factor_signatures(
@@ -149,8 +146,6 @@ class MultiFactorSignatureService(BaseService):
             )
             return MultiFactorSignatureResult(id=str(getattr(reply, "id", "") or ""))
         except Exception as e:
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def approve_multi_factor_signature(
@@ -206,8 +201,6 @@ class MultiFactorSignatureService(BaseService):
                 signature_count=str(getattr(reply, "signatures", "") or "")
             )
         except Exception as e:
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def reject_multi_factor_signature(self, id: str, comment: str = "") -> None:
@@ -236,8 +229,6 @@ class MultiFactorSignatureService(BaseService):
                 id=id, body=body
             )
         except Exception as e:
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
 

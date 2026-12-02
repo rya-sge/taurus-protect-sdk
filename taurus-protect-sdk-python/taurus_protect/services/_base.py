@@ -5,11 +5,38 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
-from taurus_protect.errors import APIError, map_http_error
+from taurus_protect.errors import (
+    APIError,
+    ConfigurationError,
+    IntegrityError,
+    RequestMetadataError,
+    WhitelistError,
+    map_http_error,
+)
 from taurus_protect.models.pagination import CursorRequest
 
 if TYPE_CHECKING:
     pass  # Import types for type checking only
+
+# Errors that must reach the caller exactly as raised: an APIError is already mapped, and
+# the others are verdicts this SDK reached about a response or about its own configuration,
+# not transport failures. IntegrityError (with ContainerIntegrityError), WhitelistError,
+# RequestMetadataError (with UnverifiedMetadataError) and ConfigurationError are plain
+# Exceptions, so mapping them would turn them into ServerError(500), whose is_retryable()
+# is True: a caller following the documented pattern would retry a suspected forgery, and
+# on a create path, whose request already exists server-side, create a second one.
+# ValueError is the SDK's argument-validation error. TypeScript's counterpart is
+# ``isPassThroughSdkError`` (src/services/base.ts); it differs only where the SDKs' types do:
+# it names PaginationError, which Python raises as an APIError, and no ValueError, since
+# TypeScript's argument errors are an APIError subclass.
+PASS_THROUGH_ERRORS = (
+    APIError,
+    IntegrityError,
+    WhitelistError,
+    RequestMetadataError,
+    ConfigurationError,
+    ValueError,
+)
 
 
 class BaseService:
@@ -33,12 +60,22 @@ class BaseService:
         """
         Convert API exceptions to domain errors.
 
+        Every service funnel is ``except Exception as e: raise self._handle_error(e) from e``.
+        An error in ``PASS_THROUGH_ERRORS`` is RE-RAISED here unchanged rather than mapped,
+        so the classification lives in this one place: a funnel cannot relabel an integrity
+        failure as a retryable server error by forgetting a type in a tuple of its own.
+
         Args:
             error: The original exception.
 
         Returns:
             Appropriate APIError subclass.
+
+        Raises:
+            Exception: ``error`` itself, when it is one of ``PASS_THROUGH_ERRORS``.
         """
+        if isinstance(error, PASS_THROUGH_ERRORS):
+            raise error
         # Handle OpenAPI generated exceptions
         status_code = getattr(error, "status", 500)
         message = str(error)

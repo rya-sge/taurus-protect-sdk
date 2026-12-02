@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, List, Optional, Tuple
 
+from taurus_protect.errors import (
+    NotFoundError,
+)
 from taurus_protect.mappers._base import safe_bool, safe_int, safe_string
 from taurus_protect.models.blockchain import (
     ExchangeRate,
@@ -209,10 +212,6 @@ class FiatService(BaseService):
             accounts = fiat_provider_accounts_from_dto(resp.result or [])
             return accounts, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_fiat_provider_entities(
@@ -264,10 +263,6 @@ class FiatService(BaseService):
             ]
             return entities, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_account(self, account_id: str) -> FiatProviderAccount:
@@ -292,22 +287,14 @@ class FiatService(BaseService):
 
             result = getattr(resp, "result", None) or getattr(resp, "account", None)
             if result is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Fiat provider account {account_id} not found")
 
             account = fiat_provider_account_from_dto(result)
             if account is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Fiat provider account {account_id} not found")
 
             return account
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_base_currency(self) -> FiatCurrency:
@@ -334,10 +321,6 @@ class FiatService(BaseService):
 
             return currency
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, APIError):
-                raise
             raise self._handle_error(e) from e
 
     def get_rate(self, from_currency: str, to_currency: str) -> ExchangeRate:
@@ -401,16 +384,10 @@ class FiatService(BaseService):
                     pass
 
             # If rate not found, return a placeholder
-            from taurus_protect.errors import NotFoundError
-
             raise NotFoundError(
                 f"Exchange rate from {from_currency} to {to_currency} not available"
             )
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_providers(self) -> List[Any]:
@@ -429,8 +406,4 @@ class FiatService(BaseService):
             result = getattr(resp, "result", None) or getattr(resp, "providers", None)
             return result or []
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, APIError):
-                raise
             raise self._handle_error(e) from e

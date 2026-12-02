@@ -264,12 +264,6 @@ class SharingService(BaseService):
             ]
             return addresses, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def share_address(self, request: ShareAddressRequest) -> None:
@@ -302,12 +296,6 @@ class SharingService(BaseService):
 
             self._shared_api.taurus_network_service_share_address(body=body)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def unshare_address(self, shared_address_id: str) -> None:
@@ -332,12 +320,6 @@ class SharingService(BaseService):
                 tn_shared_address_id=shared_address_id, body={}
             )
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     # =========================================================================
@@ -384,12 +366,6 @@ class SharingService(BaseService):
             ]
             return assets, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def share_whitelisted_asset(self, request: ShareWhitelistedAssetRequest) -> None:
@@ -416,12 +392,6 @@ class SharingService(BaseService):
 
             self._shared_api.taurus_network_service_share_whitelisted_asset(body=body)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def unshare_whitelisted_asset(self, shared_asset_id: str) -> None:
@@ -446,10 +416,4 @@ class SharingService(BaseService):
                 tn_shared_asset_id=shared_asset_id, body={}
             )
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e

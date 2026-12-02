@@ -76,6 +76,13 @@ Changes since 1.0.0 (commit `1bbce52`).
 
 ### Fixed
 
+- **Python:** an error the SDK raises about a response or its own configuration
+  (`IntegrityError`, `WhitelistError`, `RequestMetadataError`, `ConfigurationError`, or a
+  `ValueError` for a bad argument) now reaches the caller unchanged from every service. About
+  180 service methods each listed which errors to let through, and some lists missed these, so
+  they came back as `ServerError(500)`, which `is_retryable()` reports as retryable. The list is
+  now defined once, as in TypeScript. Nine methods also stopped letting transport errors
+  escape unmapped: they now come back as `APIError`s.
 - **Java, Python:** encoding a governance rules container could silently weaken a whitelisting
   rule before it is signed. Java encoded a source with an empty (non-null) `raw` as an empty
   cell, which reads as "match any source"; Python encoded a source of a type it does not model

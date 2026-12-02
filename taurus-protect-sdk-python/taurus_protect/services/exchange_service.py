@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, List, Optional, Tuple
 
+from taurus_protect.errors import (
+    NotFoundError,
+)
 from taurus_protect.mappers._base import safe_bool, safe_datetime, safe_string
 from taurus_protect.models.blockchain import Exchange
 from taurus_protect.models.pagination import CursorPage, cursor_page, cursor_request
@@ -143,10 +146,6 @@ class ExchangeService(BaseService):
 
             return exchanges_from_dto(resp.result or []), cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get(self, exchange_id: str) -> Exchange:
@@ -175,22 +174,14 @@ class ExchangeService(BaseService):
                 or getattr(resp, "exchangeAccount", None)
             )
             if result is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Exchange account {exchange_id} not found")
 
             exchange = exchange_from_dto(result)
             if exchange is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Exchange account {exchange_id} not found")
 
             return exchange
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_counterparties(self) -> List[Any]:
@@ -209,10 +200,6 @@ class ExchangeService(BaseService):
             result = getattr(resp, "result", None) or getattr(resp, "exchanges", None)
             return result or []
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, APIError):
-                raise
             raise self._handle_error(e) from e
 
     def get_withdrawal_fee(
@@ -247,8 +234,4 @@ class ExchangeService(BaseService):
 
             return getattr(resp, "result", None) or getattr(resp, "fee", None) or resp
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e

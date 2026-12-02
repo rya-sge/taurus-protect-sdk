@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, List
 
+from taurus_protect.errors import (
+    NotFoundError,
+)
 from taurus_protect.mappers.audit import job_from_dto, jobs_from_dto
 from taurus_protect.models.audit import Job
 from taurus_protect.services._base import BaseService
@@ -55,10 +58,6 @@ class JobService(BaseService):
 
             return jobs_from_dto(resp.jobs or [])
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get(self, job_id: str) -> Job:
@@ -83,20 +82,12 @@ class JobService(BaseService):
 
             result = resp.job
             if result is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Job {job_id} not found")
 
             job = job_from_dto(result)
             if job is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Job {job_id} not found")
 
             return job
         except Exception as e:
-            from taurus_protect.errors import APIError, NotFoundError
-
-            if isinstance(e, (APIError, NotFoundError, ValueError)):
-                raise
             raise self._handle_error(e) from e

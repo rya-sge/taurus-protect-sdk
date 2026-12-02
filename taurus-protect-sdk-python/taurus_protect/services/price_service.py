@@ -156,12 +156,6 @@ class PriceService(BaseService):
 
             return prices, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            from taurus_protect.errors import APIError, IntegrityError
-
-            # IntegrityError is NOT an APIError, so without naming it a failed price
-            # signature check would be remapped to a retryable ServerError.
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_historical(
@@ -212,10 +206,4 @@ class PriceService(BaseService):
 
             return price_history_from_dto(resp.result or [])
         except Exception as e:
-            from taurus_protect.errors import APIError, IntegrityError
-
-            # Consistent with the siblings in this file: IntegrityError is not an APIError, so omitting it here turns a
-            # security failure into a retryable ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e

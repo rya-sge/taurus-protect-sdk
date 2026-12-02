@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, List, Optional, Tuple
 
+from taurus_protect.errors import (
+    APIError,
+    NotFoundError,
+)
 from taurus_protect.mappers.webhook import webhook_from_dto, webhooks_from_dto
 from taurus_protect.models.pagination import MAX_PAGE_SIZE, CursorPage, cursor_page, cursor_request
 from taurus_protect.models.webhook import Webhook
@@ -96,10 +100,6 @@ class WebhookService(BaseService):
             webhooks = webhooks_from_dto(resp.webhooks or [])
             return webhooks, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get(self, webhook_id: str) -> Webhook:
@@ -121,8 +121,6 @@ class WebhookService(BaseService):
             APIError: If API request fails.
         """
         self._validate_required(webhook_id, "webhook_id")
-
-        from taurus_protect.errors import NotFoundError
 
         cursor: Optional[str] = None
         while True:
@@ -173,22 +171,14 @@ class WebhookService(BaseService):
                 webhook_dto = getattr(resp, "result", None)
 
             if webhook_dto is None:
-                from taurus_protect.errors import APIError
-
                 raise APIError(500, "Failed to create webhook: no result returned")
 
             webhook = webhook_from_dto(webhook_dto)
             if webhook is None:
-                from taurus_protect.errors import APIError
-
                 raise APIError(500, "Failed to create webhook: invalid response")
 
             return webhook
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def delete(self, webhook_id: str) -> None:
@@ -208,8 +198,4 @@ class WebhookService(BaseService):
         try:
             self._webhooks_api.webhook_service_delete_webhook(id=webhook_id)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e

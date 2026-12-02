@@ -92,10 +92,6 @@ class BusinessRuleService(BaseService):
                 page=cursor_page(req.page_size, reply.cursor),
             )
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_by_wallet(
@@ -190,8 +186,4 @@ class BusinessRuleService(BaseService):
         try:
             self._api.rule_service_update_transactions_enabled_business_rule(body=body)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e

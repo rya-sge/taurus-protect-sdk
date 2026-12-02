@@ -88,10 +88,6 @@ class ScoreService(BaseService):
             scores_list = getattr(resp, "scores", None)
             return scores_from_dto(scores_list) if scores_list else []
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_transaction_score(
@@ -192,8 +188,4 @@ class ScoreService(BaseService):
             scores_list = getattr(resp, "scores", None)
             return scores_from_dto(scores_list) if scores_list else []
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e

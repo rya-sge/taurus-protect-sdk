@@ -91,10 +91,6 @@ class TokenMetadataService(BaseService):
             result = getattr(resp, "result", None)
             return token_metadata_from_dto(result)
         except Exception as e:
-            from taurus_protect.errors import APIError, NotFoundError
-
-            if isinstance(e, (APIError, NotFoundError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_erc(
@@ -138,10 +134,6 @@ class TokenMetadataService(BaseService):
             result = getattr(resp, "result", None)
             return token_metadata_from_dto(result)
         except Exception as e:
-            from taurus_protect.errors import APIError, NotFoundError
-
-            if isinstance(e, (APIError, NotFoundError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_fa(
@@ -181,10 +173,6 @@ class TokenMetadataService(BaseService):
             result = getattr(resp, "result", None)
             return fa_token_metadata_from_dto(result)
         except Exception as e:
-            from taurus_protect.errors import APIError, NotFoundError
-
-            if isinstance(e, (APIError, NotFoundError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_crypto_punk(
@@ -226,8 +214,4 @@ class TokenMetadataService(BaseService):
             result = getattr(resp, "result", None)
             return crypto_punk_metadata_from_dto(result)
         except Exception as e:
-            from taurus_protect.errors import APIError, NotFoundError
-
-            if isinstance(e, (APIError, NotFoundError, ValueError)):
-                raise
             raise self._handle_error(e) from e

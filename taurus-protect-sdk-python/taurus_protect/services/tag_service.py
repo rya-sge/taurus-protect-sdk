@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, List, Optional
 
+from taurus_protect.errors import (
+    APIError,
+    NotFoundError,
+)
 from taurus_protect.mappers.user import tag_from_dto, tags_from_dto
 from taurus_protect.models.user import Tag
 from taurus_protect.services._base import BaseService
@@ -76,22 +80,14 @@ class TagService(BaseService):
 
             result = getattr(resp, "result", None)
             if result is None or len(result) == 0:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Tag {tag_id} not found")
 
             tag = tag_from_dto(result[0])
             if tag is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Tag {tag_id} not found")
 
             return tag
         except Exception as e:
-            from taurus_protect.errors import APIError, NotFoundError
-
-            if isinstance(e, (APIError, NotFoundError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list(
@@ -118,10 +114,6 @@ class TagService(BaseService):
 
             return tags_from_dto(resp.result or [])
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def create(self, name: str, color: str) -> Tag:
@@ -152,22 +144,14 @@ class TagService(BaseService):
 
             result = getattr(resp, "result", None)
             if result is None:
-                from taurus_protect.errors import APIError
-
                 raise APIError(500, "Failed to create tag: no result returned")
 
             tag = tag_from_dto(result)
             if tag is None:
-                from taurus_protect.errors import APIError
-
                 raise APIError(500, "Failed to create tag: invalid response")
 
             return tag
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def delete(self, tag_id: str) -> None:
@@ -189,8 +173,4 @@ class TagService(BaseService):
         try:
             self._tags_api.tag_service_delete_tag(id=tag_id)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e

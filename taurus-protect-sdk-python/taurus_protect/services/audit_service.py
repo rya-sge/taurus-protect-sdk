@@ -5,6 +5,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, List, Optional, Tuple
 
+from taurus_protect.errors import (
+    NotFoundError,
+)
 from taurus_protect.mappers.audit import audits_from_dto
 from taurus_protect.models.audit import Audit
 from taurus_protect.models.pagination import MAX_PAGE_SIZE, CursorPage, cursor_page, cursor_request
@@ -98,10 +101,6 @@ class AuditService(BaseService):
 
             return audits_from_dto(resp.result or []), cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get(self, audit_id: str) -> Audit:
@@ -123,8 +122,6 @@ class AuditService(BaseService):
             APIError: If API request fails.
         """
         self._validate_required(audit_id, "audit_id")
-
-        from taurus_protect.errors import NotFoundError
 
         cursor: Optional[str] = None
         while True:
@@ -173,8 +170,4 @@ class AuditService(BaseService):
             )
             return getattr(resp, "result", "") or ""
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e

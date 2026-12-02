@@ -385,10 +385,21 @@ Python-specific, and each of these cost real time:
   name local to the WHOLE function, so an `except X` or `raise X` *earlier* in the same
   function raises `UnboundLocalError`. This was a **live defect** in `request_service.py`:
   `approve_requests` caught `IntegrityError` before an except funnel that re-imported it, so a
-  genuine verification failure crashed instead of reporting. Error imports are now at module
-  scope in `request_service.py`, `address_service.py` and `taurus_network/pledge_service.py`
-  (35 local imports removed from the last one alone). **The pattern is still present in ~30
-  other service files** — hoist rather than adding to it. `TODOS.md` has the census.
+  genuine verification failure crashed instead of reporting. Since 2026-12-02 no service has
+  one: every `taurus_protect.errors` import in `services/` is at module scope (52 more were
+  hoisted from 23 files). Keep it that way — `errors.py` imports nothing from the SDK, so a
+  module-level import cannot create a cycle.
+- **Every service funnel is ONE line, and the classification lives in `_handle_error`.**
+  `except Exception as e: raise self._handle_error(e) from e`. `BaseService._handle_error`
+  re-raises anything in `PASS_THROUGH_ERRORS` (`services/_base.py`: `APIError`,
+  `IntegrityError`, `WhitelistError`, `RequestMetadataError`, `ConfigurationError`,
+  `ValueError`) unchanged and maps only the rest, so a funnel cannot relabel a verdict as a
+  retryable `ServerError(500)` by leaving a type out of a tuple of its own. ~180 funnels used
+  to carry such tuples and had drifted (some named `APIError` alone; nine keyed on the raw
+  generated `ApiException` and let everything else escape unmapped). TypeScript's
+  counterpart is `isPassThroughSdkError`; the lists differ only where the SDKs' types do. `tests/unit/services/test_error_passthrough.py` pins
+  it, and fails on any `except Exception` in `services/` that is not the one-line funnel
+  unless it is listed there with a reason — add a new special case to that list.
 - **Widening a funnel means propagating the SDK TAXONOMY, both directions.** The obvious half
   is not remapping `IntegrityError` to a retryable `ServerError(500)`. The half that was
   missed: the whitelist approve paths wrapped **everything** into
@@ -463,10 +474,9 @@ Cross-SDK rules are in the repo-root `CLAUDE.md`. Python-specific:
   inner method directly does **not** gate this — the shadowing lived in the caller, so drive it
   through `verify_whitelisted_asset`.
 - `asset_service.get_addresses` maps to the domain `Address` (it returned raw generated DTOs)
-  and verifies each HSM signature. Its three `except` funnels had to widen to
-  `isinstance(e, (APIError, IntegrityError, ValueError))` — otherwise the new `IntegrityError`
-  was re-wrapped as a **retryable** `ServerError`. The same funnel bug remains elsewhere; see
-  `TODOS.md`.
+  and verifies each HSM signature. Its `except` funnels had to stop re-wrapping the new
+  `IntegrityError` as a **retryable** `ServerError`; since 2026-12-02 `_handle_error` does
+  that for every funnel (see "Every service funnel is ONE line" above).
 - **A bare `MagicMock` metadata makes `hash_verified` truthy**, so an approve test can satisfy
   a hash-verified gate by accident and prove nothing. Set the attribute explicitly.
 

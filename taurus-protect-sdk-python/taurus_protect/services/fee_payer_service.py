@@ -5,6 +5,9 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, List, Optional, Tuple
 
+from taurus_protect.errors import (
+    NotFoundError,
+)
 from taurus_protect.models.pagination import (
     PLUS_ROWS,
     Pagination,
@@ -106,10 +109,6 @@ class FeePayerService(BaseService):
             return fee_payers, pagination
 
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get(self, fee_payer_id: str) -> FeePayer:
@@ -140,23 +139,15 @@ class FeePayerService(BaseService):
             result = getattr(resp, "result", None) or getattr(resp, "fee_payer", resp)
 
             if result is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Fee payer {fee_payer_id} not found")
 
             fee_payer = self._map_fee_payer(result)
             if fee_payer is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Fee payer {fee_payer_id} not found")
 
             return fee_payer
 
         except Exception as e:
-            from taurus_protect.errors import APIError, NotFoundError
-
-            if isinstance(e, (APIError, ValueError, NotFoundError)):
-                raise
             raise self._handle_error(e) from e
 
     def _map_fee_payer(self, dto: Any) -> Optional[FeePayer]:

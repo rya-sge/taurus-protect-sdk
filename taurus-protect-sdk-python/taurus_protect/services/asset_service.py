@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
-from taurus_protect.errors import APIError, IntegrityError, NotFoundError, WhitelistError
+from taurus_protect.errors import IntegrityError, NotFoundError
 from taurus_protect.helpers.address_signature_verifier import verified_address
 from taurus_protect.mappers._base import safe_bool, safe_int, safe_string
 from taurus_protect.mappers.address import address_from_dto
@@ -281,11 +281,6 @@ class AssetService(BaseService):
                 contract_address=info.contract_address,
             )
         except Exception as e:
-            # Consistent with the siblings in this file: IntegrityError is not an
-            # APIError, so omitting it here turns a security failure into a retryable
-            # ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_wallets(
@@ -348,8 +343,6 @@ class AssetService(BaseService):
             )
             return wallets, page
         except Exception as e:
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_addresses(
@@ -429,11 +422,6 @@ class AssetService(BaseService):
             )
             return verified, page
         except Exception as e:
-            # IntegrityError is NOT an APIError, so without naming it here a failed
-            # address signature check would be remapped to a retryable ServerError and a
-            # caller following isRetryable() would retry a suspected forgery.
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def query_assets(
@@ -495,8 +483,6 @@ class AssetService(BaseService):
             assets = [a for dto in resp.result or [] if (a := asset_v2_from_dto(dto)) is not None]
             return assets, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def query_asset_addresses(
@@ -569,10 +555,6 @@ class AssetService(BaseService):
                 addresses=addresses, page=page, excluded_unverified=excluded
             )
         except Exception as e:
-            # WhitelistError too: remapped, a failed whitelist verification would become
-            # a retryable ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def _verified_asset_addresses(
@@ -706,8 +688,6 @@ class AssetService(BaseService):
             ]
             return operations, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
 

@@ -9,7 +9,12 @@ from typing import TYPE_CHECKING, Any, List, Optional, Tuple
 from cryptography.hazmat.primitives.asymmetric.ec import EllipticCurvePublicKey
 
 from taurus_protect.crypto.signing import sign_data
-from taurus_protect.errors import APIError, IntegrityError, WhitelistError
+from taurus_protect.errors import (
+    APIError,
+    IntegrityError,
+    NotFoundError,
+    WhitelistError,
+)
 from taurus_protect.helpers.whitelist_hash_helper import (
     parse_whitelisted_asset_identity_from_json,
 )
@@ -116,22 +121,11 @@ class WhitelistedAssetService(BaseService):
             reply = self._api.whitelist_service_get_whitelisted_contract(id=str(asset_id))
             result = reply.result
             if result is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Whitelisted asset {asset_id} not found")
 
             asset = self._map_asset_from_dto(result)
             return self._verified_asset(asset, dto=result)
         except Exception as e:
-            # Funnel on the SDK error taxonomy, not on the raw generated ApiException.
-            # Keying on ApiException left every other failure -- a urllib3 transport
-            # error, say -- propagating unmapped, so a caller could not treat it as an
-            # APIError at all. And the pass-through list must name IntegrityError and
-            # WhitelistError explicitly: both are plain Exceptions, so _handle_error
-            # would map them to ServerError(500), whose is_retryable() is True. That
-            # inverts the documented "security error, DO NOT retry" contract.
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list(
@@ -180,10 +174,6 @@ class WhitelistedAssetService(BaseService):
             )
             return self._verified_page(reply, page_size, start)
         except Exception as e:
-            # See above: funnel on the SDK taxonomy, and never let IntegrityError or
-            # WhitelistError be remapped to a retryable ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_for_approval(
@@ -223,10 +213,6 @@ class WhitelistedAssetService(BaseService):
             )
             return self._verified_page(reply, page_size, start)
         except Exception as e:
-            # See above: funnel on the SDK taxonomy, and never let IntegrityError or
-            # WhitelistError be remapped to a retryable ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def approve(
@@ -358,10 +344,6 @@ class WhitelistedAssetService(BaseService):
             )
             self._api.whitelist_service_approve_whitelisted_contract(body=body)
         except Exception as e:
-            # See above: funnel on the SDK taxonomy, and never let IntegrityError or
-            # WhitelistError be remapped to a retryable ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def _verified_page(

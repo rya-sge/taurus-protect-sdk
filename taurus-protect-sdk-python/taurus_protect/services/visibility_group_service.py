@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, List
 
+from taurus_protect.errors import (
+    NotFoundError,
+)
 from taurus_protect.mappers.visibility_group import (
     visibility_group_from_dto,
     visibility_groups_from_dto,
@@ -94,14 +97,8 @@ class VisibilityGroupService(BaseService):
                         pass
                     return group
 
-            from taurus_protect.errors import NotFoundError
-
             raise NotFoundError(f"Visibility group {group_id} not found")
         except Exception as e:
-            from taurus_protect.errors import APIError, NotFoundError
-
-            if isinstance(e, (APIError, NotFoundError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list(self) -> List[VisibilityGroup]:
@@ -119,10 +116,6 @@ class VisibilityGroupService(BaseService):
 
             return visibility_groups_from_dto(resp.result or [])
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_users(self, group_id: str) -> List[Any]:
@@ -156,8 +149,4 @@ class VisibilityGroupService(BaseService):
 
             return [u for dto in result if (u := visibility_group_user_from_dto(dto)) is not None]
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e

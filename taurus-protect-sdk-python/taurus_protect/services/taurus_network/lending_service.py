@@ -6,6 +6,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
+from taurus_protect.errors import (
+    NotFoundError,
+)
 from taurus_protect.models.pagination import CursorPage, cursor_page
 from taurus_protect.models.taurus_network.lending import (
     ListLendingAgreementsOptions,
@@ -583,24 +586,14 @@ class LendingService(BaseService):
 
             result = getattr(resp, "result", None)
             if result is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Lending agreement {lending_agreement_id} not found")
 
             agreement = _lending_agreement_from_dto(result)
             if agreement is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Lending agreement {lending_agreement_id} not found")
 
             return agreement
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_lending_agreements(
@@ -639,12 +632,6 @@ class LendingService(BaseService):
             ]
             return agreements, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_lending_agreements_for_approval(
@@ -681,12 +668,6 @@ class LendingService(BaseService):
             ]
             return agreements, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def create_lending_agreement(self, request: CreateLendingAgreementRequest) -> str:
@@ -750,12 +731,6 @@ class LendingService(BaseService):
             # Check for id directly on response
             return getattr(resp, "id", "") or ""
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def update_lending_agreement(
@@ -791,12 +766,6 @@ class LendingService(BaseService):
                 lending_agreement_id, body=body
             )
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def repay_lending_agreement(
@@ -831,12 +800,6 @@ class LendingService(BaseService):
                 lending_agreement_id, body=body
             )
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def cancel_lending_agreement(self, lending_agreement_id: str) -> None:
@@ -859,12 +822,6 @@ class LendingService(BaseService):
                 lending_agreement_id, body={}
             )
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     # =========================================================================
@@ -916,12 +873,6 @@ class LendingService(BaseService):
             # Check for id directly on response
             return getattr(resp, "id", "") or ""
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_lending_agreement_attachments(
@@ -957,12 +908,6 @@ class LendingService(BaseService):
 
             return attachments
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, APIError):
-                raise
             raise self._handle_error(e) from e
 
     # =========================================================================
@@ -992,24 +937,14 @@ class LendingService(BaseService):
             # Offer is directly in lending_offer field
             result = getattr(resp, "lending_offer", None)
             if result is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Lending offer {offer_id} not found")
 
             offer = _lending_offer_from_dto(result)
             if offer is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Lending offer {offer_id} not found")
 
             return offer
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_lending_offers(
@@ -1048,12 +983,6 @@ class LendingService(BaseService):
             ]
             return offers, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def create_lending_offer(self, request: CreateLendingOfferRequest) -> str:
@@ -1107,12 +1036,6 @@ class LendingService(BaseService):
             # Check for id directly on response
             return getattr(resp, "id", "") or ""
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def delete_lending_offer(self, offer_id: str) -> None:
@@ -1131,12 +1054,6 @@ class LendingService(BaseService):
         try:
             self._lending_api.taurus_network_service_delete_lending_offer(offer_id)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def delete_lending_offers(self) -> None:
@@ -1149,12 +1066,6 @@ class LendingService(BaseService):
         try:
             self._lending_api.taurus_network_service_delete_lending_offers()
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, APIError):
-                raise
             raise self._handle_error(e) from e
 
     # =========================================================================

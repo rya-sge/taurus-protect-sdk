@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, List, Optional, Tuple
 
+from taurus_protect.errors import (
+    APIError,
+    NotFoundError,
+)
 from taurus_protect.mappers.wallet import (
     asset_balance_from_dto,
     balance_history_point_from_dto,
@@ -94,22 +98,14 @@ class WalletService(BaseService):
 
             result = getattr(resp, "result", None)
             if result is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Wallet {wallet_id} not found")
 
             wallet = wallet_from_dto(result)
             if wallet is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Wallet {wallet_id} not found")
 
             return wallet
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list(
@@ -187,10 +183,6 @@ class WalletService(BaseService):
             )
             return wallets, pagination
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_by_name(
@@ -320,22 +312,14 @@ class WalletService(BaseService):
 
             result = getattr(resp, "result", None)
             if result is None:
-                from taurus_protect.errors import APIError
-
                 raise APIError(500, "Failed to create wallet: no result returned")
 
             wallet = wallet_from_create_dto(result)
             if wallet is None:
-                from taurus_protect.errors import APIError
-
                 raise APIError(500, "Failed to create wallet: invalid response")
 
             return wallet
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def create_attribute(
@@ -367,10 +351,6 @@ class WalletService(BaseService):
             }
             self._wallets_api.wallet_service_create_wallet_attributes(str(wallet_id), body=body)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_balance_history(
@@ -409,10 +389,6 @@ class WalletService(BaseService):
 
             return [p for dto in result if (p := balance_history_point_from_dto(dto)) is not None]
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_tokens(
@@ -452,8 +428,4 @@ class WalletService(BaseService):
             ]
             return balances, cursor_page(size, token=resp.next, total=resp.total, has_total=True)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e

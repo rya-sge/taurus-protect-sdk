@@ -111,12 +111,6 @@ class AddressService(BaseService):
 
             return address
         except Exception as e:
-
-            # IntegrityError is NOT an APIError, so without naming it here a failed HSM
-            # signature check would be remapped to a retryable ServerError(500) and a
-            # caller following is_retryable() would retry a suspected forgery.
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def _verified_address(
@@ -262,12 +256,6 @@ class AddressService(BaseService):
             )
             return addresses, pagination
         except Exception as e:
-
-            # IntegrityError is NOT an APIError, so without naming it here a failed HSM
-            # signature check would be remapped to a retryable ServerError(500) and a
-            # caller following is_retryable() would retry a suspected forgery.
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def _verified_addresses_by_id(
@@ -315,8 +303,6 @@ class AddressService(BaseService):
                     if address is not None and address.id:
                         verified[str(address.id)] = address
         except Exception as e:
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
         return verified, failed
 
@@ -403,11 +389,6 @@ class AddressService(BaseService):
 
             return address
         except Exception as e:
-
-            # See list(): an unverifiable freshly-created address must not be reported
-            # as a retryable server error -- retrying would create a second address.
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def create_attribute(
@@ -439,9 +420,6 @@ class AddressService(BaseService):
             }
             self._addresses_api.wallet_service_create_address_attributes(str(address_id), body=body)
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def delete_attribute(
@@ -470,9 +448,6 @@ class AddressService(BaseService):
                 str(address_id), str(attribute_id)
             )
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_proof_of_reserve(
@@ -503,9 +478,6 @@ class AddressService(BaseService):
             )
             return getattr(resp, "result", None)
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def _verify_address_signature(
