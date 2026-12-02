@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from taurus_protect._internal.openapi.models import RequestSignedRequest
 from taurus_protect.mappers.request import (
     request_from_dto,
     request_metadata_from_dto,
@@ -180,6 +181,7 @@ class TestSignedRequestFromDto:
             update_date="2024-06-01T10:30:00Z",
             broadcast_date="2024-01-16T10:30:00Z",
             confirmation_date="2024-01-17T10:30:00Z",
+            attributes=None,
         )
         result = signed_request_from_dto(dto)
         assert result.id == "sr-1"
@@ -200,9 +202,39 @@ class TestSignedRequestFromDto:
             update_date=None,
             broadcast_date=None,
             confirmation_date=None,
+            attributes=None,
         )
         result = signed_request_from_dto(dto)
         assert result.status is None
+
+    def test_maps_attributes(self) -> None:
+        # The real generated DTO, so its deserializer runs and the id arrives as a string.
+        dto = RequestSignedRequest.from_dict(
+            {
+                "id": "sr-1",
+                "attributes": [
+                    {
+                        "id": "42",
+                        "key": "transaction_hash",
+                        "value": "0xabc123",
+                        "contentType": "text/plain",
+                    }
+                ],
+            }
+        )
+        result = signed_request_from_dto(dto)
+        assert len(result.attributes) == 1
+        attr = result.attributes[0]
+        assert (attr.id, attr.key, attr.value, attr.content_type) == (
+            42,
+            "transaction_hash",
+            "0xabc123",
+            "text/plain",
+        )
+
+    def test_without_attributes(self) -> None:
+        result = signed_request_from_dto(RequestSignedRequest.from_dict({"id": "sr-1"}))
+        assert result.attributes == []
 
 
 class TestSignedRequestsFromDto:
@@ -221,6 +253,7 @@ class TestSignedRequestsFromDto:
                 hash="h1", block=1, details="d1",
                 creation_date=None, update_date=None,
                 broadcast_date=None, confirmation_date=None,
+                attributes=None,
             ),
         ]
         result = signed_requests_from_dto(dtos)

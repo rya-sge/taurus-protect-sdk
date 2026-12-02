@@ -120,6 +120,32 @@ describe('requestFromDto', () => {
     expect(result!.signedRequests[0].status).toBe('BROADCASTED');
     expect(result!.signedRequests[0].block).toBe(100);
   });
+
+  it('should map signed request attributes', () => {
+    const dto = {
+      id: '1',
+      signedRequests: [
+        {
+          id: 'sr-1',
+          attributes: [
+            { id: 'attr-1', key: 'transaction_hash', value: '0xabc123', contentType: 'text/plain' },
+          ],
+        },
+      ],
+    };
+
+    const result = requestFromDto(dto as any);
+    expect(result!.signedRequests[0].attributes).toEqual([
+      { id: 'attr-1', key: 'transaction_hash', value: '0xabc123', contentType: 'text/plain' },
+    ]);
+  });
+
+  it('should map a signed request without attributes to an empty list', () => {
+    const dto = { id: '1', signedRequests: [{ id: 'sr-1' }] };
+
+    const result = requestFromDto(dto as any);
+    expect(result!.signedRequests[0].attributes).toEqual([]);
+  });
 });
 
 describe('requestsFromDto', () => {

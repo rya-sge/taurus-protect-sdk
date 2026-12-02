@@ -314,6 +314,10 @@ class SignedRequest(BaseModel):
     update_date: Optional[datetime] = None
     broadcast_date: Optional[datetime] = None
     confirmation_date: Optional[datetime] = None
+    attributes: List[Attribute] = Field(
+        default_factory=list,
+        description="Custom attributes, e.g. the on-chain hash as 'transaction_hash' (Canton, ICP)",
+    )
 
     model_config = ConfigDict(frozen=True)
 

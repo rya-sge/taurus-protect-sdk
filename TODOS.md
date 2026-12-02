@@ -972,33 +972,6 @@ content changed since review — re-read, re-review, re-approve.
 
 ---
 
-## Map `SignedRequest.attributes` in Python and TypeScript
-
-**What:** Add an `attributes` field to the hand-written `SignedRequest` model in Python and
-TypeScript, and fill it in their signed-request mappers, as Java and Go do.
-
-**Why:** Each signed request carries `attributes` (`id`, `key`, `value`, `contentType`), and
-some chains put the on-chain hash there as `transaction_hash` (Canton, ICP). The spec and the
-generated clients of all four SDKs have the field; Java (`AttributeMapper`) and Go (since PR #16,
-2026-11-03) map it, but Python and TypeScript drop it, so a caller of those two cannot reach it.
-
-**Context:**
-- Python: `SignedRequest` in `taurus_protect/models/request.py` and `signed_request_from_dto`
-  in `taurus_protect/mappers/request.py`. The shared `Attribute` model in the same
-  `models/request.py` already has the four fields and is used by `Request`; reuse it.
-- TypeScript: `SignedRequest` in `src/models/request.ts` and `signedRequestFromDto` in
-  `src/mappers/request.ts`. That models file has no attribute type yet; the generated
-  `TgvalidatordSignedRequestAttribute` gives the shape.
-- Like every other `SignedRequest` field, the attributes come from the server response and are
-  not covered by request-hash verification.
-- Tests to mirror: Go's `TestSignedRequestFromDTO_WithAttributes` / `_WithoutAttributes` in
-  `taurus-protect-sdk-go/pkg/protect/mapper/request_test.go`.
-- Close the matching paragraph in `docs/SDK_ALIGNMENT_REPORT.md` when done.
-
-**Depends on:** nothing; independent.
-
----
-
 ## Wallet list filters: add `blockchain` / `network` to Java, then pin them cross-SDK
 
 **What:** Give Java's `WalletService` a way to filter `getWallets` by blockchain and network, then

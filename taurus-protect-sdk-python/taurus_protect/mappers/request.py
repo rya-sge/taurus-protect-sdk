@@ -168,6 +168,7 @@ def signed_request_from_dto(dto: Any) -> SignedRequest:
         update_date=safe_datetime(dto.update_date),
         broadcast_date=safe_datetime(dto.broadcast_date),
         confirmation_date=safe_datetime(dto.confirmation_date),
+        attributes=_attributes_from_dto(dto.attributes),
     )
 
 
