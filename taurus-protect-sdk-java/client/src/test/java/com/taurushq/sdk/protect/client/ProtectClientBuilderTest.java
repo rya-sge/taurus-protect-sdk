@@ -301,7 +301,6 @@ class ProtectClientBuilderTest {
     }
 
     @Test
-    @SuppressWarnings("deprecation")
     void methodChaining_preservesAllSettings() throws ApiKeyTPV1Exception {
         long customTtl = 180_000L;
         try (ProtectClient client = ProtectClient.builder()
@@ -314,7 +313,7 @@ class ProtectClientBuilderTest {
                 .build()) {
 
             assertNotNull(client);
-            assertEquals(TEST_HOST, client.getOpenApiClient().getBasePath());
+            assertEquals(TEST_HOST, ProtectClientTest.openApiClientOf(client).getBasePath());
             assertEquals(1, client.getSuperAdminPublicKeys().size());
             assertEquals(customTtl, client.getRulesContainerCache().getCacheTtlMs());
         }

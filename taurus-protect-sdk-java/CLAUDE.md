@@ -665,13 +665,14 @@ BusinessRuleResult result = client.getBusinessRuleService().getBusinessRules(20,
 result = client.getBusinessRuleService().getBusinessRules(20, result.getPage().getNextCursor());
 ```
 
-### `ProtectClient.getOpenApiClient()` is deprecated — add no caller
+### `ProtectClient.getOpenApiClient()` was removed — do not re-add raw access
 
-Deprecated 2026-12-02: raw access to the generated client skips every verification the services do
-(reason for users: `docs/SDK_OVERVIEW.md`, "Raw API access is deprecated"; removal tracked in
-`TODOS.md`). Production code never calls it; the four tests that do carry
-`@SuppressWarnings("deprecation")`, and `ProtectClientTest.getOpenApiClient_isDeprecated` keeps the
-annotation from being dropped.
+Deprecated then removed 2026-12-02: raw access to the generated client skips every verification the
+services do (reason for users: `docs/SDK_OVERVIEW.md`, "Raw API access was removed").
+`ProtectClientTest.noPublicMethodReturnsTheGeneratedClient` fails if any public `ProtectClient`
+method returns `ApiClient` again, under any name. Tests that need the client read the private field
+through `ProtectClientTest.openApiClientOf(client)` (reflection) — not a package-private getter, which
+a caller could reach by declaring a class in the same package.
 
 ### ProtectClient Secret Cleanup — Validate Reflection Targets
 
