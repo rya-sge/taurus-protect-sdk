@@ -150,46 +150,6 @@ NOT this entry.
 
 **Depends on:** a validatord decision on adopting a versioned canonicalisation.
 
-## No SDK tests its own strict base64 decoder
-
-**What:** the repo-root `CLAUDE.md` records "Base64 on any governance path is decoded STRICTLY"
-as a security property with a named implementation per SDK (Go `base64.StdEncoding`, Python
-`_strict_base64.py`, TypeScript `helpers/strict-base64.ts`, Java `helper/StrictBase64.java`).
-**Nothing pins it.** A grep of all four test trees for `strict_b64decode` / `StrictBase64` /
-`strictBase64Decode` returns nothing outside the TypeScript suite added 2026-09-10.
-
-**Why:** this is the primitive that decides what bytes a signature covers. A lenient decoder
-silently discards out-of-alphabet characters and absorbs the rest, so a container carrying
-embedded separators decodes to the genuine bytes **with attacker bytes appended** — and protobuf
-treats concatenation as merge, so appended bytes ADD entries to repeated fields like `users`.
-That is how an attacker-chosen HSM or `PRICEUPDATER` key reaches the trust root. Go was never
-exploitable by this route *only* because it happened to use the strict encoder. A property with
-no test, in four independent implementations, is the exact shape this repo keeps rediscovering by
-grep.
-
-**What it should be:** a shared accept/reject vector file — the accepted set (padding variants,
-line wrapping) and the rejected set (embedded separators, misplaced padding, non-multiple-of-four,
-non-ASCII) — loaded by all four suites, same pattern as `authorization-error-vectors.json`. It is
-pure input→outcome, so no key material is involved. The TypeScript test added in the 2026-09-10
-pass (`tests/unit/helpers/strict-base64.test.ts`) has the table to lift; it deliberately asserts
-the accept/reject SET rather than the implementation, which is what let a linear-scan rewrite be
-proven behaviour-preserving.
-
-**One live defect found while writing it, fixed in TypeScript only:** the well-formedness regex
-`/^(?:[A-Za-z0-9+/]{4})*.../` recurses per four-character group in V8, so a multi-megabyte input
-threw `RangeError: Maximum call stack size exceeded` out of the decoder instead of returning a
-decision. Measured: 1.6 MB passed in 27 ms, 5.6 MB threw. It failed **closed**, so it was
-availability rather than a verification bypass — but a `RangeError` escapes every
-`catch (e) { if (e instanceof ...) }` funnel in the SDK, and it was reachable from any governance
-response through the signature-verification decode and the memo key, only one of which sits
-behind a size cap. Replaced with a linear scan over the same accepted set. Go, Python and Java
-validate without a quantified-group regex and were never affected — TypeScript was the lone
-outlier, again.
-
-**Depends on:** nothing.
-
----
-
 ## TaurusNetwork `ProofOfOwnership` is never verified anywhere
 
 **What:** Determine whether `signedPayloadHash` / `signedPayloadAsString` on a shared

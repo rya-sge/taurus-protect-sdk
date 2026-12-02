@@ -47,6 +47,11 @@ Changes since 1.0.0 (commit `1bbce52`).
 
 ### Changed
 
+- **Java, Python, TypeScript:** governance base64 (rules containers, signatures) is decoded by
+  Go's rule: padding required, only CR and LF may wrap lines, any other character rejected.
+  Java accepted unpadded input, and all three ignored spaces, tabs and other whitespace that Go
+  rejects, so the four SDKs could read one string differently. Pinned for all four by
+  `scripts/resources/strict-base64-vectors.json`.
 - **Go:** `./build.sh lint` runs a pinned golangci-lint (v2.15.0) instead of skipping when none is
   installed; `build.sh` reads the minimum Go version from `go.mod` and compares patch versions.
 - **Python:** `build.sh` enforces the minimum Python version; it was declared but never checked.

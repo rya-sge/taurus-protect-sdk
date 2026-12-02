@@ -1,0 +1,141 @@
+{
+  "_comment": "Strict base64 contract for every governance-path decode, shared by the four SDKs. Expected outcomes are Go's encoding/base64 StdEncoding: padding required, only CR and LF may wrap lines, any other character outside the standard alphabet rejected (chosen 2026-12-02). Every SDK's unit suite loads this file and asserts each outcome and the counts.",
+  "counts": {
+    "accept": 10,
+    "reject": 20
+  },
+  "accept": [
+    {
+      "name": "empty string",
+      "input": "",
+      "decoded_hex": ""
+    },
+    {
+      "name": "no padding",
+      "input": "AAAA",
+      "decoded_hex": "000000"
+    },
+    {
+      "name": "one pad char",
+      "input": "AAA=",
+      "decoded_hex": "0000"
+    },
+    {
+      "name": "two pad chars",
+      "input": "AA==",
+      "decoded_hex": "00"
+    },
+    {
+      "name": "mixed alphabet",
+      "input": "ab+/AB90",
+      "decoded_hex": "69bfbf001f74"
+    },
+    {
+      "name": "line-wrapped",
+      "input": "AAAA\nAAAA",
+      "decoded_hex": "000000000000"
+    },
+    {
+      "name": "multi-group with padding",
+      "input": "AAAAAAA=",
+      "decoded_hex": "0000000000"
+    },
+    {
+      "name": "CRLF only",
+      "input": "AAAA\r\nAAAA",
+      "decoded_hex": "000000000000"
+    },
+    {
+      "name": "non-canonical pad bits AB==",
+      "input": "AB==",
+      "decoded_hex": "00"
+    },
+    {
+      "name": "non-canonical pad bits AAB=",
+      "input": "AAB=",
+      "decoded_hex": "0000"
+    }
+  ],
+  "reject": [
+    {
+      "name": "space-wrapped",
+      "input": "AAAA AAAA"
+    },
+    {
+      "name": "tab and CR wrapped",
+      "input": "AAAA\t\r\nAAAA"
+    },
+    {
+      "name": "length not multiple of four",
+      "input": "AAA"
+    },
+    {
+      "name": "single character",
+      "input": "A"
+    },
+    {
+      "name": "embedded separator -",
+      "input": "AAAA-AAAA"
+    },
+    {
+      "name": "embedded separator _",
+      "input": "AAAA_AAAA"
+    },
+    {
+      "name": "dot",
+      "input": "AAA.AAAA"
+    },
+    {
+      "name": "punctuation",
+      "input": "AAA!"
+    },
+    {
+      "name": "padding in the middle",
+      "input": "AA==AAAA"
+    },
+    {
+      "name": "padding mid-group",
+      "input": "AB=C"
+    },
+    {
+      "name": "three pad chars",
+      "input": "A==="
+    },
+    {
+      "name": "all padding",
+      "input": "===="
+    },
+    {
+      "name": "non-ASCII",
+      "input": "AAAé"
+    },
+    {
+      "name": "null byte",
+      "input": "AAA\u0000"
+    },
+    {
+      "name": "vertical tab inside",
+      "input": "AAAA\u000bAAAA"
+    },
+    {
+      "name": "form feed inside",
+      "input": "AAAA\fAAAA"
+    },
+    {
+      "name": "unpadded 2-char group",
+      "input": "AAAAAA"
+    },
+    {
+      "name": "leading/trailing spaces",
+      "input": " AAAA "
+    },
+    {
+      "name": "space before padding",
+      "input": "AA =="
+    },
+    {
+      "name": "lone pad char",
+      "input": "="
+    }
+  ]
+}

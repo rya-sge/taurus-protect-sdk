@@ -423,9 +423,10 @@ TypeScript-specific:
   `catch (e) { if (e instanceof …) }` funnel, and the decoder is reachable from any governance
   response through the signature-verification decode and the memo key, not only the capped
   container decode. Go/Python/Java validate without a quantified-group regex and were never
-  affected. The accepted SET is unchanged, which is the property that matters — it is cross-SDK
-  gated. `tests/unit/helpers/strict-base64.test.ts` asserts the accept/reject table (22 cases pass
-  both ways, which is what proved the rewrite behaviour-preserving) plus two multi-MB cases.
+  affected. The rewrite kept the accepted SET, proven by the 22-case table that test held then.
+  Since 2026-12-02 `tests/unit/helpers/strict-base64.test.ts` asserts the shared
+  `scripts/resources/strict-base64-vectors.json` instead (Go's rule: only CR/LF stripped, so
+  spaces and tabs are now rejected), plus the two multi-MB cases, which stay TypeScript-only.
 - **The approval witness classes live in `src/models/whitelisted-address.ts`, not the service file.**
   `WhitelistedAddressApproval` / `WhitelistedAssetApproval` hold a true-private `#pinned`
   `ReadonlyMap` — the closest TS comes to Go's unexported field, and unlike `private` it survives at

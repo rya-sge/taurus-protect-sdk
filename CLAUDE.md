@@ -139,6 +139,7 @@ at [`docs/SDK_ALIGNMENT_REPORT.md`](docs/SDK_ALIGNMENT_REPORT.md).
 | **Signing-site inventory** | `python3 scripts/signing-sites/check.py` |
 | **Pagination rules (53 operations; 26 offset / 12 cursor / 14 page-size / 4 offset vectors)** | `scripts/resources/pagination-vectors.json` |
 | **List requests on the wire (53 methods / 280 vectors)** | `scripts/resources/list-request-vectors.json` |
+| **Strict base64 (10 accept / 20 reject vectors)** — padding required, only CR/LF stripped | `scripts/resources/strict-base64-vectors.json` |
 | **Decode tolerance (3 model / 4 enum / 3 service vectors)** — unknown fields kept, unknown enum values raw, caller values verbatim | `scripts/resources/decode-tolerance-vectors.json` |
 | API-surface parity | `./scripts/api-surface/generate.sh all` |
 | Docs match code | `<sdk>/build.sh docs --check` |
@@ -1003,8 +1004,9 @@ Two things not to undo:
   (`base64.StdEncoding`) and that is precisely why Go was not exploitable; the other three
   were not. Now: Python `taurus_protect/_strict_base64.py`, TS
   `src/helpers/strict-base64.ts`, Java `.../client/helper/StrictBase64.java` — each a
-  dependency-free leaf so both `mappers` and `helpers` can use it, each stripping ASCII
-  whitespace (line-wrapped base64 is legitimate) and rejecting everything else. Applied to
+  dependency-free leaf so both `mappers` and `helpers` can use it, each implementing Go's
+  `base64.StdEncoding` rule: padding required, only CR and LF stripped (line wrapping), every
+  other character rejected. Applied to
   the container decode, the signature-verification decode (so "the bytes verified" is
   unambiguous) and the memo key. One deliberate exception: `userSignaturesFromBase64`
   catches the error and returns an empty list, because its contract is "no signatures on
@@ -1017,10 +1019,14 @@ Two things not to undo:
   `catch (e) { if (e instanceof …) }` funnel in the SDK, and the decoder is reachable from any
   governance response through the signature-verification decode and the memo key, not only the
   size-capped container decode. It is a linear scan over the same accepted set now; Go, Python
-  and Java were never affected. **And no SDK tests its own decoder** — the property is
-  documented four times and pinned nowhere, which is the shape this repo keeps rediscovering by
-  grep. TypeScript's `tests/unit/helpers/strict-base64.test.ts` is the accept/reject table to
-  lift into a shared vector file; see `TODOS.md`.
+  and Java were never affected. **Gated cross-SDK since 2026-12-02** by
+  `scripts/resources/strict-base64-vectors.json` (10 accept / 20 reject, outcomes from Go's
+  `StdEncoding`). Writing it found nine disagreements: Java accepted unpadded input, and Java,
+  Python and TS stripped spaces, tabs, `\v`, `\f` that Go rejects (Java's regex held a literal
+  vertical-tab byte). All aligned to Go. Loaders: Go `helper/strict_base64_vectors_test.go`
+  (tests `StdEncoding` itself — Go has no wrapper, ~10 call sites use it directly), Java
+  `helper/StrictBase64VectorsTest`, Python `tests/unit/helpers/test_strict_base64_vectors.py`,
+  TS `tests/unit/helpers/strict-base64.test.ts`.
 - **`approveRulesProposal` PINS the content the approver reviewed.** It takes a required
   `expectedContainerHash` (`proposalContainerHash` of the reviewed proposal), re-fetches,
   and aborts **without signing** if the container differs. Without that pin a server able
