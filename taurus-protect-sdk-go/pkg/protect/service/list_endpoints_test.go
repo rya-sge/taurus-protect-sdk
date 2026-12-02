@@ -487,9 +487,9 @@ func emptyRulesCache() *cache.RulesContainerCache {
 
 // Every ListWallets filter reaches the wire, under the name the generated client gives it, and
 // alone: the request carries that parameter and the page size, nothing else. The shared
-// list-request vectors cover only the paging options and excludeDisabled for this operation, so a
-// filter dropped from ListWallets, or sent under another filter's name, would otherwise fail no
-// test.
+// list-request vectors cover the paging options, excludeDisabled, blockchain and network for this
+// operation (all four SDKs); this test also covers the filters the vectors do not, so a filter
+// dropped from ListWallets, or sent under another filter's name, fails here.
 func TestListWalletsSendsEveryFilter(t *testing.T) {
 	for _, tc := range []struct {
 		name  string

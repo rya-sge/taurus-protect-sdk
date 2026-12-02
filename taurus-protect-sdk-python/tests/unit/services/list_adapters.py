@@ -66,6 +66,7 @@ from taurus_protect.models.taurus_network.sharing import (
     ListSharedAssetsOptions,
 )
 from taurus_protect.models.transaction import TransactionExport
+from taurus_protect.models.wallet import ListWalletsOptions
 from taurus_protect.services.action_service import ActionService
 from taurus_protect.services.address_service import AddressService
 from taurus_protect.services.asset_service import AssetService
@@ -252,8 +253,9 @@ ADAPTERS: Dict[str, Adapter] = {
     ),
     "WalletService_GetWalletsV2": Adapter(
         lambda ac: WalletService(ac, WalletsApi(ac)),
-        _kwargs("list"),
-        _same(*PAGED, "exclude_disabled"),
+        # list() has no chain filters; list_with_options carries them and list() delegates to it.
+        _options("list_with_options", ListWalletsOptions),
+        _same(*PAGED, "exclude_disabled", "blockchain", "network"),
         Pagination,
     ),
     "WalletService_GetAddresses": Adapter(

@@ -27,7 +27,7 @@ VECTORS_PATH = (
     Path(__file__).resolve().parents[4] / "scripts" / "resources" / "list-request-vectors.json"
 )
 
-EXPECTED_COUNTS = {"methods": 53, "vectors": 278}
+EXPECTED_COUNTS = {"methods": 53, "vectors": 280}
 
 
 def _load() -> Dict[str, Any]:

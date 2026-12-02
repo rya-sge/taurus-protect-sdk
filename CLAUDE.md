@@ -138,7 +138,7 @@ at [`docs/SDK_ALIGNMENT_REPORT.md`](docs/SDK_ALIGNMENT_REPORT.md).
 | **Signed fixtures — both thresholds (10 SuperAdmin + 8 group vectors)** | `scripts/resources/verification-signed-fixtures.json` |
 | **Signing-site inventory** | `python3 scripts/signing-sites/check.py` |
 | **Pagination rules (53 operations; 26 offset / 12 cursor / 14 page-size / 4 offset vectors)** | `scripts/resources/pagination-vectors.json` |
-| **List requests on the wire (53 methods / 278 vectors)** | `scripts/resources/list-request-vectors.json` |
+| **List requests on the wire (53 methods / 280 vectors)** | `scripts/resources/list-request-vectors.json` |
 | **Decode tolerance (3 model / 4 enum / 3 service vectors)** — unknown fields kept, unknown enum values raw, caller values verbatim | `scripts/resources/decode-tolerance-vectors.json` |
 | API-surface parity | `./scripts/api-surface/generate.sh all` |
 | Docs match code | `<sdk>/build.sh docs --check` |

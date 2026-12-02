@@ -1191,6 +1191,11 @@
           "doc": ""
         },
         {
+          "name": "getWallets",
+          "signature": "getWallets(int, long, Boolean, String, String): WalletResult",
+          "doc": ""
+        },
+        {
           "name": "getWalletsByName",
           "signature": "getWalletsByName(String, int, long): WalletResult",
           "doc": ""

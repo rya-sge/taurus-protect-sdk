@@ -219,7 +219,7 @@ public class WalletService {
      * @throws IllegalArgumentException if limit or offset is out of range
      */
     public WalletResult getWallets(final int limit, final long offset) throws ApiException {
-        return listWallets(null, limit, offset, null);
+        return listWallets(null, limit, offset, null, null, null);
     }
 
     /**
@@ -237,7 +237,28 @@ public class WalletService {
      */
     public WalletResult getWallets(final int limit, final long offset, final Boolean excludeDisabled)
             throws ApiException {
-        return listWallets(null, limit, offset, excludeDisabled);
+        return listWallets(null, limit, offset, excludeDisabled, null, null);
+    }
+
+    /**
+     * Gets a page of wallets, including by chain.
+     *
+     * <p>The API accepts blockchain and network on this endpoint and the Go, Python and TypeScript
+     * SDKs expose both; this SDK used to pass them as null, so a caller could not filter wallets by
+     * chain at all.
+     *
+     * @param limit           the page size, 0 for the default ({@link Pagination#DEFAULT_PAGE_SIZE})
+     * @param offset          the offset, 0 for the first page
+     * @param excludeDisabled true to leave disabled wallets out (optional)
+     * @param blockchain      filter by blockchain, e.g. "ETH" (optional)
+     * @param network         filter by network, e.g. "mainnet" (optional)
+     * @return the wallets and their pagination
+     * @throws ApiException             the api exception
+     * @throws IllegalArgumentException if limit or offset is out of range
+     */
+    public WalletResult getWallets(final int limit, final long offset, final Boolean excludeDisabled,
+                                   final String blockchain, final String network) throws ApiException {
+        return listWallets(null, limit, offset, excludeDisabled, blockchain, network);
     }
 
     /**
@@ -253,11 +274,12 @@ public class WalletService {
     public WalletResult getWalletsByName(final String name, final int limit, final long offset)
             throws ApiException {
         checkArgument(!Strings.isNullOrEmpty(name), "name cannot be empty");
-        return listWallets(name, limit, offset, null);
+        return listWallets(name, limit, offset, null, null, null);
     }
 
     private WalletResult listWallets(final String name, final int limit, final long offset,
-                                     final Boolean excludeDisabled) throws ApiException {
+                                     final Boolean excludeDisabled, final String blockchain,
+                                     final String network) throws ApiException {
         final int size = PagedOperation.WALLETS.resolveSize("limit", limit);
         final long from = Pagination.resolveOffset("offset", offset);
 
@@ -272,8 +294,8 @@ public class WalletService {
                     excludeDisabled,            // excludeDisabled
                     null,                       // tagIDs
                     null,                       // onlyPositiveBalance
-                    null,                       // blockchain
-                    null,                       // network
+                    blockchain,                 // blockchain
+                    network,                    // network
                     null                        // ids
             );
 

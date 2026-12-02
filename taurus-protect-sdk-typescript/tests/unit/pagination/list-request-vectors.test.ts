@@ -24,7 +24,7 @@ const PAGINATION_VECTORS_PATH = path.resolve(
 );
 
 // The counts this loader was written against; regenerate and bump together.
-const EXPECTED_COUNTS = { methods: 53, vectors: 278 };
+const EXPECTED_COUNTS = { methods: 53, vectors: 280 };
 
 interface MethodSpec {
   method: string;

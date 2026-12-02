@@ -61,7 +61,7 @@ export const ADAPTERS: Readonly<Record<string, ListAdapter>> = {
   },
   WalletService_GetWalletsV2: {
     rule: "reply_offset",
-    options: { ...OFFSET, exclude_disabled: "excludeDisabled" },
+    options: { ...OFFSET, exclude_disabled: "excludeDisabled", blockchain: "blockchain", network: "network" },
     call: (s, o) => s.wallets.list(o as any),
   },
   WalletService_GetAddresses: {
