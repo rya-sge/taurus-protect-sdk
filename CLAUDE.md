@@ -82,11 +82,12 @@ This is a monorepo containing SDKs for the Taurus-PROTECT API, a cryptocurrency 
 **Service Parity (All SDKs):** All four SDKs have 44 high-level service wrappers (39 core services + 5 TaurusNetwork services). TypeScript also provides access to all 63 OpenAPI-generated APIs. All SDKs split Taurus Network into 5 services (Participants, Pledges, Lending, Settlements, Sharing).
 
 
-## Build gates — there is no CI pipeline in this repo
+## Build gates — CI covers the Go SDK only
 
-`.github/` contains **only `CODEOWNERS`**: no GitHub Actions workflow, no Jenkinsfile, no other
-pipeline definition. The only executable definition of "green" is each SDK's `./build.sh`. Don't
-claim "CI passes" without naming which command was run.
+`.github/workflows/go-sdk.yml` is the only pipeline: it runs the Go SDK's gates (unit tests and
+`go vet` on Linux, Windows and macOS; lint, vuln, 32-bit and docs on Linux). **Java, Python and
+TypeScript have no CI.** Each SDK's `./build.sh` stays the definition of "green". Don't claim "CI
+passes" without naming which job or command was run.
 
 Baselines measured against committed `main`/`master` (see `CLAUDE.local.md` for the
 `git archive HEAD` technique) — know these before blaming a branch for a red gate:
