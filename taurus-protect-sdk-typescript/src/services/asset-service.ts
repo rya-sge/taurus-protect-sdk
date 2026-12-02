@@ -7,10 +7,8 @@
 
 import type { RulesContainerCache } from '../cache';
 import { ConfigurationError, IntegrityError, ValidationError } from '../errors';
-import { verifyAddressSignature } from '../helpers';
 import type { AssetV2Api } from '../internal/openapi/apis/AssetV2Api';
 import type { AssetsApi } from '../internal/openapi/apis/AssetsApi';
-import { addressesFromDto } from '../mappers/address';
 import {
   assetAddressesV2FromDto,
   assetOperationsV2FromDto,
@@ -240,21 +238,10 @@ export class AssetService extends BaseService {
         },
       });
 
-      const addresses = addressesFromDto(response.addresses);
-
-      // Fail-fast, as AddressService does: one unverifiable address is not a row to
-      // skip past when the caller is choosing where funds go.
-      if (addresses.length > 0) {
-        const rules = await this.rulesCache.get();
-        for (const address of addresses) {
-          verifyAddressSignature(
-            address.address,
-            address.signature ?? "",
-            rules,
-            address.id
-          );
-        }
-      }
+      // Fail-fast, through the same seam as AddressService: one unverifiable address is
+      // not a row to skip past when the caller is choosing where funds go, and an address
+      // not generated yet comes back with its status instead of failing the page.
+      const addresses = await this.holders.addresses()._verifiedAddresses(response.addresses);
 
       return {
         items: addresses,

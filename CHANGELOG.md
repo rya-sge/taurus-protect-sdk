@@ -71,6 +71,12 @@ Changes since 1.0.0 (commit `1bbce52`).
 
 ### Fixed
 
+- **Go, TypeScript:** listing addresses right after creating one no longer fails. Address creation
+  is asynchronous, so a page can hold an address whose string is not generated yet; Go's
+  `ListAddresses` and `AssetService.GetAssetAddresses`, and TypeScript's
+  `assets.getAssetAddresses`, failed the whole page on it, where Java and Python returned it with
+  its status. They now verify each row through the same single-address check as the other paths:
+  a non-empty address still needs a verifying HSM signature.
 - **Java:** the build failed from a fresh Maven repository: `maven-source-plugin` had no version, and
   Maven Central's newest release is a Maven 4 beta. It is now pinned to 3.4.0.
 - **CI:** the Java workflow caches the Maven repository; Maven Central rate-limited (HTTP 429) runners

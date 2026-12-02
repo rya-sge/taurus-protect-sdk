@@ -150,40 +150,6 @@ NOT this entry.
 
 **Depends on:** a validatord decision on adopting a versioned canonicalisation.
 
-## The single-Address seam is not literally single, and the three SDKs disagree
-
-**What:** `AddressService.verifiedAddress` is documented as the ONE construction seam for an
-`Address`, and in Java it is: `getAddress`, `getAddresses`, `createAddress` and
-`AssetService.getAssetAddresses` all route through `verifiedAddress` / `verifiedAddresses`. In
-**Go and TypeScript the two PAGE paths do not** — `ListAddresses` and
-`AssetService.GetAssetAddresses` call the batch `helper.VerifyAddressSignatures` instead.
-
-**Why it is not a hole, and why it still matters:** the batch verifier is *stricter* than the
-seam — it errors on an empty address string, where the seam returns it — so the security
-invariant ("never return a non-empty address that has not been verified") holds on all four
-paths in all three SDKs. What differs is the **asynchronous-creation case**: address creation is
-async (`status` is one of `created`/`creating`/`signed`/`observed`/`confirmed`), so a page can
-legitimately contain an address that has no address string yet. In Java that row comes back with
-its `status`; in Go and TypeScript **the whole page fails**.
-
-So a caller listing a wallet's addresses immediately after creating one gets a working list in
-Java and an `IntegrityError` in Go and TypeScript. That is a usability divergence on a read path,
-not a verification difference.
-
-**Decide which behaviour is wanted before aligning.** The seam's behaviour is the better one — an
-in-flight address should not deny access to the whole page, and the batch verifier's strictness
-buys nothing, since an empty address carries no destination to misuse. But changing it alters
-list semantics in two SDKs on a path no scan finding named, so it was left recorded rather than
-changed. **Do not "align" it by loosening the batch verifier alone** — route the page paths
-through the seam, so there is one rule rather than two that happen to agree.
-
-**Context:** surfaced 2026-09-10 while porting the T3 `createAddress` fix. Go's seam doc comment
-claimed all four paths went through it; that claim is corrected in place and now points here.
-
-**Depends on:** a decision on the async-list behaviour. No blocker otherwise.
-
----
-
 ## No SDK tests its own strict base64 decoder
 
 **What:** the repo-root `CLAUDE.md` records "Base64 on any governance path is decoded STRICTLY"

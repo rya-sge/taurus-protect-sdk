@@ -187,7 +187,7 @@ export class AddressService extends BaseService {
 
       // CRITICAL: every row goes through the ONE verification seam.
       const rows = response.result ?? [];
-      const items = await this.verifiedAddresses(rows);
+      const items = await this._verifiedAddresses(rows);
 
       return {
         items,
@@ -496,11 +496,15 @@ export class AddressService extends BaseService {
    *
    * The container is fetched once for the whole page rather than per row.
    *
+   * Also the page path of `AssetService.getAssetAddresses`, so both page reads follow the
+   * single-address rule (an address not generated yet comes back with its status). The `_`
+   * prefix keeps it off the public API surface, like `_verifiedByIds`.
+   *
    * @param dtos - The address DTOs from a list reply
    * @returns The verified addresses
    * @throws IntegrityError if any row cannot be shown to be genuine
    */
-  private async verifiedAddresses(
+  async _verifiedAddresses(
     dtos: TgvalidatordAddress[] | null | undefined
   ): Promise<Address[]> {
     if (dtos == null || dtos.length === 0) {

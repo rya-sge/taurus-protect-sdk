@@ -2,9 +2,10 @@
  * Unit tests for AssetService.
  */
 
-import { ConfigurationError, ValidationError } from '../../../src/errors';
+import { ConfigurationError, IntegrityError, ValidationError } from '../../../src/errors';
 import type { RulesContainerCache } from '../../../src/cache';
 import type { DecodedRulesContainer } from '../../../src/models/governance-rules';
+import { AddressService } from '../../../src/services/address-service';
 import { AssetService, type AssetHolderReaders } from '../../../src/services/asset-service';
 
 // The verification itself is covered by the address-signature-verifier tests; what
@@ -35,6 +36,13 @@ const NO_HOLDERS: AssetHolderReaders = {
     throw new Error('the whitelisted-address reader must not be used');
   },
 };
+
+// getAssetAddresses verifies its page through AddressService's seam, so these tests give it a
+// real AddressService sharing the same rules cache; the helpers module stays mocked.
+function withAddressReader(rulesCache: RulesContainerCache): AssetHolderReaders {
+  const addresses = new AddressService({} as never, rulesCache);
+  return { ...NO_HOLDERS, addresses: () => addresses };
+}
 
 describe('AssetService', () => {
   describe('constructor', () => {
@@ -78,7 +86,7 @@ describe('AssetService', () => {
         }),
       };
       const rulesCache = createMockRulesCache();
-      const service = new AssetService(mockApi as any, rulesCache, {} as never, NO_HOLDERS);
+      const service = new AssetService(mockApi as any, rulesCache, {} as never, withAddressReader(rulesCache));
 
       await service.getAssetAddresses({ currency: 'ETH' });
 
@@ -100,19 +108,59 @@ describe('AssetService', () => {
 
       const mockApi = {
         walletServiceGetAssetAddresses: jest.fn().mockResolvedValue({
-          addresses: [{ id: '1', address: '0xEVIL', walletId: '1', currency: 'ETH' }],
+          addresses: [{ id: '1', address: '0xEVIL', walletId: '1', currency: 'ETH', signature: 'sigEVIL' }],
           totalItems: '1',
         }),
       };
-      const service = new AssetService(mockApi as any, createMockRulesCache(), {} as never, NO_HOLDERS);
+      const rulesCache = createMockRulesCache();
+      const service = new AssetService(mockApi as any, rulesCache, {} as never, withAddressReader(rulesCache));
 
       await expect(service.getAssetAddresses({ currency: 'ETH' })).rejects.toThrow();
     });
 
+    // Address creation is asynchronous: a row can arrive before its address string exists.
+    // Through the seam it comes back with its status; it used to fail the whole page.
+    it('should return an address that is not generated yet instead of failing the page', async () => {
+      const { verifyAddressSignature } = jest.requireMock('../../../src/helpers');
+      (verifyAddressSignature as jest.Mock).mockClear();
+
+      const mockApi = {
+        walletServiceGetAssetAddresses: jest.fn().mockResolvedValue({
+          addresses: [
+            { id: '1', status: 'creating', walletId: '1', currency: 'ETH' },
+            { id: '2', address: '0x456', walletId: '2', currency: 'ETH', signature: 'sig2' },
+          ],
+        }),
+      };
+      const rulesCache = createMockRulesCache();
+      const service = new AssetService(mockApi as any, rulesCache, {} as never, withAddressReader(rulesCache));
+
+      const result = await service.getAssetAddresses({ currency: 'ETH' });
+
+      expect(result.items.map((a) => [a.id, a.address, a.status])).toEqual([
+        ['1', '', 'creating'],
+        ['2', '0x456', undefined],
+      ]);
+      expect(verifyAddressSignature).toHaveBeenCalledTimes(1);
+    });
+
+    it('should refuse a non-empty address that carries no signature', async () => {
+      const mockApi = {
+        walletServiceGetAssetAddresses: jest.fn().mockResolvedValue({
+          addresses: [{ id: '3', address: '0xABC', walletId: '1', currency: 'ETH' }],
+        }),
+      };
+      const rulesCache = createMockRulesCache();
+      const service = new AssetService(mockApi as any, rulesCache, {} as never, withAddressReader(rulesCache));
+
+      await expect(service.getAssetAddresses({ currency: 'ETH' })).rejects.toThrow(IntegrityError);
+    });
+
     it('should return addresses for a given currency', async () => {
+      // Signed, as a real reply is: an unsigned address is refused (and the helper is mocked).
       const mockAddresses = [
-        { id: '1', address: '0x123', walletId: '1', currency: 'ETH' },
-        { id: '2', address: '0x456', walletId: '2', currency: 'ETH' },
+        { id: '1', address: '0x123', walletId: '1', currency: 'ETH', signature: 'sig1' },
+        { id: '2', address: '0x456', walletId: '2', currency: 'ETH', signature: 'sig2' },
       ];
 
       const mockApi = {
@@ -122,7 +170,8 @@ describe('AssetService', () => {
         }),
       };
 
-      const service = new AssetService(mockApi as any, createMockRulesCache(), {} as never, NO_HOLDERS);
+      const rulesCache = createMockRulesCache();
+      const service = new AssetService(mockApi as any, rulesCache, {} as never, withAddressReader(rulesCache));
       const result = await service.getAssetAddresses({ currency: 'ETH' });
 
       // Paged through requestCursor only: the legacy limit/cursor fields are never sent.
@@ -153,7 +202,8 @@ describe('AssetService', () => {
         }),
       };
 
-      const service = new AssetService(mockApi as any, createMockRulesCache(), {} as never, NO_HOLDERS);
+      const rulesCache = createMockRulesCache();
+      const service = new AssetService(mockApi as any, rulesCache, {} as never, withAddressReader(rulesCache));
       await service.getAssetAddresses({
         currency: 'BTC',
         walletId: 'wallet-123',
@@ -194,7 +244,8 @@ describe('AssetService', () => {
         }),
       };
 
-      const service = new AssetService(mockApi as any, createMockRulesCache(), {} as never, NO_HOLDERS);
+      const rulesCache = createMockRulesCache();
+      const service = new AssetService(mockApi as any, rulesCache, {} as never, withAddressReader(rulesCache));
       const result = await service.getAssetAddresses({ currency: 'USDC' });
 
       expect(result.items).toEqual([]);
