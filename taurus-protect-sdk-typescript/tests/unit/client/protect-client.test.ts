@@ -9,6 +9,9 @@
  * - Configuration accessors
  */
 
+import * as fs from "fs";
+import * as path from "path";
+
 import { ProtectClient, ProtectClientConfig } from "../../../src/client";
 import { ConfigurationError } from "../../../src/errors";
 
@@ -399,6 +402,28 @@ describe("ProtectClient", () => {
 
     it("still exposes the verified whitelistedAddresses service", () => {
       expect(client.whitelistedAddresses).toBeDefined();
+    });
+  });
+
+  // The two blocks above hide the raw APIs on the client, but the package ships the whole
+  // generated client under dist/internal/. Without an `exports` map, Node resolves
+  // '@taurushq/protect-sdk/dist/internal/openapi/apis/GovernanceRulesApi' for any consumer,
+  // and every verified service can be skipped. The map limits the package to its root.
+  describe("package exports only its root entry point", () => {
+    const readPackageJson = () =>
+      JSON.parse(fs.readFileSync(path.join(__dirname, "../../../package.json"), "utf8"));
+
+    it("declares no entry point besides '.' and './package.json'", () => {
+      const pkg = readPackageJson();
+      expect(Object.keys(pkg.exports ?? {}).sort()).toEqual([".", "./package.json"]);
+    });
+
+    it("points the root entry point at the built index, like main and types", () => {
+      const pkg = readPackageJson();
+      expect(pkg.exports["."]).toEqual({
+        types: `./${pkg.types}`,
+        default: `./${pkg.main}`,
+      });
     });
   });
 

@@ -35,29 +35,30 @@ verifier is the sole thing that can mint it, which needs it out of the services.
 
 ---
 
-## Seal Java's `ProtectClient.getOpenApiClient()` and TypeScript's deep imports
+## Seal Java's `ProtectClient.getOpenApiClient()` (TypeScript's deep imports: done)
 
-**What:** Deprecate and then remove Java's public `getOpenApiClient()`, and add an
-`exports` map to the TypeScript `package.json`.
+**What:** Deprecate and then remove Java's public `getOpenApiClient()`.
 
-**Why:** these are the two ways a caller reaches the generated client and skips every
-verifying service, and both are sanctioned by the current shape of the packages. Java's
-`ProtectClient.getOpenApiClient()` (`ProtectClient.java:374`) is public and its javadoc
-advertises *"allowing for raw API access"*, so any holder can call
+**Why:** it is the remaining way a caller reaches the generated client and skips every
+verifying service, and the package's shape sanctions it. `ProtectClient.getOpenApiClient()`
+(`ProtectClient.java:374`) is public and its javadoc advertises *"allowing for raw API
+access"*, so any holder can call
 `new GovernanceRulesApi(client.getOpenApiClient()).ruleServiceGetRules()` and read the
-trust root unverified. TypeScript ships `dist/internal/openapi/` with no `exports` map, so
-`import ... from '@taurushq/protect-sdk/dist/internal/openapi/apis/GovernanceRulesApi'`
-resolves — which defeats the already-made decision to keep `governanceApi()` private
-(that getter is the one deliberately-private accessor among 61).
+trust root unverified.
 
 **Context:** Go is unreachable by construction (`internal/openapi`, compiler-enforced) and
-Python's `_internal` is convention-only but not re-exported at the package root. The
-`exports` map is a few lines and breaks no legitimate consumer; Java's getter is a real
-API decision because removing it breaks anyone relying on documented raw access. Both were
-declared out of scope for the 2026-09-07 verification pass — the front door was hardened
-while these stayed open.
+Python's `_internal` is convention-only but not re-exported at the package root.
+TypeScript's half is **done (2026-12-02)**: `package.json` now has an `exports` map that
+exposes only `.` and `./package.json`, so
+`'@taurushq/protect-sdk/dist/internal/openapi/apis/GovernanceRulesApi'` fails with
+`ERR_PACKAGE_PATH_NOT_EXPORTED` (checked on a packed and installed build, CommonJS and ESM).
+Guarded by "package exports only its root entry point" in
+`tests/unit/client/protect-client.test.ts`. A TypeScript consumer on the legacy
+`moduleResolution: node` still type-checks a deep import, but Node refuses it at runtime.
+Java's getter is a real API decision because removing it breaks anyone relying on
+documented raw access.
 
-**Depends on:** nothing for TypeScript. Java's needs a deprecation cycle.
+**Depends on:** a deprecation cycle.
 
 ---
 
