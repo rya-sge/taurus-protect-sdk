@@ -27,7 +27,7 @@ SDK consumes `../../decode-tolerance-vectors.json`.
 
 Pseudo-members are not cached (`X("NEW") is X("NEW")` is False) and `str()` of one reads
 `X.UNKNOWN`; use `.value` for the raw string. Proven on Python 3.12.3 with pydantic 2.13.4;
-not run on the 3.14 dev venv or the 3.9 floor.
+not run on the 3.14 dev venv or the 3.11 floor.
 
 ## Two places, kept in step
 

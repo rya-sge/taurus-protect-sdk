@@ -61,7 +61,7 @@ This SDK provides a Python client for the Taurus-PROTECT API, mirroring the Java
 - Services use context manager pattern (`with` statement)
 - Properties for lazy service initialization with thread-safe locking
 - Pydantic models for validation and serialization
-- Type hints throughout (Python 3.9+ -- never use PEP 604 `str | int` syntax, use `Optional[Union[str, int]]`)
+- Type hints throughout, in the `Optional[Union[str, int]]` style (Python 3.11+; see "Python version floor")
 - Custom exceptions with `is_retryable()` methods
 - HTTP client is urllib3 (via OpenAPI-generated rest.py)
 - TPV1-HMAC-SHA256 authentication handled automatically by `AuthenticatedRESTClient` transport
@@ -540,9 +540,9 @@ The auto-generated OpenAPI method names use specific prefixes that don't always 
 
 Always grep the actual OpenAPI API file to confirm method names before writing service wrappers.
 
-### Python 3.9 Compatibility
+### Python version floor
 
-If `pyproject.toml` says `requires-python = ">=3.9"`, never use PEP 604 syntax (`str | int`). Use `Optional[Union[str, int]]` instead. PEP 604 requires Python 3.10+.
+`requires-python = ">=3.11"` (raised from 3.9 on 2026-12-02, both 3.9 and 3.10 being out of support; CI tests 3.11 and the newest release). `build.sh` enforces the same floor through `MIN_PYTHON_VERSION` — keep the two in step. The floor now allows PEP 604 (`str | int`, 3.10+), but the codebase uses `Optional[Union[...]]` throughout: keep that style unless the team decides to migrate.
 
 ### Python __init__.py Exports
 

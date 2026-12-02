@@ -11,15 +11,16 @@ license = "MIT"
 authors = [
     {name = "Taurus SA", email = "dev@taurushq.com"}
 ]
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Topic :: Security :: Cryptography",
 ]
@@ -56,7 +57,7 @@ include = ["taurus_protect*"]
 
 [tool.black]
 line-length = 100
-target-version = ["py39", "py310", "py311", "py312"]
+target-version = ["py311", "py312"]
 exclude = '''
 /(
     \.git
@@ -76,7 +77,7 @@ line_length = 100
 skip = ["taurus_protect/_internal/openapi", "taurus_protect/_internal/proto"]
 
 [tool.mypy]
-python_version = "3.9"
+python_version = "3.11"
 strict = true
 ignore_missing_imports = true
 exclude = [

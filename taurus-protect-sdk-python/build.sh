@@ -4,7 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-MIN_PYTHON_VERSION="3.9"
+MIN_PYTHON_VERSION="3.11"
 VENV_DIR=".venv"
 
 RED='\033[0;31m'
@@ -23,6 +23,9 @@ check_python_version() {
 
     local version
     version=$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
+    if [[ "$(printf '%s\n' "$MIN_PYTHON_VERSION" "$version" | sort -V | head -n1)" != "$MIN_PYTHON_VERSION" ]]; then
+        error "Python $MIN_PYTHON_VERSION or higher is required (found $version)"
+    fi
     info "Using Python $version"
 }
 
