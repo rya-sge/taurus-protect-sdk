@@ -301,6 +301,7 @@ class ProtectClientBuilderTest {
     }
 
     @Test
+    @SuppressWarnings("deprecation")
     void methodChaining_preservesAllSettings() throws ApiKeyTPV1Exception {
         long customTtl = 180_000L;
         try (ProtectClient client = ProtectClient.builder()

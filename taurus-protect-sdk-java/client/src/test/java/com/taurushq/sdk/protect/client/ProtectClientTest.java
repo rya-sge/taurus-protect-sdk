@@ -996,7 +996,7 @@ class ProtectClientTest {
     }
 
     @Test
-    @SuppressWarnings("PMD.AvoidAccessibilityAlteration")
+    @SuppressWarnings({"PMD.AvoidAccessibilityAlteration", "deprecation"})
     void close_clearsApiSecret() throws Exception {
         ProtectClient client = ProtectClient.create(TEST_HOST, TEST_API_KEY, TEST_API_SECRET, testSuperAdminKeys, 1);
 
@@ -1067,10 +1067,19 @@ class ProtectClientTest {
     }
 
     @Test
+    @SuppressWarnings("deprecation")
     void getOpenApiClient_returnsNonNull() throws ApiKeyTPV1Exception {
         try (ProtectClient client = ProtectClient.create(TEST_HOST, TEST_API_KEY, TEST_API_SECRET, testSuperAdminKeys, 1)) {
             assertNotNull(client.getOpenApiClient());
         }
+    }
+
+    // Raw access skips every verification the services perform (docs/SDK_OVERVIEW.md, "Raw API
+    // access is deprecated"). Dropping the annotation while keeping the method would silently
+    // present the generated client as a supported path again.
+    @Test
+    void getOpenApiClient_isDeprecated() throws NoSuchMethodException {
+        assertTrue(ProtectClient.class.getMethod("getOpenApiClient").isAnnotationPresent(Deprecated.class));
     }
 
     @Test
@@ -1081,6 +1090,7 @@ class ProtectClientTest {
     }
 
     @Test
+    @SuppressWarnings("deprecation")
     void getOpenApiClient_hasCorrectBasePath() throws ApiKeyTPV1Exception {
         try (ProtectClient client = ProtectClient.create(TEST_HOST, TEST_API_KEY, TEST_API_SECRET, testSuperAdminKeys, 1)) {
             assertEquals(TEST_HOST, client.getOpenApiClient().getBasePath());

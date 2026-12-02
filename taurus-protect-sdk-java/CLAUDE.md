@@ -665,6 +665,14 @@ BusinessRuleResult result = client.getBusinessRuleService().getBusinessRules(20,
 result = client.getBusinessRuleService().getBusinessRules(20, result.getPage().getNextCursor());
 ```
 
+### `ProtectClient.getOpenApiClient()` is deprecated — add no caller
+
+Deprecated 2026-12-02: raw access to the generated client skips every verification the services do
+(reason for users: `docs/SDK_OVERVIEW.md`, "Raw API access is deprecated"; removal tracked in
+`TODOS.md`). Production code never calls it; the four tests that do carry
+`@SuppressWarnings("deprecation")`, and `ProtectClientTest.getOpenApiClient_isDeprecated` keeps the
+annotation from being dropped.
+
 ### ProtectClient Secret Cleanup — Validate Reflection Targets
 
 **Problem:** `close()` uses reflection to access private `apiSecret` field in `ApiKeyTPV1Auth`. If OpenAPI internals change, this breaks silently.

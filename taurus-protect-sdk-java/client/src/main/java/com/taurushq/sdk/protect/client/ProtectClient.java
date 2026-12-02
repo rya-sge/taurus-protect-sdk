@@ -372,10 +372,19 @@ public final class ProtectClient implements AutoCloseable {
     }
 
     /**
-     * returns the internal OpenApi client, allowing for raw API access
+     * Returns the internal generated OpenAPI client.
      *
-     * @return the internal OpenApiClient
+     * @return the internal OpenAPI client
+     * @deprecated raw access skips every verification this SDK performs. The generated APIs return
+     *     unverified DTOs: for example
+     *     {@code new GovernanceRulesApi(client.getOpenApiClient()).ruleServiceGetRules()} returns the
+     *     governance rules, the source of the HSM, whitelist and price keys, without checking the
+     *     SuperAdmin signatures. Use the verified services instead, such as
+     *     {@link #getGovernanceRuleService()}; an endpoint they do not wrap is a gap to report, not a
+     *     reason for raw access. This method will be removed in a future release. See
+     *     {@code docs/SDK_OVERVIEW.md}, "Raw API access is deprecated".
      */
+    @Deprecated
     public ApiClient getOpenApiClient() {
         return openApiClient;
     }
