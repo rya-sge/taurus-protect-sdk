@@ -90,17 +90,7 @@ class TestChangesFromDto:
 class TestJobFromDto:
     """Tests for job_from_dto function."""
 
-    def test_maps_all_fields(self) -> None:
-        dto = SimpleNamespace(
-            id="job-1",
-            type="SYNC",
-            timestamp="2024-01-15T10:30:00Z",
-            description="Blockchain sync",
-        )
-        result = job_from_dto(dto)
-        assert result is not None
-        assert result.id == "job-1"
-        assert result.type == "SYNC"
+    # Field mapping is covered in test_job.py, from generated jobs.
 
     def test_returns_none_for_none(self) -> None:
         assert job_from_dto(None) is None

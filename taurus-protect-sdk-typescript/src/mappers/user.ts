@@ -4,7 +4,17 @@
 
 import type { Group, GroupUser, Tag, User, UserAttribute, UserGroup } from '../models/user';
 import { UserStatus } from '../models/user';
+import type { InternalUserAttribute } from '../internal/openapi/models/InternalUserAttribute';
+import type { TgvalidatordInternalGroup } from '../internal/openapi/models/TgvalidatordInternalGroup';
+import type { TgvalidatordInternalGroupUser } from '../internal/openapi/models/TgvalidatordInternalGroupUser';
+import type { TgvalidatordInternalUser } from '../internal/openapi/models/TgvalidatordInternalUser';
+import type { TgvalidatordInternalUserGroup } from '../internal/openapi/models/TgvalidatordInternalUserGroup';
+import type { TgvalidatordTag } from '../internal/openapi/models/TgvalidatordTag';
 import { safeBool, safeDate, safeMap, safeString } from './base';
+
+// Every mapper below reads its row through the generated type, so the compiler rejects a field
+// the wire does not have. Reading through a Record let `updatedAt` compile against names the
+// wire never sends (the real one is `updateDate`), so it was always undefined.
 
 /**
  * Maps a list of membership objects. A list of bare IDs (or anything else) maps to
@@ -40,11 +50,11 @@ function userGroupFromDto(dto: unknown): UserGroup | undefined {
     return undefined;
   }
 
-  const d = dto as Record<string, unknown>;
+  const d = dto as TgvalidatordInternalUserGroup;
   return {
     id: safeString(d.id),
-    externalGroupId: safeString(d.externalGroupId ?? d.external_group_id),
-    enforcedInRules: safeBool(d.enforcedInRules ?? d.enforced_in_rules),
+    externalGroupId: safeString(d.externalGroupId),
+    enforcedInRules: safeBool(d.enforcedInRules),
   };
 }
 
@@ -53,11 +63,11 @@ function groupUserFromDto(dto: unknown): GroupUser | undefined {
     return undefined;
   }
 
-  const d = dto as Record<string, unknown>;
+  const d = dto as TgvalidatordInternalGroupUser;
   return {
     id: safeString(d.id),
-    externalUserId: safeString(d.externalUserId ?? d.external_user_id),
-    enforcedInRules: safeBool(d.enforcedInRules ?? d.enforced_in_rules),
+    externalUserId: safeString(d.externalUserId),
+    enforcedInRules: safeBool(d.enforcedInRules),
   };
 }
 
@@ -69,7 +79,7 @@ export function userAttributeFromDto(dto: unknown): UserAttribute | undefined {
     return undefined;
   }
 
-  const d = dto as Record<string, unknown>;
+  const d = dto as InternalUserAttribute;
   return {
     id: safeString(d.id),
     key: safeString(d.key),
@@ -107,28 +117,25 @@ export function userFromDto(dto: unknown): User | undefined {
     return undefined;
   }
 
-  const d = dto as Record<string, unknown>;
-  const attributes = d.attributes as unknown[] | undefined;
-  const roles = d.roles as string[] | undefined;
-  const groupIds = d.groupIds ?? d.group_ids ?? d.groups;
+  const d = dto as TgvalidatordInternalUser;
 
   return {
-    id: safeString(d.id ?? d.userId ?? d.user_id),
-    externalUserId: safeString(d.externalUserId ?? d.external_user_id),
+    id: safeString(d.id),
+    externalUserId: safeString(d.externalUserId),
     email: safeString(d.email),
-    firstName: safeString(d.firstName ?? d.first_name ?? d.firstname),
-    lastName: safeString(d.lastName ?? d.last_name ?? d.lastname),
+    firstName: safeString(d.firstName),
+    lastName: safeString(d.lastName),
     status: mapUserStatus(safeString(d.status)),
-    roles: roles,
-    totpEnabled: safeBool(d.totpEnabled ?? d.totp_enabled),
-    publicKey: safeString(d.publicKey ?? d.public_key),
-    createdAt: safeDate(d.createdAt ?? d.created_at ?? d.creationDate),
-    updatedAt: safeDate(d.updatedAt ?? d.updated_at ?? d.modificationDate),
-    attributes: attributes ? safeMap(attributes, userAttributeFromDto) : undefined,
-    groupIds: idsFromDto(groupIds),
+    roles: d.roles,
+    totpEnabled: safeBool(d.totpEnabled),
+    publicKey: safeString(d.publicKey),
+    createdAt: safeDate(d.creationDate),
+    updatedAt: safeDate(d.updateDate),
+    attributes: d.attributes ? safeMap(d.attributes, userAttributeFromDto) : undefined,
+    groupIds: idsFromDto(d.groups),
     groups: membershipsFromDto(d.groups, userGroupFromDto),
-    enforcedInRules: safeBool(d.enforcedInRules ?? d.enforced_in_rules),
-    publicKeyEnforcedInRules: safeBool(d.publicKeyEnforcedInRules ?? d.public_key_enforced_in_rules),
+    enforcedInRules: safeBool(d.enforcedInRules),
+    publicKeyEnforcedInRules: safeBool(d.publicKeyEnforcedInRules),
   };
 }
 
@@ -147,19 +154,18 @@ export function groupFromDto(dto: unknown): Group | undefined {
     return undefined;
   }
 
-  const d = dto as Record<string, unknown>;
-  const userIds = d.userIds ?? d.user_ids ?? d.users;
+  const d = dto as TgvalidatordInternalGroup;
 
   return {
-    id: safeString(d.id ?? d.groupId ?? d.group_id),
-    externalGroupId: safeString(d.externalGroupId ?? d.external_group_id),
+    id: safeString(d.id),
+    externalGroupId: safeString(d.externalGroupId),
     name: safeString(d.name),
     description: safeString(d.description),
-    userIds: idsFromDto(userIds),
+    userIds: idsFromDto(d.users),
     users: membershipsFromDto(d.users, groupUserFromDto),
-    enforcedInRules: safeBool(d.enforcedInRules ?? d.enforced_in_rules),
-    createdAt: safeDate(d.createdAt ?? d.created_at ?? d.creationDate),
-    updatedAt: safeDate(d.updatedAt ?? d.updated_at ?? d.modificationDate),
+    enforcedInRules: safeBool(d.enforcedInRules),
+    createdAt: safeDate(d.creationDate),
+    updatedAt: safeDate(d.updateDate),
   };
 }
 
@@ -178,12 +184,12 @@ export function tagFromDto(dto: unknown): Tag | undefined {
     return undefined;
   }
 
-  const d = dto as Record<string, unknown>;
+  const d = dto as TgvalidatordTag;
   return {
-    id: safeString(d.id ?? d.tagId ?? d.tag_id),
-    name: safeString(d.name ?? d.value),
+    id: safeString(d.id),
+    name: safeString(d.value),
     color: safeString(d.color),
-    createdAt: safeDate(d.createdAt ?? d.created_at ?? d.creationDate),
+    createdAt: safeDate(d.creationDate),
   };
 }
 

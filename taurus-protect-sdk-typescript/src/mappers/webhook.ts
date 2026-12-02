@@ -4,7 +4,8 @@
 
 import type { Webhook } from '../models/webhook';
 import { WebhookStatus } from '../models/webhook';
-import { safeDate, safeInt, safeMap, safeString } from './base';
+import type { TgvalidatordWebhook } from '../internal/openapi/models/TgvalidatordWebhook';
+import { safeDate, safeMap, safeString } from './base';
 
 /**
  * Maps a webhook status string to WebhookStatus enum.
@@ -36,27 +37,19 @@ export function webhookFromDto(dto: unknown): Webhook | undefined {
     return undefined;
   }
 
-  const d = dto as Record<string, unknown>;
-  const eventsRaw = d.events ?? d.type ?? d.types;
-  let events: string[] | undefined;
-
-  if (Array.isArray(eventsRaw)) {
-    events = eventsRaw.map((e) => String(e));
-  } else if (typeof eventsRaw === 'string') {
-    // API may return comma-separated event types
-    events = eventsRaw.split(',').map((e) => e.trim());
-  }
+  // Typed on the generated row so the compiler rejects a field the wire does not have:
+  // reading through a Record let isDisabled, price, … compile and stay forever undefined.
+  const d = dto as TgvalidatordWebhook;
+  // The wire carries the subscribed event types as one comma-separated string.
+  const events = d.type ? d.type.split(',').map((e) => e.trim()) : undefined;
 
   return {
-    id: safeString(d.id ?? d.webhookId ?? d.webhook_id),
+    id: safeString(d.id),
     url: safeString(d.url),
     events,
     status: mapWebhookStatus(safeString(d.status)),
-    secret: safeString(d.secret),
-    createdAt: safeDate(d.createdAt ?? d.created_at ?? d.creationDate),
-    updatedAt: safeDate(d.updatedAt ?? d.updated_at ?? d.modificationDate),
-    failureCount: safeInt(d.failureCount ?? d.failure_count ?? d.consecutiveFailures),
-    lastFailureMessage: safeString(d.lastFailureMessage ?? d.last_failure_message ?? d.lastError),
+    createdAt: safeDate(d.createdAt),
+    updatedAt: safeDate(d.updatedAt),
   };
 }
 

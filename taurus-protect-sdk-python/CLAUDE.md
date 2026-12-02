@@ -328,6 +328,11 @@ The contract is the repo-root `CLAUDE.md` → "Pagination (cross-SDK)". Python s
 - **`payloadAsString` is what a metadata hash commits to**; `payload` is its parsed JSON (a
   dict). The pledge-action mapper read `payload`, so every real row with metadata failed
   pydantic validation and the read-path hash check never saw the signed string.
+- **`FeePayer` and `Job` were rebuilt on the generated types (2026-12-02)**, to the Go/Java/TS
+  shape. The mappers read `getattr(dto, "address")` and friends, which the wire never sends, and
+  their tests fed `SimpleNamespace` objects carrying those invented fields, so everything passed.
+  Build mapper fixtures with the generated `X.from_dict(wire_json)` instead. The same pass found
+  `fee_payers.get` reading the reply's nonexistent `result` and raising `NotFoundError` every time.
 - Removed because they could never succeed: `ContractWhitelistingService.delete` (deprecated
   endpoint), `ReservationService.cancel` (no endpoint), `FiatService.list` (invalid arguments;
   replaced by `list_fiat_provider_accounts`). `PriceService.get_current` is keyword-only, so an

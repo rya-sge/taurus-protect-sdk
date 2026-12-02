@@ -4,8 +4,20 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
+from taurus_protect._internal.openapi.models.tgvalidatord_job import TgvalidatordJob
+from taurus_protect._internal.openapi.models.tgvalidatord_job_statistics import (
+    TgvalidatordJobStatistics,
+)
+from taurus_protect._internal.openapi.models.tgvalidatord_job_status import TgvalidatordJobStatus
 from taurus_protect.mappers._base import safe_datetime, safe_int, safe_string
-from taurus_protect.models.audit import Audit, Change, CreateChangeRequest, Job
+from taurus_protect.models.audit import (
+    Audit,
+    Change,
+    CreateChangeRequest,
+    Job,
+    JobStatistics,
+    JobStatus,
+)
 
 if TYPE_CHECKING:
     pass  # For OpenAPI types when available
@@ -89,19 +101,42 @@ def create_change_request_to_dto(request: CreateChangeRequest) -> Dict[str, Any]
     return dto
 
 
-def job_from_dto(dto: Any) -> Optional[Job]:
-    """Convert OpenAPI job DTO to domain Job."""
+def job_from_dto(dto: Optional[TgvalidatordJob]) -> Optional[Job]:
+    """Convert a generated job to the domain Job.
+
+    Reads only fields the generated job has: ``name`` (its identity; there is no ``id``) and
+    ``statistics``.
+    """
     if dto is None:
         return None
+    return Job(id=dto.name or "", name=dto.name or "", statistics=_job_statistics(dto.statistics))
 
-    # The generated job carries its identity as ``name``; it has no ``id`` field.
-    name = safe_string(getattr(dto, "name", None))
-    return Job(
-        id=safe_string(getattr(dto, "id", None)) or name,
-        name=name,
-        type=safe_string(getattr(dto, "type", None)),
-        timestamp=safe_datetime(getattr(dto, "timestamp", None)),
-        description=safe_string(getattr(dto, "description", None)),
+
+def _job_status(dto: Optional[TgvalidatordJobStatus]) -> Optional[JobStatus]:
+    if dto is None:
+        return None
+    return JobStatus(
+        id=dto.id,
+        started_at=dto.started_at,
+        updated_at=dto.updated_at,
+        timeout_at=dto.timeout_at,
+        message=dto.message,
+        status=dto.status,
+    )
+
+
+def _job_statistics(dto: Optional[TgvalidatordJobStatistics]) -> Optional[JobStatistics]:
+    if dto is None:
+        return None
+    return JobStatistics(
+        pending=dto.pending,
+        successes=dto.successes,
+        failures=dto.failures,
+        last_success=_job_status(dto.last_success),
+        last_failure=_job_status(dto.last_failure),
+        avg_duration=dto.avg_duration,
+        max_duration=dto.max_duration,
+        min_duration=dto.min_duration,
     )
 
 

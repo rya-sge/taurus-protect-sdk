@@ -25,11 +25,11 @@ class JobService(BaseService):
         >>> # List jobs
         >>> jobs = client.jobs.list()
         >>> for job in jobs:
-        ...     print(f"{job.id}: {job.description}")
+        ...     print(f"{job.name}: {job.statistics.failures if job.statistics else '-'} failures")
         >>>
-        >>> # Get single job
-        >>> job = client.jobs.get("123")
-        >>> print(f"Type: {job.type}")
+        >>> # Get single job (a job is identified by its name)
+        >>> job = client.jobs.get("wallet-sync")
+        >>> print(job.statistics.last_success.status)
     """
 
     def __init__(self, api_client: Any, jobs_api: Any) -> None:

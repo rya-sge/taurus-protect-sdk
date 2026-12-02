@@ -1,92 +1,43 @@
 /**
- * Unit tests for group mapper functions.
+ * Unit tests for group mapper functions (groupFromDto, groupsFromDto from the user mapper module).
  *
- * Tests groupFromDto and groupsFromDto from the user mapper module.
+ * Fixtures are typed as the generated row. The mapper once read `updatedAt` from names the wire
+ * never sends; the real one is `updateDate`, so Group.updatedAt was always undefined.
  */
 
 import { groupFromDto, groupsFromDto } from '../../../src/mappers/user';
+import type { TgvalidatordInternalGroup } from '../../../src/internal/openapi/models/TgvalidatordInternalGroup';
 
 describe('groupFromDto', () => {
-  it('should map all fields from DTO', () => {
-    const dto = {
+  it('should map every wire field', () => {
+    const dto: TgvalidatordInternalGroup = {
       id: 'grp-1',
       externalGroupId: 'ext-g-1',
       name: 'Admins',
       description: 'Admin group',
-      userIds: ['u-1', 'u-2', 'u-3'],
-      createdAt: '2024-01-01T00:00:00Z',
-      updatedAt: '2024-06-15T12:00:00Z',
-    };
-
-    const result = groupFromDto(dto);
-    expect(result).toBeDefined();
-    expect(result!.id).toBe('grp-1');
-    expect(result!.externalGroupId).toBe('ext-g-1');
-    expect(result!.name).toBe('Admins');
-    expect(result!.description).toBe('Admin group');
-    expect(result!.userIds).toEqual(['u-1', 'u-2', 'u-3']);
-    expect(result!.createdAt).toBeDefined();
-    expect(result!.updatedAt).toBeDefined();
-  });
-
-  it('should handle snake_case field names', () => {
-    const dto = {
-      group_id: 'grp-2',
-      external_group_id: 'ext-g-2',
-      name: 'Operators',
-      user_ids: ['u-10', 'u-20'],
-      created_at: '2024-02-01T00:00:00Z',
-      updated_at: '2024-07-01T00:00:00Z',
-    };
-
-    const result = groupFromDto(dto);
-    expect(result).toBeDefined();
-    expect(result!.id).toBe('grp-2');
-    expect(result!.externalGroupId).toBe('ext-g-2');
-    expect(result!.userIds).toEqual(['u-10', 'u-20']);
-  });
-
-  it('should handle alternative id fields', () => {
-    const dto = {
-      groupId: 'grp-3',
-      name: 'Viewers',
-    };
-
-    const result = groupFromDto(dto);
-    expect(result).toBeDefined();
-    expect(result!.id).toBe('grp-3');
-  });
-
-  it('should handle users field as user IDs', () => {
-    const dto = {
-      id: 'grp-4',
-      users: ['u-100', 'u-200'],
-    };
-
-    const result = groupFromDto(dto);
-    expect(result).toBeDefined();
-    expect(result!.userIds).toEqual(['u-100', 'u-200']);
-    // Bare IDs carry no memberships.
-    expect(result!.users).toBeUndefined();
-  });
-
-  it('should map users as memberships with their rules flag', () => {
-    const dto = {
-      id: 'grp-5',
       enforcedInRules: true,
       users: [
         { id: 'u-1', externalUserId: 'a@example.com', enforcedInRules: true },
         { id: 'u-2', externalUserId: 'b@example.com' },
       ],
+      creationDate: new Date('2024-01-01T00:00:00Z'),
+      updateDate: new Date('2024-06-15T12:00:00Z'),
     };
 
-    const result = groupFromDto(dto);
-    expect(result!.enforcedInRules).toBe(true);
-    expect(result!.userIds).toEqual(['u-1', 'u-2']);
-    expect(result!.users).toEqual([
-      { id: 'u-1', externalUserId: 'a@example.com', enforcedInRules: true },
-      { id: 'u-2', externalUserId: 'b@example.com', enforcedInRules: undefined },
-    ]);
+    expect(groupFromDto(dto)).toEqual({
+      id: 'grp-1',
+      externalGroupId: 'ext-g-1',
+      name: 'Admins',
+      description: 'Admin group',
+      userIds: ['u-1', 'u-2'],
+      users: [
+        { id: 'u-1', externalUserId: 'a@example.com', enforcedInRules: true },
+        { id: 'u-2', externalUserId: 'b@example.com', enforcedInRules: undefined },
+      ],
+      enforcedInRules: true,
+      createdAt: new Date('2024-01-01T00:00:00Z'),
+      updatedAt: new Date('2024-06-15T12:00:00Z'),
+    });
   });
 
   it('should return undefined for null input', () => {
@@ -103,38 +54,21 @@ describe('groupFromDto', () => {
   });
 
   it('should handle empty object', () => {
-    const result = groupFromDto({});
-    expect(result).toBeDefined();
-    expect(result!.id).toBeUndefined();
-    expect(result!.name).toBeUndefined();
-    expect(result!.userIds).toBeUndefined();
-  });
-
-  it('should handle creationDate fallback', () => {
-    const dto = {
-      id: 'grp-5',
-      creationDate: '2024-03-01T00:00:00Z',
-      modificationDate: '2024-08-01T00:00:00Z',
-    };
-
-    const result = groupFromDto(dto);
-    expect(result).toBeDefined();
-    expect(result!.createdAt).toBeDefined();
-    expect(result!.updatedAt).toBeDefined();
+    const result = groupFromDto({})!;
+    expect(result.id).toBeUndefined();
+    expect(result.name).toBeUndefined();
+    expect(result.userIds).toBeUndefined();
+    expect(result.updatedAt).toBeUndefined();
   });
 });
 
 describe('groupsFromDto', () => {
   it('should map array of DTOs', () => {
-    const dtos = [
+    const dtos: TgvalidatordInternalGroup[] = [
       { id: 'grp-1', name: 'Group A' },
       { id: 'grp-2', name: 'Group B' },
-      { id: 'grp-3', name: 'Group C' },
     ];
-    const result = groupsFromDto(dtos);
-    expect(result).toHaveLength(3);
-    expect(result[0].name).toBe('Group A');
-    expect(result[2].name).toBe('Group C');
+    expect(groupsFromDto(dtos).map((g) => g.name)).toEqual(['Group A', 'Group B']);
   });
 
   it('should return empty array for null input', () => {
@@ -146,13 +80,7 @@ describe('groupsFromDto', () => {
   });
 
   it('should filter out invalid entries', () => {
-    const dtos = [
-      { id: 'grp-1', name: 'Valid' },
-      null,
-      undefined,
-      { id: 'grp-2', name: 'Also Valid' },
-    ];
-    const result = groupsFromDto(dtos as unknown[]);
-    expect(result).toHaveLength(2);
+    const dtos = [{ id: 'grp-1' }, null, undefined, { id: 'grp-2' }];
+    expect(groupsFromDto(dtos as unknown[])).toHaveLength(2);
   });
 });

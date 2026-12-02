@@ -576,6 +576,17 @@ Use nullish coalescing for optional fields: `body: { comment: request.comment ??
 4. **Barrel exports** — models in `models/index.ts`, service class in `services/index.ts`
 5. **Client** (`src/client.ts`) — import, a private service field, a lazy getter that builds the service from `this.raw(XApi)`, and the field's cleanup in `close()` (the API map is cleared there already)
 
+### Row mappers read through the generated row type, never a `Record`
+
+`const d = dto as Record<string, unknown>` compiled any name, so mappers read guessed fallbacks
+(`d.isDisabled ?? d.is_disabled ?? d.disabled`) the wire never sends, and the model fields stayed
+`undefined` for good: `Currency.isDisabled` read as "not disabled", and `User`/`Group.updatedAt`
+were always empty because the wire field is `updateDate`. The currency, webhook, user/group/tag and
+audit mappers now cast to the generated type (`dto as TgvalidatordCurrency`), keeping the exported
+`(dto: unknown)` signature their callers use. Do the same in any mapper you touch, and type test
+fixtures as the generated row (or build them with its `FromJSON`), or a test can feed a field the
+wire does not have — every one of the old tests did. Other mappers still use the `Record` cast.
+
 ### OpenAPI Trail Types
 
 `TgvalidatordTrail.date` is `Date` (not `string`). Match generated types exactly.

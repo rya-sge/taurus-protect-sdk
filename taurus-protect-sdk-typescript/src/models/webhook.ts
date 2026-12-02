@@ -25,16 +25,10 @@ export interface Webhook {
   readonly events?: string[];
   /** Webhook status */
   readonly status?: WebhookStatus;
-  /** Secret for HMAC signature verification */
-  readonly secret?: string;
   /** Creation date */
   readonly createdAt?: Date;
   /** Last modification date */
   readonly updatedAt?: Date;
-  /** Number of consecutive failures */
-  readonly failureCount?: number;
-  /** Last failure message */
-  readonly lastFailureMessage?: string;
 }
 
 /**

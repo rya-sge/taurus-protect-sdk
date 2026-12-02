@@ -104,32 +104,80 @@ class FeeEstimate(BaseModel):
     model_config = {"frozen": True}
 
 
+class FeePayerEthLocal(BaseModel):
+    """A local ETH fee payer: a Taurus-PROTECT address pays the fees."""
+
+    address_id: Optional[str] = None
+    forwarder_address_id: Optional[str] = None
+    auto_approve: Optional[bool] = None
+    creator_address_id: Optional[str] = None
+    forwarder_kind: Optional[str] = Field(default=None, description="Raw wire value; kept when unknown")
+
+    model_config = {"frozen": True}
+
+
+class FeePayerEthRemote(BaseModel):
+    """A remote ETH fee payer. The wire's password and private key are deliberately not mapped."""
+
+    url: Optional[str] = None
+    username: Optional[str] = None
+    from_address_id: Optional[str] = None
+    forwarder_address: Optional[str] = None
+    forwarder_address_id: Optional[str] = None
+    creator_address: Optional[str] = None
+    creator_address_id: Optional[str] = None
+    forwarder_kind: Optional[str] = Field(default=None, description="Raw wire value; kept when unknown")
+
+    model_config = {"frozen": True}
+
+
+class FeePayerEth(BaseModel):
+    """ETH fee payer configuration: ``kind`` says whether ``local`` or ``remote`` applies."""
+
+    kind: Optional[str] = None
+    local: Optional[FeePayerEthLocal] = None
+    remote: Optional[FeePayerEthRemote] = None
+
+    model_config = {"frozen": True}
+
+
+class FeePayerInfo(BaseModel):
+    """The fee payer configuration itself (the wire's nested ``feePayer``)."""
+
+    blockchain: Optional[str] = None
+    eth: Optional[FeePayerEth] = None
+
+    model_config = {"frozen": True}
+
+
 class FeePayer(BaseModel):
     """
     Fee payer account.
 
     A fee payer is an account used to pay transaction fees on behalf of other accounts.
-    This is commonly used for gas station networks or meta-transactions.
+    This is commonly used for gas station networks or meta-transactions. Same shape as the
+    Go, Java and TypeScript ``FeePayer``.
 
     Attributes:
         id: Unique fee payer identifier.
+        tenant_id: Tenant the fee payer belongs to.
         blockchain: Blockchain type.
         network: Network identifier.
-        address: Fee payer's blockchain address.
-        balance: Current balance of the fee payer.
-        status: Fee payer status (e.g., "active", "disabled").
-        created_at: When the fee payer was created.
-        updated_at: When the fee payer was last updated.
+        name: Fee payer name.
+        created_at: When the fee payer was created (the wire's ``creationDate``).
+        fee_payer_info: The fee payer configuration.
+
+    Until 1.1.0 this model had ``address``, ``balance``, ``status`` and ``updated_at``. The wire
+    has none of them, so they were always empty, and ``status`` always read ``"active"``.
     """
 
     id: str = Field(description="Unique fee payer identifier")
+    tenant_id: Optional[str] = Field(default=None, description="Tenant identifier")
     blockchain: str = Field(default="", description="Blockchain type")
     network: str = Field(default="", description="Network identifier")
-    address: str = Field(default="", description="Fee payer's blockchain address")
-    balance: Optional[Decimal] = Field(default=None, description="Current balance")
-    status: str = Field(default="active", description="Fee payer status")
+    name: Optional[str] = Field(default=None, description="Fee payer name")
     created_at: Optional[datetime] = Field(default=None, description="Creation timestamp")
-    updated_at: Optional[datetime] = Field(default=None, description="Last update timestamp")
+    fee_payer_info: Optional[FeePayerInfo] = Field(default=None, description="Fee payer configuration")
 
     model_config = {"frozen": True}
 

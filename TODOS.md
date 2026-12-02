@@ -596,25 +596,6 @@ they skip. The Java Taurus-NETWORK gaps are the "systematically thinner" item ab
 
 ---
 
-## Row mappers read fields the generated types do not have
-
-**What:** Delete, or map from the real wire name, model fields that are always empty because the
-generated row type has no such member.
-
-| SDK | Fields |
-|---|---|
-| TypeScript | Currency `isNative`, `isDisabled`, `price`, `priceCurrency`; Webhook `secret`, `failureCount`, `lastFailureMessage`; User/Group `updatedAt`; AuditTrail `entityId`, `description`, `ipAddress` |
-| Python | fee payer `address`, `balance`, `status`; Job maps only `name` (its statistics are dropped) |
-
-**Why:** The 2026-09-24 pass moved every REPLY-level read onto the generated types (that is how six
-lists had been returning `[]`), but left row mappers alone. A field that is always `undefined` /
-`None` reads as "the server said nothing" — `Currency.isDisabled` in particular reads as enabled.
-Removing a field is a breaking model change, hence a separate item.
-
-**Depends on:** nothing.
-
----
-
 ## Python service-layer leftovers from the pagination pass
 
 **What:** (1) Non-list reads still use `getattr(resp, …)`: address get/create/proof, pledge writes,

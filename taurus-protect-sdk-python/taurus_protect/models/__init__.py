@@ -20,6 +20,8 @@ from taurus_protect.models.audit import (
     ChangeResult,
     CreateChangeRequest,
     Job,
+    JobStatistics,
+    JobStatus,
     ListChangesOptions,
 )
 from taurus_protect.models.balance import Balance
@@ -101,6 +103,10 @@ from taurus_protect.models.rule_cell import RuleCell
 from taurus_protect.models.staking import (
     FeeEstimate,
     FeePayer,
+    FeePayerEth,
+    FeePayerEthLocal,
+    FeePayerEthRemote,
+    FeePayerInfo,
     StakingInfo,
     UnsignedPayload,
     Validator,
@@ -258,6 +264,8 @@ __all__ = [
     "CreateChangeRequest",
     "ListChangesOptions",
     "Job",
+    "JobStatistics",
+    "JobStatus",
     # Business Rule
     "BusinessRule",
     "BusinessRuleResult",
@@ -347,6 +355,10 @@ __all__ = [
     "StakingInfo",
     "FeeEstimate",
     "FeePayer",
+    "FeePayerEth",
+    "FeePayerEthLocal",
+    "FeePayerEthRemote",
+    "FeePayerInfo",
     "UnsignedPayload",
     # Token Metadata
     "TokenMetadata",

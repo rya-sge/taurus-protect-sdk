@@ -21,6 +21,15 @@ Changes since 1.0.0 (commit `1bbce52`).
   `@taurushq/protect-sdk/dist/internal/openapi/apis/GovernanceRulesApi`, fails with
   `ERR_PACKAGE_PATH_NOT_EXPORTED`: those files are the generated client, which returns unverified
   data.
+- **TypeScript:** model fields the server never sends are removed, since they were always
+  `undefined`: `Currency.isNative`, `isDisabled`, `price`, `priceCurrency` (use `enabled`);
+  `Webhook.secret`, `failureCount`, `lastFailureMessage`; `AuditTrail.entityId`,
+  `description`, `ipAddress`. `Currency.isDisabled` read as "not disabled" even for a disabled
+  currency.
+- **Python:** `FeePayer` and `Job` now have the same shape as in the other three SDKs.
+  `FeePayer` drops `address`, `balance`, `status` and `updated_at` (never sent; `status`
+  always read `"active"`) and gains `tenant_id`, `name` and `fee_payer_info`. `Job` drops
+  `type`, `timestamp` and `description` (never sent) and gains `statistics`.
 - **TypeScript:** 42 raw generated-API getters are removed: 37 on `ProtectClient`
   (`walletsApi`, `addressesApi`, `requestsApi`, `pricesApi`, `assetsApi`, …) and the 5 on
   `client.taurusNetwork` (`participantApi`, `pledgeApi`, `lendingApi`, `settlementApi`,
@@ -85,6 +94,13 @@ Changes since 1.0.0 (commit `1bbce52`).
 
 ### Fixed
 
+- **Python:** `client.fee_payers.get(id)` raised `NotFoundError` for every fee payer: it read
+  the reply's `result`, which does not exist (the field is `feepayer`), and then mapped the reply
+  itself, which has no id.
+- **TypeScript:** `User.updatedAt` and `Group.updatedAt` were always `undefined`: the mapper
+  read names the server never sends (the field is `updateDate`). The currency, webhook, user,
+  group, tag and audit mappers now read their rows through the generated types, so a field the
+  server does not send no longer compiles.
 - **Python:** an error the SDK raises about a response or its own configuration
   (`IntegrityError`, `WhitelistError`, `RequestMetadataError`, `ConfigurationError`, or a
   `ValueError` for a bad argument) now reaches the caller unchanged from every service. About
