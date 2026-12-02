@@ -111,6 +111,36 @@ Baselines measured against committed `main`/`master` (see `CLAUDE.local.md` for 
 Java static analysis is worth running on any change: it is cheap, and `RuleCell.java` alone once
 carried 37 PMD violations that went unnoticed because the file was untracked.
 
+**Offer govulncheck at the end of a task that could change its result — ask, do not run it
+unprompted.** It downloads the vulnerability database, so it needs the network. Run it from
+`taurus-protect-sdk-go/` with `./build.sh vuln`. In the final summary, ask in one line:
+"Run govulncheck (`./build.sh vuln`)?" Ask after tasks like these:
+
+- `go.mod` / `go.sum` changed: a dependency added, upgraded or removed, or the `go` line moved.
+- New standard-library use in the Go SDK, mainly `net/http`, `crypto/*`, `encoding/*`, `net/url`.
+  govulncheck reports only reachable code, so a new call path can surface an advisory.
+- Transport, TLS, auth or redirect code changed (`transport.go`, `credentials.go`, the TPV1 or
+  bearer transports).
+- The Go clients were regenerated (`./build.sh generate`, OpenAPI or protobuf).
+- Release preparation: a `CHANGELOG.md` release section, a version bump, a tag.
+- A Go security fix, or a task that names a CVE or Go advisory.
+
+Do not ask after docs-only changes, or changes confined to the Java, Python or TypeScript SDKs.
+
+**Once it has run, report every relevant result to the user:**
+
+- **A reachable vulnerability** (the "Your code is affected" section): for each one give the
+  advisory ID (`GO-YYYY-NNNN`, plus the CVE if any), the module or stdlib package, the version
+  found and the fixed version, and the SDK call path govulncheck shows. Then say what fixes it:
+  raising the `go` line for a stdlib advisory (see the Go `CLAUDE.md`, "Go Module Version
+  Policy"), or upgrading the module for a dependency.
+- **A vulnerability that is imported or required but not reached**: give the count and the
+  advisory IDs in one line. It is not a failure, but it becomes one if a later change calls that
+  code.
+- **A clean run**: say so plainly, with the govulncheck version and the Go version it scanned.
+- **A run that could not complete** (no network, a tool error): say so and show the error. Never
+  report a run that did not finish as clean.
+
 ## `.gitignore` hides source whose name looks like a secret
 
 The secrets block contains `*credentials*`, `*api*key*`, `*.secret`, `*.pem`, `*.key`. `*credentials*`
