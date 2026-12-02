@@ -194,8 +194,8 @@ clean() {
 
 
 # Regenerates the generated method index in docs/SERVICES.md from the source, and with
-# --check fails when the docs drift from the code. This repo has no CI, so build.sh is
-# the only place a gate can live: the four SERVICES.md files had accumulated ~100
+# --check fails when the docs drift from the code. The gate lives here, not in a CI file,
+# so it runs the same locally and in CI: the four SERVICES.md files had accumulated ~100
 # documented methods that did not exist, which is worse than missing docs because a
 # reader cannot tell.
 docs() {
