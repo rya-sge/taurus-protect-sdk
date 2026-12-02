@@ -1,0 +1,121 @@
+# Changelog
+
+All notable changes to the Taurus-PROTECT SDKs (Go, Java, Python, TypeScript) are recorded in this
+file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A release covers
+the whole repository, all four SDKs at once; changes that can break a caller are listed under
+**Breaking** in each release.
+
+## [1.1.0] - Unreleased
+
+Changes since 1.0.0 (commit `1bbce52`).
+
+### Breaking
+
+- **Go:** requires Go 1.26.11 (`go.mod`), was 1.24. Go 1.24 and 1.25 are out of support, and with Go
+  1.24.13 `govulncheck` finds 25 standard-library vulnerabilities that the SDK's code reaches
+  (`net/http`, `crypto/tls`, `crypto/x509`, `net/url`), none with 1.26.11.
+- **Python:** requires Python 3.11, was 3.9. Python 3.9 and 3.10 are out of support.
+- **TypeScript:** requires Node.js 22, was 18. Node.js 18 and 20 are out of support.
+- **TypeScript:** the package now has an `exports` map that exposes only its root entry point and
+  `package.json`. Importing a file inside the package, such as
+  `@taurushq/protect-sdk/dist/internal/openapi/apis/GovernanceRulesApi`, fails with
+  `ERR_PACKAGE_PATH_NOT_EXPORTED`: those files are the generated client, which returns unverified
+  data.
+- **Java:** `ProtectClient.getOpenApiClient()` is removed. It gave access to the generated client,
+  which skips every verification the services perform (for example, reading the governance rules
+  without checking the SuperAdmin signatures). Use the services instead; see
+  `taurus-protect-sdk-java/docs/SDK_OVERVIEW.md`, "Raw API access was removed".
+
+### Added
+
+- **Java:** `WalletService.getWallets(limit, offset, excludeDisabled, blockchain, network)` filters
+  wallets by chain, as the other three SDKs already could.
+- **Go, Python, TypeScript:** `SignedRequest.attributes` (`id`, `key`, `value`, `contentType`), which
+  can carry the on-chain hash as `transaction_hash` on chains such as Canton and ICP. Go maps it since
+  PR #16; Java already did; all four SDKs now expose it.
+- **CI:** a GitHub Actions workflow per SDK (`.github/workflows/`). Go runs its unit tests and
+  `go vet` on Linux, Windows and macOS; Java, Python and TypeScript run their unit tests on the oldest
+  and newest supported release (JDK 8 and 25, Python 3.11 and 3.15, Node.js 22 and 26). Lint, the
+  vulnerability check, the 32-bit Go build and the docs check run once, on Linux.
+- **Go:** `./build.sh vuln` runs `govulncheck` (pinned v1.10.0) and fails on a reachable known
+  vulnerability, standard library included.
+- **Shared test vectors:** `list-request-vectors.json` checks the wallet `blockchain` and `network`
+  filters on the wire in all four SDKs (280 vectors, was 278).
+- **Go:** a test that every `ListWallets` filter reaches the request under its own name.
+- `.gitattributes` keeps LF line endings for shell scripts and `go.mod`, so a Windows checkout can
+  run `build.sh` from Git Bash.
+
+### Changed
+
+- **Go:** `./build.sh lint` runs a pinned golangci-lint (v2.15.0) instead of skipping when none is
+  installed; `build.sh` reads the minimum Go version from `go.mod` and compares patch versions.
+- **Python:** `build.sh` enforces the minimum Python version; it was declared but never checked.
+- **Python:** the license is declared as the SPDX expression `license = "MIT"`, and the build needs
+  setuptools 77 or later. The old form is deprecated by setuptools, which stops building it after
+  2027-02-18.
+- **TypeScript:** ESLint 10 with a flat config (`eslint.config.mjs`), was ESLint 8, which is no longer
+  supported; `typescript-eslint` 8 replaces the two `@typescript-eslint/*` v6 packages.
+- **TypeScript:** errors rethrown from a `catch` now carry the original error as `cause` (key decoding
+  and whitelist payload parsing); the messages are unchanged.
+- **TypeScript:** `@types/node` 22, matching the Node.js 22 minimum.
+
+### Deprecated
+
+- **Java:** `ProtectClient.getOpenApiClient()` was deprecated, then removed in this same release (see
+  **Breaking**).
+
+### Removed
+
+- **TypeScript:** the `module` field of `package.json`, which pointed at `dist/index.mjs`, a file the
+  build never produced.
+
+### Fixed
+
+- **Java:** the build failed from a fresh Maven repository: `maven-source-plugin` had no version, and
+  Maven Central's newest release is a Maven 4 beta. It is now pinned to 3.4.0.
+- **CI:** the Java workflow caches the Maven repository; Maven Central rate-limited (HTTP 429) runners
+  that downloaded every dependency on each job.
+
+### Security
+
+- Go standard-library vulnerabilities, TypeScript deep imports and Java raw API access: see
+  **Breaking**.
+
+## [1.0.0] - 2026-09-25
+
+Everything up to and including commit `1bbce52` (pull request #15).
+
+1.0.0 is the version the packages declared at that commit: `version = "1.0.0"` in
+`taurus-protect-sdk-python/pyproject.toml` and `"version": "1.0.0"` in
+`taurus-protect-sdk-typescript/package.json`. The Java `pom.xml` said `1.0-SNAPSHOT`, and the Go module
+has no version field (a Go module takes its version from a git tag, and none exists yet).
+
+### Added
+
+- **Four SDKs** for the Taurus-PROTECT API in Go, Java, Python and TypeScript (PR #5): 44 services in
+  each (39 core and 5 Taurus Network), generated OpenAPI and protobuf clients, and client-side
+  verification of the data the platform signs.
+- **Postman collections** for HMAC and bearer authentication (PR #7).
+- **Missing protobuf definitions** and the sources generated from them (PR #9).
+- **Typed governance rules** (PR #13): a lossless `DecodedRulesContainer`, a typed `RuleCell` union
+  (36 cell types) with its codec, the proposal lifecycle (update, approve, reject), a single
+  `Credentials` type for API-key and bearer authentication, price signature verification and the
+  per-group whitelist threshold. Shared test vectors keep the four SDKs byte-for-byte aligned (rule
+  cells, lossless decoding, verification behaviour, signed fixtures, authorization errors).
+- **Pagination contract** (PR #15): the same page sizes (default 20, maximum 100), offset and cursor
+  rules in all four SDKs, pinned by shared vectors (`pagination-vectors.json`,
+  `list-request-vectors.json`); data the client does not know (fields, enum values) no longer fails a
+  decode (`decode-tolerance-vectors.json`); a new Earn service.
+
+### Changed
+
+- **Resilience and security pass** (PR #14): both transports refuse redirects and pin the API host,
+  so a redirect cannot obtain a signed request for another host; whitelist verification parses the
+  payload the matched signature covered, not the one delivered; every signing call site is listed in
+  an inventory and checked (`scripts/signing-sites/`); pledge approvals verify before signing; the Go
+  generated client rejects a successful reply with an empty body instead of returning nil.
+- Repository cleanup (PR #6) and documentation updates.
+
+### Initial repository (2025-06)
+
+- First version, MIT license, usage and organisation documentation, and code owners (PR #1, PR #4).
