@@ -5,6 +5,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -168,6 +169,38 @@ func TestApproveWhitelistedAddressesRefusesASubstitutedRow(t *testing.T) {
 		t.Fatal("signed an approval over a row that changed since it was reviewed")
 	}
 	if *approved {
+		t.Error("a refusal must never reach the wire")
+	}
+}
+
+// A re-read that returns a requested id twice contradicts itself, so the approval refuses to sign
+// it, even when both copies verify and carry the reviewed hash: keeping one copy would let the
+// order of the server's rows decide what is signed.
+func TestApproveWhitelistedAddressesRefusesARepeatedRow(t *testing.T) {
+	signed := newSignedWhitelist(t)
+	one, two := signed.row(t, "1", false), signed.row(t, "2", false)
+	body, err := json.Marshal(map[string]any{"result": []any{one, two, two}, "totalItems": "3"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	approved := false
+	client := walkClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "/approve") {
+			approved = true
+			_, _ = fmt.Fprint(w, `{}`)
+			return
+		}
+		_, _ = w.Write(body)
+	})
+	hashOf := func(row map[string]any) string { return row["metadata"].(map[string]any)["hash"].(string) }
+
+	err = signed.service(client).ApproveWhitelistedAddresses(context.Background(),
+		reviewedSelection(t, map[string]string{"1": hashOf(one), "2": hashOf(two)}),
+		addressApprovalKey(t), "ok")
+	if err == nil || !strings.Contains(err.Error(), "address 2 was not returned by the verified read") {
+		t.Fatalf("error = %v, want a refusal naming address 2", err)
+	}
+	if approved {
 		t.Error("a refusal must never reach the wire")
 	}
 }

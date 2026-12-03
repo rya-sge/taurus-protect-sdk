@@ -166,6 +166,11 @@ Changes since 1.0.0 (commit `1bbce52`).
 
 ### Fixed
 
+- **Go, Java, Python, TypeScript:** when the verified re-read behind the asset-holders list returned
+  the same id twice, Go, Java and Python kept the last copy, so the server's row order decided which
+  address was believed. The id is now excluded, with the reason "row <id> was returned more than
+  once", as TypeScript already did. The whitelisted-address approval re-read kept the last copy in
+  all four; an approval whose re-read repeats an id now refuses to sign it. Pinned by `scripts/resources/asset-holder-vectors.json`.
 - **Python:** `fees.list()` always returned `[]` (it matched rows on a field they do not have).
   `create_settlement` sent each asset without its currency and addresses, and `create_lending_offer`
   sent the collateral ratio under a name the API ignores; both now send the wire names. Settlement
@@ -324,6 +329,13 @@ the suites passed while the code read nothing from real replies.
 
 - Request lists dropped the requests that failed verification without reporting them on the
   result (only in the log), and no SDK raised an error when every request on a page failed.
+
+**Go, Java, Python, TypeScript**
+
+- When the verified re-read behind the asset-holders list, or behind a whitelisted-address
+  approval, returned the same id twice, the last copy was used, so the server's row order decided
+  which row was believed. TypeScript excluded the id from the holders list, but its approval kept
+  the last copy too.
 
 ### Initial repository (2025-06)
 

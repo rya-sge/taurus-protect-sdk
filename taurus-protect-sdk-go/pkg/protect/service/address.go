@@ -123,7 +123,8 @@ const maxAddressIDsPerRequest = 50
 // verified keyed by id, plus why each other returned row did not.
 //
 // A row whose signature is missing or does not verify is reported, not fatal — the caller
-// decides what to do without it. A rules container that cannot verify any address (none, or no
+// decides what to do without it. So is an id the reply returns more than once (repeatedIDs):
+// none of its copies is used. A rules container that cannot verify any address (none, or no
 // HSMSLOT key) is not a property of one row, so it aborts the call, as does any request error.
 func (s *AddressService) verifiedAddressesByID(ctx context.Context, ids []string) (map[string]*model.Address, map[string]string, error) {
 	rulesContainer, err := s.rulesCache.Get(ctx)
@@ -146,7 +147,16 @@ func (s *AddressService) verifiedAddressesByID(ctx context.Context, ids []string
 		if err != nil {
 			return nil, nil, s.errMapper.MapError(err, httpResp)
 		}
+		replyIDs := make([]string, len(resp.Result))
 		for i := range resp.Result {
+			replyIDs[i] = safeString(resp.Result[i].Id)
+		}
+		repeated := repeatedIDs(replyIDs)
+		for i := range resp.Result {
+			if repeated[replyIDs[i]] {
+				failed[replyIDs[i]] = repeatedIDReason(replyIDs[i])
+				continue
+			}
 			address, err := s.verifiedAddress(ctx, &resp.Result[i])
 			if err != nil {
 				var integrity *model.IntegrityError

@@ -25,10 +25,12 @@ import com.taurushq.sdk.protect.openapi.model.TgvalidatordGetAddressProofOfReser
 import com.taurushq.sdk.protect.openapi.model.TgvalidatordProofOfReserve;
 import com.taurushq.sdk.protect.openapi.model.WalletServiceCreateAddressAttributesBody;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import static com.google.common.base.Preconditions.checkArgument;
@@ -411,7 +413,8 @@ public class AddressService {
      * Returns the rows whose address string verified, keyed by id; every other returned row
      * is reported in {@code failures} (id to reason) rather than failing the call, so the
      * caller decides what to do without it. A row with no address string yet has nothing
-     * the HSM signed and is reported too. A rules container without an HSMSLOT key cannot
+     * the HSM signed and is reported too, and so is an id the reply returns more than once
+     * ({@link RepeatedIds}): none of its copies is used. A rules container without an HSMSLOT key cannot
      * verify any address, so it fails the call, as does any request error.
      *
      * @param ids      the address ids, each sent once
@@ -441,7 +444,16 @@ public class AddressService {
             }
             List<TgvalidatordAddress> rows = reply.getResult() == null
                     ? Collections.emptyList() : reply.getResult();
+            List<String> replyIds = new ArrayList<>(rows.size());
             for (TgvalidatordAddress row : rows) {
+                replyIds.add(row.getId());
+            }
+            Set<String> repeated = RepeatedIds.of(replyIds);
+            for (TgvalidatordAddress row : rows) {
+                if (repeated.contains(row.getId())) {
+                    failures.put(row.getId(), RepeatedIds.reason(row.getId()));
+                    continue;
+                }
                 Address address = AddressMapper.INSTANCE.fromDTO(row);
                 String id = String.valueOf(address.getId());
                 if (!hasAddressString(address)) {

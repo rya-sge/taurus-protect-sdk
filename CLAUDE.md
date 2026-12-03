@@ -171,6 +171,7 @@ at [`docs/SDK_ALIGNMENT_REPORT.md`](docs/SDK_ALIGNMENT_REPORT.md).
 | **List requests on the wire (53 methods / 280 vectors)** | `scripts/resources/list-request-vectors.json` |
 | **Strict base64 (10 accept / 20 reject vectors)** — padding required, only CR/LF stripped | `scripts/resources/strict-base64-vectors.json` |
 | **Request-list exclusions (7 pages)** — excluded rows named `{id, reason}` on the result; none surviving is an integrity error | `scripts/resources/request-list-exclusion-vectors.json` |
+| **Asset holders (4 repeated-reread cases)** — an id the verified re-read returns twice is excluded, no copy used | `scripts/resources/asset-holder-vectors.json` |
 | **Decode tolerance (3 model / 4 enum / 3 service vectors)** — unknown fields kept, unknown enum values raw, caller values verbatim | `scripts/resources/decode-tolerance-vectors.json` |
 | API-surface parity | `./scripts/api-surface/generate.sh all` |
 | Docs match code | `<sdk>/build.sh docs --check` |
@@ -611,6 +612,15 @@ Before/after table: `docs/SDK_ALIGNMENT_REPORT.md`, "Decode tolerance pass".
     the addressID / whitelistedAddressID, else the address). Rows came back but none survived → error.
     A container-level failure aborts the call. Exclusions never move the cursor. A page with no
     INTERNAL/WHITELISTED rows makes no extra request.
+  - An id the verified re-read returns more than once is reported as failed
+    (`row <id> was returned more than once`) and none of its copies is used; keeping the last
+    one let the server's row order decide. One helper per SDK (Go `repeatedIDs`, Java
+    `RepeatedIds`, Python `_repeated_ids`, TS `repeatedIds`), in the shared by-id readers, so
+    the whitelist APPROVAL re-read refuses such an id too. Gated by the `repeated_reread`
+    section of `scripts/resources/asset-holder-vectors.json` (loaders: Go
+    `service/asset_holder_vectors_test.go`, Java `AssetHoldersVerificationTest.sharedVectors`,
+    Python `tests/unit/services/test_asset_holder_vectors.py`, TS
+    `tests/unit/services/asset-holders.test.ts`).
 - **`includeNetworkInPayload` is NOT signed and must never be consulted as if it were.**
   `AddressWhitelistingRules` in `scripts/resources/proto/schema/v1/request_reply.proto:3434-3449`
   carries only `currency`, `parallelThresholds`, `properties`, `network`, `lines` — the flag has

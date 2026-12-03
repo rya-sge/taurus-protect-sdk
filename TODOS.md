@@ -470,8 +470,7 @@ decide the comparison per chain (EVM checksum case, for one) before a valid row 
 
 **Why:** Today `AssetControllerV2.QueryAssetAddressesV2` refuses any non-Canton asset
 (`internal/api/v1/asset-controller-v2.go:855`), and Canton party ids are exact strings, so the
-strict match is correct. Also align one edge: TypeScript excludes an id the verified reader returns
-twice, Go keeps the last, Python de-duplicates the request.
+strict match is correct.
 
 **Depends on:** validatord widening the endpoint.
 

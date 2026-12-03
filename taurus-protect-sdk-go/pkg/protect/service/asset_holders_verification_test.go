@@ -43,6 +43,9 @@ type holdersFixture struct {
 	// managed and whitelisted are what the verified readers return, by id.
 	managed     map[string]map[string]any
 	whitelisted map[string]map[string]any
+	// managedReply and whitelistedReply, when set, are served verbatim and in order instead,
+	// so a reply can repeat a row.
+	managedReply, whitelistedReply []map[string]any
 	// managedStatus, when set, is the status the managed-address read answers with.
 	managedStatus int
 	// noHSMKey serves a rules container without an HSMSLOT user.
@@ -80,11 +83,16 @@ func holderRow(address, addressType, addressID, whitelistedID string) map[string
 
 // manage makes the managed-address read return id with an HSM signature over signedAddress.
 func (f *holdersFixture) manage(id, address, signedAddress string) {
+	f.managed[id] = f.managedRow(id, address, signedAddress)
+}
+
+// managedRow is a managed-address row for id with an HSM signature over signedAddress.
+func (f *holdersFixture) managedRow(id, address, signedAddress string) map[string]any {
 	signature, err := crypto.SignData(f.hsm, []byte(signedAddress))
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	f.managed[id] = map[string]any{"id": id, "address": address, "signature": signature, "status": "confirmed"}
+	return map[string]any{"id": id, "address": address, "signature": signature, "status": "confirmed"}
 }
 
 // whitelist makes the whitelist read return a signed envelope for id, whose address is ADDR<id>.
@@ -110,9 +118,9 @@ func (f *holdersFixture) serve(w http.ResponseWriter, r *http.Request) {
 			_, _ = io.WriteString(w, `{"code":13,"message":"unavailable"}`)
 			return
 		}
-		reply = f.page(f.managed, q["addressIds"])
+		reply = f.page(f.managed, f.managedReply, q["addressIds"])
 	case whitelistPath:
-		reply = f.page(f.whitelisted, q["ids"])
+		reply = f.page(f.whitelisted, f.whitelistedReply, q["ids"])
 	default:
 		f.t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 		w.WriteHeader(http.StatusNotFound)
@@ -125,7 +133,11 @@ func (f *holdersFixture) serve(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(out)
 }
 
-func (f *holdersFixture) page(rows map[string]map[string]any, ids []string) map[string]any {
+// page answers an id-filtered read: verbatim when set, else the rows of the ids asked for.
+func (f *holdersFixture) page(rows map[string]map[string]any, verbatim []map[string]any, ids []string) map[string]any {
+	if verbatim != nil {
+		return map[string]any{"result": verbatim, "totalItems": fmt.Sprint(len(verbatim))}
+	}
 	result := []any{}
 	for _, id := range ids {
 		if row, ok := rows[id]; ok {

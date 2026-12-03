@@ -333,3 +333,26 @@ func chunkIDs(ids []string, size int) [][]string {
 	}
 	return chunks
 }
+
+// repeatedIDs returns the ids that occur more than once in one id-filtered re-read reply.
+//
+// Each id is requested once, so a reply naming one twice contradicts itself, and none of its
+// copies is used: keeping the last one would let the order of the server's rows decide which
+// row is believed. The four SDKs report such an id with repeatedIDReason (TypeScript's
+// verifyRowsById); scripts/resources/asset-holder-vectors.json pins it.
+func repeatedIDs(ids []string) map[string]bool {
+	seen := make(map[string]bool, len(ids))
+	repeated := make(map[string]bool)
+	for _, id := range ids {
+		if seen[id] {
+			repeated[id] = true
+		}
+		seen[id] = true
+	}
+	return repeated
+}
+
+// repeatedIDReason is the failure reported for an id a re-read reply returned more than once.
+func repeatedIDReason(id string) string {
+	return fmt.Sprintf("row %s was returned more than once", id)
+}

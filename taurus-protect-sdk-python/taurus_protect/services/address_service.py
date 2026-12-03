@@ -16,6 +16,7 @@ from taurus_protect.models.pagination import (
     resolve_page_size,
 )
 from taurus_protect.services._base import BaseService
+from taurus_protect.services._repeated_ids import repeated_id_reason, repeated_ids
 
 # validatord caps an addressIds filter at 50.
 MAX_ADDRESS_IDS = 50
@@ -266,7 +267,8 @@ class AddressService(BaseService):
 
         One request per ``MAX_ADDRESS_IDS`` ids. A row whose signature is missing or does
         not verify is reported under its id, not raised, so the caller decides without
-        it. A rules container that cannot verify any address is not a property of one
+        it; so is an id the reply returns more than once, none of whose copies is used.
+        A rules container that cannot verify any address is not a property of one
         row, so it aborts the call, as does any request error.
 
         Args:
@@ -292,7 +294,13 @@ class AddressService(BaseService):
                 resp = self._addresses_api.wallet_service_get_addresses(
                     address_ids=chunk, limit=str(len(chunk))
                 )
-                for dto in resp.result or []:
+                rows = list(resp.result or [])
+                repeated = repeated_ids(dto.id for dto in rows)
+                for row_id in repeated:
+                    failed[row_id] = repeated_id_reason(row_id)
+                for dto in rows:
+                    if str(dto.id) in repeated:
+                        continue
                     try:
                         address = self._verified_address(dto, rules_container)
                     except ContainerIntegrityError:

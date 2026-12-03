@@ -821,8 +821,10 @@ public class WhitelistedAddressService {
      *
      * <p>Lenient per row, like every list path, but WITHOUT the none-survived abort: the
      * caller judges the rows it asked for, so a request whose rows all fail reports them in
-     * {@code failures} instead. A rules container this SDK cannot interpret, or whose label
-     * does not match its bytes, still fails the call.
+     * {@code failures} instead, as is an id the reply returns more than once
+     * ({@link RepeatedIds}): none of its copies is used, so the approval re-read refuses to
+     * sign it. A rules container this SDK cannot interpret, or whose label does not match its
+     * bytes, still fails the call.
      *
      * @param ids                the ids, in the order to request them
      * @param includeForApproval include rows still pending approval, or null for the
@@ -839,8 +841,22 @@ public class WhitelistedAddressService {
         for (int from = 0; from < ids.size(); from += Pagination.MAX_PAGE_SIZE) {
             List<String> chunk = ids.subList(from, Math.min(ids.size(), from + Pagination.MAX_PAGE_SIZE));
             FetchedPage page = fetchPage(chunk.size(), 0, null, null, true, chunk, includeForApproval);
+            List<String> replyIds = new ArrayList<>(page.rows.size());
+            for (TgvalidatordSignedWhitelistedAddressEnvelope row : page.rows) {
+                replyIds.add(row.getId());
+            }
+            Set<String> repeated = RepeatedIds.of(replyIds);
+            List<TgvalidatordSignedWhitelistedAddressEnvelope> distinct = new ArrayList<>(page.rows.size());
+            for (TgvalidatordSignedWhitelistedAddressEnvelope row : page.rows) {
+                if (!repeated.contains(row.getId())) {
+                    distinct.add(row);
+                }
+            }
+            for (String id : repeated) {
+                failures.add(new ExcludedWhitelistedAddress(id, RepeatedIds.reason(id)));
+            }
             for (SignedWhitelistedAddressEnvelope envelope
-                    : verifyRows(page.rows, page.containers, failures)) {
+                    : verifyRows(distinct, page.containers, failures)) {
                 byId.put(String.valueOf(envelope.getId()), envelope);
             }
         }

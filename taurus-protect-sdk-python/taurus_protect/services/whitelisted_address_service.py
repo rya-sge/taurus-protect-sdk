@@ -43,6 +43,7 @@ from taurus_protect.models.whitelisted_address import (
     WhitelistUserSignature,
 )
 from taurus_protect.services._base import BaseService
+from taurus_protect.services._repeated_ids import repeated_id_reason, repeated_ids
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -475,7 +476,9 @@ class WhitelistedAddressService(BaseService):
         Re-read whitelisted addresses by id through the verifying list path.
 
         One id-filtered page per ``MAX_PAGE_SIZE`` ids, not one GET per id. Shared by
-        :meth:`approve` and the v2 asset-holders list.
+        :meth:`approve` and the v2 asset-holders list. An id the reply returns more than
+        once is reported as failed and none of its copies is used, so :meth:`approve`
+        refuses to sign it.
 
         Args:
             ids: The whitelisted address ids to read.
@@ -500,7 +503,12 @@ class WhitelistedAddressService(BaseService):
                 include_for_approval=include_for_approval or None,
             )
             cache = self._build_rules_container_cache(reply)
-            envelopes, excluded = self._verified_addresses(list(reply.result or []), cache)
+            rows = list(reply.result or [])
+            repeated = repeated_ids(row.id for row in rows)
+            for row_id in repeated:
+                failed[row_id] = repeated_id_reason(row_id)
+            distinct = [row for row in rows if str(row.id) not in repeated]
+            envelopes, excluded = self._verified_addresses(distinct, cache)
             for envelope in envelopes:
                 if envelope.verified_whitelisted_address is not None:
                     verified[str(envelope.verified_whitelisted_address.id)] = envelope

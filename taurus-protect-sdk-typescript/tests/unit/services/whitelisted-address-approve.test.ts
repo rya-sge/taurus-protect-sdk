@@ -150,6 +150,27 @@ describe("WhitelistedAddressService.approve", () => {
     ).rejects.toThrow(IntegrityError);
     expect(api.whitelistServiceApproveWhitelistedAddress).not.toHaveBeenCalled();
   });
+
+  // Both copies verify and carry the reviewed hash, yet the reply contradicts itself, so
+  // nothing is signed: keeping one copy would let the server's row order decide.
+  it("refuses to sign a row the re-read returns twice", async () => {
+    const { api, svc } = setup();
+    // Every row clears verification, so only the repeated id can stop the signature.
+    (svc as unknown as { verifier: { verify: jest.Mock } }).verifier.verify = jest.fn();
+    const row = (id: string): Record<string, unknown> => ({
+      id,
+      metadata: { hash: `hash-${id}`, payloadAsString: "{}" },
+    });
+    api.whitelistServiceGetWhitelistedAddresses.mockResolvedValue({
+      result: [row("3"), row("7"), row("3")],
+      totalItems: "3",
+    } as never);
+
+    await expect(
+      svc.approve(reviewedSelection({ "3": "hash-3", "7": "hash-7" }), privateKey, "ok")
+    ).rejects.toThrow(/address 3 was not returned by the verified read/);
+    expect(api.whitelistServiceApproveWhitelistedAddress).not.toHaveBeenCalled();
+  });
 });
 
 describe("WhitelistedAddressService.listForApproval", () => {

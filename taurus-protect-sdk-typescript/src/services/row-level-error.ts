@@ -52,11 +52,37 @@ export interface VerifiedLookup<T> {
 }
 
 /**
+ * The ids that occur more than once among one by-id re-read reply's rows.
+ *
+ * Each id is requested once, so a reply naming one twice contradicts itself, and none of
+ * its copies is used: keeping one would let the order of the server's rows decide which
+ * row is believed. The four SDKs report such an id with {@link repeatedIdReason};
+ * `scripts/resources/asset-holder-vectors.json` pins it.
+ *
+ * @param ids - The reply rows' ids, in reply order
+ */
+export function repeatedIds(ids: readonly string[]): Set<string> {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const id of ids) {
+    if (seen.has(id)) {
+      repeated.add(id);
+    }
+    seen.add(id);
+  }
+  return repeated;
+}
+
+/** The failure reported for an id a by-id re-read returned more than once. */
+export function repeatedIdReason(id: string): string {
+  return `row ${id} was returned more than once`;
+}
+
+/**
  * Verifies each row of a by-id re-read, absorbing only per-row integrity failures.
  *
  * Anything {@link rethrowIfNotRowLevel} re-throws aborts the read. An id returned more
- * than once is reported as failed: a by-id read has one row per id, so a second one is
- * a server choosing which copy the caller keeps.
+ * than once is reported as failed and none of its copies is verified ({@link repeatedIds}).
  *
  * @param rows - The reply rows
  * @param idOf - The row's id
@@ -69,15 +95,15 @@ export async function verifyRowsById<D, T>(
 ): Promise<VerifiedLookup<T>> {
   const verified = new Map<string, T>();
   const failed = new Map<string, string>();
-  const seen = new Set<string>();
+  const repeated = repeatedIds(rows.map(idOf));
+  for (const id of repeated) {
+    failed.set(id, repeatedIdReason(id));
+  }
   for (const row of rows) {
     const id = idOf(row);
-    if (seen.has(id)) {
-      verified.delete(id);
-      failed.set(id, `row ${id} was returned more than once`);
+    if (repeated.has(id)) {
       continue;
     }
-    seen.add(id);
     try {
       const value = await verify(row);
       if (value !== undefined) {

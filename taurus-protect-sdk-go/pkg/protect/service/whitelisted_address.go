@@ -394,6 +394,9 @@ func (s *WhitelistedAddressService) ApproveWhitelistedAddresses(
 // verified keyed by id, plus why each row the list excluded was dropped. The approval re-read and
 // the v2 asset-holders list share it. includeForApproval also returns rows awaiting approval.
 //
+// An id the reply returns more than once is reported as failed and none of its copies is used
+// (repeatedIDs), so the approval re-read refuses to sign it.
+//
 // Call-level failures of the list (no verifier, an unusable container, every row of a batch
 // failing) are returned as errors; they are never turned into per-row exclusions.
 func (s *WhitelistedAddressService) verifiedAddressesByID(
@@ -412,13 +415,30 @@ func (s *WhitelistedAddressService) verifiedAddressesByID(
 		if err != nil {
 			return nil, nil, err
 		}
+		// Every row the reply returned is either kept or excluded, so an id repeated across
+		// the two lists was returned more than once.
+		var replyIDs []string
 		for _, addr := range result.Addresses {
 			if addr != nil {
+				replyIDs = append(replyIDs, addr.ID)
+			}
+		}
+		for _, excluded := range result.ExcludedUnverified {
+			replyIDs = append(replyIDs, excluded.ID)
+		}
+		repeated := repeatedIDs(replyIDs)
+		for _, addr := range result.Addresses {
+			if addr != nil && !repeated[addr.ID] {
 				verified[addr.ID] = addr
 			}
 		}
 		for _, excluded := range result.ExcludedUnverified {
-			failed[excluded.ID] = excluded.Reason
+			if !repeated[excluded.ID] {
+				failed[excluded.ID] = excluded.Reason
+			}
+		}
+		for id := range repeated {
+			failed[id] = repeatedIDReason(id)
 		}
 	}
 	return verified, failed, nil
