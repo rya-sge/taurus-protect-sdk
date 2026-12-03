@@ -293,7 +293,7 @@
         {
           "name": "get_base_currency",
           "signature": "get_base_currency() -> 'Currency'",
-          "doc": "Get the base currency configured for the tenant."
+          "doc": "Get the base currency configured for the tenant (CHF, EUR, USD, ...)."
         },
         {
           "name": "get_by_blockchain",
@@ -1046,19 +1046,9 @@
           "doc": "Create a new user device pairing request (Step 1)."
         },
         {
-          "name": "get",
-          "signature": "get(device_id: 'str') -> 'UserDevicePairingInfo'",
-          "doc": "Get user device pairing by ID."
-        },
-        {
           "name": "get_pairing_status",
           "signature": "get_pairing_status(pairing_id: 'str', nonce: 'str') -> 'UserDevicePairingInfo'",
           "doc": "Get the status of a user device pairing request."
-        },
-        {
-          "name": "list",
-          "signature": "list(limit: 'Optional[int]' = None, offset: 'Optional[int]' = None) -> 'Tuple[List[UserDevicePairing], Pagination]'",
-          "doc": "List user device pairings."
         },
         {
           "name": "start_pairing",
