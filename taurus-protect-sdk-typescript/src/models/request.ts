@@ -400,3 +400,14 @@ export interface CreateIncomingRequestOptions {
   /** Optional external request ID for idempotency */
   externalRequestId?: string;
 }
+
+/**
+ * A request a list dropped because its metadata failed integrity verification, and why.
+ * Same `{id, reason}` shape as the whitelist exclusions, in all four SDKs.
+ */
+export interface ExcludedRequest {
+  /** The request ID, or undefined when the row carried none */
+  readonly id?: string;
+  /** Why verification failed; a hash mismatch names the computed and provided hashes */
+  readonly reason: string;
+}

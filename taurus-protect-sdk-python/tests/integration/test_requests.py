@@ -17,7 +17,8 @@ logger = logging.getLogger(__name__)
 @pytest.mark.integration
 def test_list_requests(client: ProtectClient) -> None:
     """Test listing requests with pagination."""
-    requests, page = client.requests.list(page_size=10)
+    result = client.requests.list(page_size=10)
+    requests, page = result.requests, result.pagination
 
     logger.info(f"Found {len(requests)} requests")
     logger.info(f"HasMore: {page.has_more}")
@@ -30,7 +31,7 @@ def test_list_requests(client: ProtectClient) -> None:
 def test_get_request(client: ProtectClient) -> None:
     """Test getting a single request by ID and verify metadata exists."""
     # First, get a list to find a valid request ID
-    requests, _ = client.requests.list(page_size=1)
+    requests = client.requests.list(page_size=1).requests
 
     if len(requests) == 0:
         pytest.skip("No requests available for testing")
@@ -50,7 +51,7 @@ def test_get_request(client: ProtectClient) -> None:
 def test_request_metadata_verification(client: ProtectClient) -> None:
     """Test request metadata verification - verify hash, payload, and fields."""
     # Get a request
-    requests, _ = client.requests.list(page_size=1)
+    requests = client.requests.list(page_size=1).requests
 
     if len(requests) == 0:
         pytest.skip("No requests available for testing")
@@ -93,7 +94,8 @@ def test_list_requests_by_status(client: ProtectClient) -> None:
     from taurus_protect.models import RequestStatus
 
     # List requests with CONFIRMED status
-    requests, page = client.requests.list(page_size=10, statuses=[RequestStatus.CONFIRMED])
+    result = client.requests.list(page_size=10, statuses=[RequestStatus.CONFIRMED])
+    requests, page = result.requests, result.pagination
 
     logger.info(f"Found {len(requests)} CONFIRMED requests (more: {page.has_more})")
 
@@ -103,8 +105,9 @@ def test_list_requests_by_status(client: ProtectClient) -> None:
         assert r.status == RequestStatus.CONFIRMED, f"Expected CONFIRMED status, got {r.status}"
 
     # Also try PENDING status
-    pending_requests, pending_page = client.requests.list(
+    result = client.requests.list(
         page_size=5, statuses=[RequestStatus.PENDING]
     )
+    pending_requests, pending_page = result.requests, result.pagination
 
     logger.info(f"Found {len(pending_requests)} PENDING requests (more: {pending_page.has_more})")

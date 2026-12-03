@@ -110,7 +110,7 @@ func TestListRequestsExcludesUnverifiedRows(t *testing.T) {
 			}
 
 			// A shortened list must never read as a complete one.
-			if len(result.ExcludedUnverified) != 1 || result.ExcludedUnverified[0] != "2" {
+			if len(result.ExcludedUnverified) != 1 || result.ExcludedUnverified[0].ID != "2" || result.ExcludedUnverified[0].Reason == "" {
 				t.Errorf("ExcludedUnverified = %v, want [2]", result.ExcludedUnverified)
 			}
 			if len(logger.warns) != 1 {

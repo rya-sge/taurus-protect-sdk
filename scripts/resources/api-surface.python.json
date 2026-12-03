@@ -797,12 +797,12 @@
         },
         {
           "name": "get_for_approval",
-          "signature": "get_for_approval(page_size: 'Optional[int]' = None, cursor: 'Optional[str]' = None, *, currency_id: 'Optional[str]' = None, types: 'Optional[List[str]]' = None, exclude_types: 'Optional[List[str]]' = None, ids: 'Optional[List[str]]' = None, sort_order: 'Optional[str]' = None, current_page: 'Optional[str]' = None, page_request: 'Optional[str]' = None) -> 'Tuple[List[Request], CursorPage]'",
+          "signature": "get_for_approval(page_size: 'Optional[int]' = None, cursor: 'Optional[str]' = None, *, currency_id: 'Optional[str]' = None, types: 'Optional[List[str]]' = None, exclude_types: 'Optional[List[str]]' = None, ids: 'Optional[List[str]]' = None, sort_order: 'Optional[str]' = None, current_page: 'Optional[str]' = None, page_request: 'Optional[str]' = None) -> 'RequestListResult'",
           "doc": "List requests pending the caller's approval, one page at a time."
         },
         {
           "name": "list",
-          "signature": "list(page_size: 'Optional[int]' = None, cursor: 'Optional[str]' = None, from_date: 'Optional[datetime]' = None, to_date: 'Optional[datetime]' = None, currency_id: 'Optional[str]' = None, statuses: 'Optional[List[RequestStatus]]' = None, *, types: 'Optional[List[str]]' = None, ids: 'Optional[List[str]]' = None, external_request_ids: 'Optional[List[str]]' = None, sort_order: 'Optional[str]' = None, current_page: 'Optional[str]' = None, page_request: 'Optional[str]' = None) -> 'Tuple[List[Request], CursorPage]'",
+          "signature": "list(page_size: 'Optional[int]' = None, cursor: 'Optional[str]' = None, from_date: 'Optional[datetime]' = None, to_date: 'Optional[datetime]' = None, currency_id: 'Optional[str]' = None, statuses: 'Optional[List[RequestStatus]]' = None, *, types: 'Optional[List[str]]' = None, ids: 'Optional[List[str]]' = None, external_request_ids: 'Optional[List[str]]' = None, sort_order: 'Optional[str]' = None, current_page: 'Optional[str]' = None, page_request: 'Optional[str]' = None) -> 'RequestListResult'",
           "doc": "List requests with filtering, one page at a time."
         },
         {

@@ -440,7 +440,16 @@ type RequestResult struct {
 	// ExcludedUnverified names requests dropped from Requests because their
 	// metadata failed integrity verification. A shortened list must never be
 	// mistaken for a complete one, so the omission is reported rather than silent.
-	ExcludedUnverified []string
+	// Same {ID, Reason} shape as the whitelist exclusions, in all four SDKs.
+	ExcludedUnverified []ExcludedRequest
+}
+
+// ExcludedRequest is a request a list dropped because its metadata failed verification.
+type ExcludedRequest struct {
+	// ID is the request ID, or "" when the row carried none.
+	ID string
+	// Reason is why verification failed; a hash mismatch names the computed and provided hashes.
+	Reason string
 }
 
 // CreateIncomingRequest contains parameters for creating an incoming request from an exchange.

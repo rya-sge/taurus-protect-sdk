@@ -164,8 +164,8 @@ Provides transaction request management with ECDSA approval signing.
 | Method | Parameters | Returns | Description |
 |--------|------------|---------|-------------|
 | `get(request_id)` | `request_id: int` | `Request` | Get request (with hash verification) |
-| `list(page_size, cursor, ...)` | Filters (dates, currency, statuses, types, ids, sort) | `Tuple[List[Request], CursorPage]` | List requests (v2) |
-| `get_for_approval(page_size, cursor, ...)` | Filters (currency, types, exclude_types, ids, sort) | `Tuple[List[Request], CursorPage]` | Get pending approvals (v2); no status filter |
+| `list(page_size, cursor, ...)` | Filters (dates, currency, statuses, types, ids, sort) | `RequestListResult` (`requests`, `pagination`, `excluded_unverified`) | List requests (v2) |
+| `get_for_approval(page_size, cursor, ...)` | Filters (currency, types, exclude_types, ids, sort) | `RequestListResult` (`requests`, `pagination`, `excluded_unverified`) | Get pending approvals (v2); no status filter |
 | `approve_requests(requests, private_key, comment)` | `requests: List[Request]`, `private_key: EllipticCurvePrivateKey` | `int` | Approve with signature; refuses metadata whose hash was not verified |
 | `approve_request(request, private_key, comment)` | Single request | `int` | Approve single request |
 | `reject_requests(request_ids, comment)` | `request_ids: List[int]`, `comment: str` | `None` | Reject requests |
@@ -187,7 +187,7 @@ with open("key.pem", "rb") as f:
     private_key = load_pem_private_key(f.read(), password=None)
 
 # Get requests pending approval
-requests, _ = client.requests.get_for_approval(page_size=10)
+requests = client.requests.get_for_approval(page_size=10).requests
 
 # Approve with ECDSA signature
 if requests:
@@ -1859,8 +1859,8 @@ fails if this list drifts or if the prose above documents a method that does not
 - `create_internal_transfer(from_address_id: 'int', to_address_id: 'int', amount: 'str') -> 'Request'` — Create an internal transfer request between addresses.
 - `create_internal_transfer_from_wallet(from_wallet_id: 'int', to_address_id: 'int', amount: 'str') -> 'Request'` — Create an internal transfer from an omnibus wallet.
 - `get(request_id: 'int') -> 'Request'` — Get a request by ID with mandatory hash verification.
-- `get_for_approval(page_size: 'Optional[int]' = None, cursor: 'Optional[str]' = None, *, currency_id: 'Optional[str]' = None, types: 'Optional[List[str]]' = None, exclude_types: 'Optional[List[str]]' = None, ids: 'Optional[List[str]]' = None, sort_order: 'Optional[str]' = None, current_page: 'Optional[str]' = None, page_request: 'Optional[str]' = None) -> 'Tuple[List[Request], CursorPage]'` — List requests pending the caller's approval, one page at a time.
-- `list(page_size: 'Optional[int]' = None, cursor: 'Optional[str]' = None, from_date: 'Optional[datetime]' = None, to_date: 'Optional[datetime]' = None, currency_id: 'Optional[str]' = None, statuses: 'Optional[List[RequestStatus]]' = None, *, types: 'Optional[List[str]]' = None, ids: 'Optional[List[str]]' = None, external_request_ids: 'Optional[List[str]]' = None, sort_order: 'Optional[str]' = None, current_page: 'Optional[str]' = None, page_request: 'Optional[str]' = None) -> 'Tuple[List[Request], CursorPage]'` — List requests with filtering, one page at a time.
+- `get_for_approval(page_size: 'Optional[int]' = None, cursor: 'Optional[str]' = None, *, currency_id: 'Optional[str]' = None, types: 'Optional[List[str]]' = None, exclude_types: 'Optional[List[str]]' = None, ids: 'Optional[List[str]]' = None, sort_order: 'Optional[str]' = None, current_page: 'Optional[str]' = None, page_request: 'Optional[str]' = None) -> 'RequestListResult'` — List requests pending the caller's approval, one page at a time.
+- `list(page_size: 'Optional[int]' = None, cursor: 'Optional[str]' = None, from_date: 'Optional[datetime]' = None, to_date: 'Optional[datetime]' = None, currency_id: 'Optional[str]' = None, statuses: 'Optional[List[RequestStatus]]' = None, *, types: 'Optional[List[str]]' = None, ids: 'Optional[List[str]]' = None, external_request_ids: 'Optional[List[str]]' = None, sort_order: 'Optional[str]' = None, current_page: 'Optional[str]' = None, page_request: 'Optional[str]' = None) -> 'RequestListResult'` — List requests with filtering, one page at a time.
 - `reject_request(request_id: 'int', comment: 'str') -> 'None'` — Reject a single request.
 - `reject_requests(request_ids: 'List[int]', comment: 'str') -> 'None'` — Reject multiple requests.
 

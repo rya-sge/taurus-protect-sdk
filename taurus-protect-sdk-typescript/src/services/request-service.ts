@@ -26,6 +26,7 @@
 import type { KeyObject } from "crypto";
 import type { RequestsApi } from "../internal/openapi/apis/RequestsApi";
 import type {
+  ExcludedRequest,
   Request,
   ListRequestsOptions,
   ListRequestsForApprovalOptions,
@@ -51,6 +52,13 @@ export interface ListRequestsResult {
   requests: Request[];
   /** Cursor pagination: continue with `cursor: pagination.nextCursor` while `hasMore` */
   pagination: CursorPage;
+  /**
+   * Rows dropped from `requests` because their metadata failed verification, each with the
+   * reason. Reported here, not only logged: a caller cannot read the SDK's logger, and a
+   * shortened page must never pass for a complete one. Rows returned with none surviving
+   * throw `IntegrityError` instead of returning an empty page.
+   */
+  excludedUnverified: ExcludedRequest[];
 }
 
 /**
@@ -165,10 +173,7 @@ export class RequestService extends BaseService {
         externalRequestIDs: options.externalRequestIds,
       });
 
-      return {
-        requests: this.verifiedRequests(response.result),
-        pagination: buildCursorPage(page.pageSize, response.cursor),
-      };
+      return this.verifiedPage(response.result, buildCursorPage(page.pageSize, response.cursor));
     });
   }
 
@@ -220,10 +225,7 @@ export class RequestService extends BaseService {
           sortOrder: options.sortOrder,
         });
 
-      return {
-        requests: this.verifiedRequests(response.result),
-        pagination: buildCursorPage(page.pageSize, response.cursor),
-      };
+      return this.verifiedPage(response.result, buildCursorPage(page.pageSize, response.cursor));
     });
   }
 
@@ -787,15 +789,36 @@ export class RequestService extends BaseService {
    *
    * Metadata only in the warning -- an id and a reason, never the payload.
    */
-  private verifiedRequests(dtos: TgvalidatordRequest[] | undefined): Request[] {
+  private verifiedPage(dtos: TgvalidatordRequest[] | undefined, pagination: CursorPage): ListRequestsResult {
+    const excludedUnverified: ExcludedRequest[] = [];
+    const requests = this.verifiedRequests(dtos, excludedUnverified);
+    // Rows came back and none verified: an integrity failure, never a confident empty page,
+    // as on the whitelist lists. A single bad row stays a row-level exclusion.
+    if (requests.length === 0 && excludedUnverified.length > 0) {
+      const first = excludedUnverified[0];
+      throw new IntegrityError(
+        `none of the ${excludedUnverified.length} requests on this page passed verification ` +
+          `(first: request ${first.id}: ${first.reason})`
+      );
+    }
+    return { requests, pagination, excludedUnverified };
+  }
+
+  private verifiedRequests(dtos: TgvalidatordRequest[] | undefined, excluded: ExcludedRequest[]): Request[] {
     const kept: Request[] = [];
     for (const dto of dtos ?? []) {
       try {
         kept.push(this.verifiedRequest(dto));
       } catch (err) {
+        // Only a verification failure is one row's problem. Anything else is a defect and
+        // must not be reported as "this request failed verification".
+        if (!(err instanceof IntegrityError)) {
+          throw err;
+        }
+        excluded.push({ id: dto?.id, reason: err.message });
         console.warn(
           `request excluded: metadata integrity verification failed ` +
-            `(request_id=${dto?.id}, reason=${err instanceof Error ? err.message : String(err)})`
+            `(request_id=${dto?.id}, reason=${err.message})`
         );
         continue;
       }

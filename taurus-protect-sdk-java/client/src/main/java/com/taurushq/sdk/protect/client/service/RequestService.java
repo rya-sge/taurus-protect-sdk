@@ -5,6 +5,7 @@ import com.google.gson.Gson;
 import com.taurushq.sdk.protect.client.mapper.ApiExceptionMapper;
 import com.taurushq.sdk.protect.client.mapper.RequestMapper;
 import com.taurushq.sdk.protect.client.model.ApiException;
+import com.taurushq.sdk.protect.client.model.ExcludedRequest;
 import com.taurushq.sdk.protect.client.model.IntegrityException;
 import com.taurushq.sdk.protect.client.model.ApiRequestCursor;
 import com.taurushq.sdk.protect.client.model.Pagination;
@@ -356,7 +357,7 @@ public class RequestService {
      *
      * <pre>
      *   rows -&gt; verifyMetadataHash -+- ok    -&gt; kept, marked hashVerified
-     *                               +- fails -&gt; excluded + logged
+     *                               +- fails -&gt; excluded, named in {@code excluded} + logged
      * </pre>
      *
      * <p>The list endpoints previously returned every row without verifying any of
@@ -371,10 +372,11 @@ public class RequestService {
      * class has no seam for injecting a stub API. Takes DTOs, not models, so the
      * mapper stays behind {@link #verifiedRequest}.
      *
-     * @param dtos the request DTOs as returned by the API
+     * @param dtos     the request DTOs as returned by the API
+     * @param excluded receives one {@link ExcludedRequest} per row that failed verification
      * @return only those whose metadata verified, plus those with no metadata to verify
      */
-    List<Request> verifiedRequests(final List<TgvalidatordRequest> dtos) {
+    List<Request> verifiedRequests(final List<TgvalidatordRequest> dtos, final List<ExcludedRequest> excluded) {
         List<Request> kept = new ArrayList<>(dtos.size());
         for (TgvalidatordRequest dto : dtos) {
             if (dto == null) {
@@ -383,6 +385,7 @@ public class RequestService {
             try {
                 kept.add(verifiedRequest(dto));
             } catch (IntegrityException e) {
+                excluded.add(new ExcludedRequest(dto.getId(), e.getMessage()));
                 if (LOGGER.isLoggable(java.util.logging.Level.WARNING)) {
                     LOGGER.warning(String.format(
                             "request excluded: metadata integrity verification failed (request_id=%s, reason=%s)",
@@ -391,6 +394,33 @@ public class RequestService {
             }
         }
         return kept;
+    }
+
+    /**
+     * Builds one verified page: kept rows, the exclusions named on the result, and an error
+     * when rows came back and none verified. Both list paths go through it.
+     *
+     * <p>The all-excluded case throws rather than returning an empty page: an empty page
+     * reads as "nothing to approve", the confident empty answer the whitelist lists already
+     * refuse. A single bad row stays a row-level exclusion.
+     *
+     * @param dtos the request DTOs as returned by the API, possibly null
+     * @return the page result, before pagination is attached
+     * @throws IntegrityException if rows came back and none verified
+     */
+    RequestResult verifiedPage(final List<TgvalidatordRequest> dtos) {
+        RequestResult result = new RequestResult();
+        List<ExcludedRequest> excluded = new ArrayList<>();
+        List<Request> kept = dtos == null ? Collections.<Request>emptyList() : verifiedRequests(dtos, excluded);
+        if (kept.isEmpty() && !excluded.isEmpty()) {
+            ExcludedRequest first = excluded.get(0);
+            throw new IntegrityException(String.format(
+                    "none of the %d requests on this page passed verification (first: request %s: %s)",
+                    excluded.size(), first.getId(), first.getReason()));
+        }
+        result.setRequests(kept);
+        result.setExcludedUnverified(excluded);
+        return result;
     }
 
     /**
@@ -503,9 +533,7 @@ public class RequestService {
                     null                                // excludeStatuses
             );
 
-            RequestResult result = new RequestResult();
-            List<TgvalidatordRequest> requests = reply.getResult();
-            result.setRequests(requests == null ? Collections.emptyList() : verifiedRequests(requests));
+            RequestResult result = verifiedPage(reply.getResult());
             return page.complete(result, PagedOperation.REQUESTS, reply.getCursor(), null);
         } catch (com.taurushq.sdk.protect.openapi.ApiException e) {
             throw apiExceptionMapper.toApiException(e);
@@ -551,9 +579,7 @@ public class RequestService {
                     null                                // externalRequestIDs: the approval paginator drops it
             );
 
-            RequestResult result = new RequestResult();
-            List<TgvalidatordRequest> requests = reply.getResult();
-            result.setRequests(requests == null ? Collections.emptyList() : verifiedRequests(requests));
+            RequestResult result = verifiedPage(reply.getResult());
             return page.complete(result, PagedOperation.REQUESTS_FOR_APPROVAL, reply.getCursor(), null);
         } catch (com.taurushq.sdk.protect.openapi.ApiException e) {
             throw apiExceptionMapper.toApiException(e);

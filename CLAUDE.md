@@ -170,6 +170,7 @@ at [`docs/SDK_ALIGNMENT_REPORT.md`](docs/SDK_ALIGNMENT_REPORT.md).
 | **Pagination rules (53 operations; 26 offset / 12 cursor / 14 page-size / 4 offset vectors)** | `scripts/resources/pagination-vectors.json` |
 | **List requests on the wire (53 methods / 280 vectors)** | `scripts/resources/list-request-vectors.json` |
 | **Strict base64 (10 accept / 20 reject vectors)** — padding required, only CR/LF stripped | `scripts/resources/strict-base64-vectors.json` |
+| **Request-list exclusions (7 pages)** — excluded rows named `{id, reason}` on the result; none surviving is an integrity error | `scripts/resources/request-list-exclusion-vectors.json` |
 | **Decode tolerance (3 model / 4 enum / 3 service vectors)** — unknown fields kept, unknown enum values raw, caller values verbatim | `scripts/resources/decode-tolerance-vectors.json` |
 | API-surface parity | `./scripts/api-surface/generate.sh all` |
 | Docs match code | `<sdk>/build.sh docs --check` |
@@ -1109,6 +1110,23 @@ Note: Python uses `snake_case` for file names (`business_rule_service.py`) but `
 ### RequestMetadataAmount — String Types
 
 The API returns `valueFrom`, `valueTo`, `rate` as JSON strings for arbitrary-precision. All SDKs use string types with a `jsonValueToString()` helper for backward compatibility. Keep `decimals` as integer.
+
+### Request lists report what they drop, and refuse an all-dropped page
+
+Both request lists (`ListRequests`/`getRequests`/`list`/`list` and their for-approval peers) verify
+every row's metadata hash. A row that fails is excluded AND named on the result as
+`{id, reason}` (Go `RequestResult.ExcludedUnverified []ExcludedRequest`, Java
+`getExcludedUnverified()`, Python `RequestListResult.excluded_unverified`, TS
+`excludedUnverified`); rows returned with none surviving is the SDK's integrity error, never an
+empty page. Until 2026-12-03 only Go reported exclusions (ids only) and no SDK had the all-dropped
+error. Each SDK builds the page in ONE seam (`requestPage` / `verifiedPage` / `_verified_page` /
+`verifiedPage`) that both lists call. There is no total to reduce: the request lists are cursor
+lists. Gated by `scripts/resources/request-list-exclusion-vectors.json`, which every SDK runs
+through its real list methods; removing the all-dropped guard fails it in all four. Loaders: Go
+`service/request_list_exclusion_vectors_test.go`, Java `service/RequestListExclusionVectorsTest`,
+Python `tests/unit/services/test_request_list_exclusion_vectors.py`, TS
+`tests/unit/services/request-list-exclusion-vectors.test.ts`. TypeScript's seam now catches only
+`IntegrityError`; it caught everything, so a defect read as a failed verification.
 
 ### Whitelisted Address/Asset Field Sourcing
 

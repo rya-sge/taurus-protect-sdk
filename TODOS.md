@@ -398,32 +398,6 @@ break rather than a silent one. Keep that alignment when adding a check to eithe
 
 ---
 
-## List-result parity: exclusions, totals, and the all-dropped case
-
-**What:** Three related gaps in the request/asset list paths. (1) Only Go reports request-list
-exclusions **on the result**; Java, Python and TypeScript log them where no caller can read
-them. (2) ~~Python reports the server's unadjusted `total_items` after excluding rows~~ — resolved
-2026-09-24 by the shared offset helper, which reduces totals in all four. (3) No SDK
-errors when rows came back from the request endpoint and none survived — that guard exists only
-on the whitelist path (`whitelisted_address.go:237`).
-
-**Why:** A caller cannot read the SDK's logger, so a logged-only exclusion leaves a filtered
-page indistinguishable from a complete one. An unadjusted total makes `hasMore` promise a page
-that can never be fully read. And an entirely unverifiable page returning zero rows with a nil
-error is the same confident-empty-answer failure as the item above. `tg-protect-mcpd` already
-depends on the Go behaviour and surfaces `excluded_unverified_ids` from it, so the shape to
-copy exists.
-
-**Context:** Deferred from the 2026-09-07 review because it is a result-shape change in three
-SDKs, and the whitelist paths show the target shape: a result object carrying
-`{id, reason}` exclusions with `totalItems` reduced by the count excluded. Note the reduction
-is right for `totalItems` and **wrong** for `hasMore`, which is a server-side pagination fact.
-
-**Depends on:** nothing, but it is a breaking return-type change in Java/Python/TypeScript, so
-it wants the same release as the two items above.
-
----
-
 ## Trust anchors for ProofOfReserve and TaurusNetwork SharedAddress
 
 **What:** Decide, with validatord, what these two flows can actually prove — then either

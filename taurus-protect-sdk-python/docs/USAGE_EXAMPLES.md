@@ -319,7 +319,7 @@ with ProtectClient.create(host, credentials) as client:
     print(f"Created request {request.id}, status: {request.status}")
 
     # Step 2: Get requests pending approval
-    pending_requests, _ = client.requests.get_for_approval(page_size=10)
+    pending_requests = client.requests.get_for_approval(page_size=10).requests
     print(f"Found {len(pending_requests)} request(s) pending approval")
 
     # Step 3: Approve with ECDSA signature
@@ -395,22 +395,22 @@ from taurus_protect.models import RequestStatus
 
 with ProtectClient.create(host, credentials) as client:
     # Get only approved requests (ready for broadcast)
-    approved, _ = client.requests.list(
+    approved = client.requests.list(
         statuses=[RequestStatus.APPROVED, RequestStatus.BROADCAST],
         page_size=50,
-    )
+    ).requests
 
     # Get failed or rejected requests
-    failed, _ = client.requests.list(
+    failed = client.requests.list(
         statuses=[RequestStatus.FAILED, RequestStatus.REJECTED],
         page_size=50,
-    )
+    ).requests
 
     # Get pending requests awaiting approval
-    pending, _ = client.requests.list(
+    pending = client.requests.list(
         statuses=[RequestStatus.PENDING],
         page_size=50,
-    )
+    ).requests
 ```
 
 ---
@@ -600,7 +600,8 @@ def iter_requests(client, page_size: int = 100) -> Iterator[Request]:
     cursor = None
 
     while True:
-        requests, page = client.requests.list(page_size=page_size, cursor=cursor)
+        result = client.requests.list(page_size=page_size, cursor=cursor)
+        requests, page = result.requests, result.pagination
         yield from requests
         if not page.has_more:
             break

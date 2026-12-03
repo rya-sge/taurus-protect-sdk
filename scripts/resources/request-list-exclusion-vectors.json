@@ -1,0 +1,196 @@
+{
+  "_comment": "Request-list verification on the RESULT, shared by the four SDKs (2026-12-03). Each page is the `result` of a requests v2 list reply; every SDK runs it through its own list method (ListRequests / getRequests / list / list) over its transport stub and asserts which ids are kept, which are reported in excludedUnverified (each with a non-empty reason), and whether the call fails with the SDK's integrity error. A row-level failure is excluded and named; rows returned with none surviving is an error. A hash is SHA-256 hex of payloadAsString.",
+  "counts": {
+    "pages": 7
+  },
+  "pages": [
+    {
+      "description": "every row verifies: nothing excluded",
+      "rows": [
+        {
+          "id": "1",
+          "status": "APPROVING",
+          "metadata": {
+            "hash": "cac9baa5c1c6ba03140cddf13f45b828058d961b90f09bf643ad64a9aeda80ac",
+            "payloadAsString": "[{\"key\":\"currency\",\"type\":\"string\",\"value\":\"ETH\"}]"
+          }
+        },
+        {
+          "id": "2",
+          "status": "APPROVING",
+          "metadata": {
+            "hash": "9d8747be6cbdee2eb8d83d1f453837ba097398edd4adc754c63b7ee6cb78db07",
+            "payloadAsString": "[{\"key\":\"currency\",\"type\":\"string\",\"value\":\"BTC\"}]"
+          }
+        }
+      ],
+      "expect": {
+        "kept": [
+          "1",
+          "2"
+        ],
+        "excluded": [],
+        "error": false
+      }
+    },
+    {
+      "description": "a row whose hash does not match its payload is excluded and named",
+      "rows": [
+        {
+          "id": "1",
+          "status": "APPROVING",
+          "metadata": {
+            "hash": "cac9baa5c1c6ba03140cddf13f45b828058d961b90f09bf643ad64a9aeda80ac",
+            "payloadAsString": "[{\"key\":\"currency\",\"type\":\"string\",\"value\":\"ETH\"}]"
+          }
+        },
+        {
+          "id": "2",
+          "status": "APPROVING",
+          "metadata": {
+            "hash": "9d8747be6cbdee2eb8d83d1f453837ba097398edd4adc754c63b7ee6cb78db07",
+            "payloadAsString": "[{\"key\":\"currency\",\"type\":\"string\",\"value\":\"ETH\"}]"
+          }
+        },
+        {
+          "id": "3",
+          "status": "APPROVING",
+          "metadata": {
+            "hash": "cac9baa5c1c6ba03140cddf13f45b828058d961b90f09bf643ad64a9aeda80ac",
+            "payloadAsString": "[{\"key\":\"currency\",\"type\":\"string\",\"value\":\"ETH\"}]"
+          }
+        }
+      ],
+      "expect": {
+        "kept": [
+          "1",
+          "3"
+        ],
+        "excluded": [
+          "2"
+        ],
+        "error": false
+      }
+    },
+    {
+      "description": "a hash with no payload is excluded: there is nothing to check it against",
+      "rows": [
+        {
+          "id": "1",
+          "status": "APPROVING",
+          "metadata": {
+            "hash": "cac9baa5c1c6ba03140cddf13f45b828058d961b90f09bf643ad64a9aeda80ac",
+            "payloadAsString": "[{\"key\":\"currency\",\"type\":\"string\",\"value\":\"ETH\"}]"
+          }
+        },
+        {
+          "id": "2",
+          "status": "APPROVING",
+          "metadata": {
+            "hash": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+          }
+        }
+      ],
+      "expect": {
+        "kept": [
+          "1"
+        ],
+        "excluded": [
+          "2"
+        ],
+        "error": false
+      }
+    },
+    {
+      "description": "a payload with no hash is excluded",
+      "rows": [
+        {
+          "id": "1",
+          "status": "APPROVING",
+          "metadata": {
+            "payloadAsString": "[{\"key\":\"currency\",\"type\":\"string\",\"value\":\"ETH\"}]"
+          }
+        },
+        {
+          "id": "2",
+          "status": "APPROVING",
+          "metadata": {
+            "hash": "cac9baa5c1c6ba03140cddf13f45b828058d961b90f09bf643ad64a9aeda80ac",
+            "payloadAsString": "[{\"key\":\"currency\",\"type\":\"string\",\"value\":\"ETH\"}]"
+          }
+        }
+      ],
+      "expect": {
+        "kept": [
+          "2"
+        ],
+        "excluded": [
+          "1"
+        ],
+        "error": false
+      }
+    },
+    {
+      "description": "a request with no metadata yet (early status) is kept: there is nothing to verify",
+      "rows": [
+        {
+          "id": "1",
+          "status": "CREATED"
+        },
+        {
+          "id": "2",
+          "status": "APPROVING",
+          "metadata": {
+            "hash": "cac9baa5c1c6ba03140cddf13f45b828058d961b90f09bf643ad64a9aeda80ac",
+            "payloadAsString": "[{\"key\":\"currency\",\"type\":\"string\",\"value\":\"ETH\"}]"
+          }
+        }
+      ],
+      "expect": {
+        "kept": [
+          "1",
+          "2"
+        ],
+        "excluded": [],
+        "error": false
+      }
+    },
+    {
+      "description": "rows came back and none verified: an integrity error, never a confident empty page",
+      "rows": [
+        {
+          "id": "1",
+          "status": "APPROVING",
+          "metadata": {
+            "hash": "9d8747be6cbdee2eb8d83d1f453837ba097398edd4adc754c63b7ee6cb78db07",
+            "payloadAsString": "[{\"key\":\"currency\",\"type\":\"string\",\"value\":\"ETH\"}]"
+          }
+        },
+        {
+          "id": "2",
+          "status": "APPROVING",
+          "metadata": {
+            "hash": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+          }
+        }
+      ],
+      "expect": {
+        "kept": [],
+        "excluded": [
+          "1",
+          "2"
+        ],
+        "error": true
+      }
+    },
+    {
+      "description": "an empty page is just empty",
+      "rows": [],
+      "expect": {
+        "kept": [],
+        "excluded": [],
+        "error": false
+      }
+    }
+  ]
+}

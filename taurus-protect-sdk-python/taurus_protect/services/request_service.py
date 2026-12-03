@@ -7,7 +7,7 @@ import json
 import logging
 from datetime import datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, List, Optional
 
 from cryptography.hazmat.primitives.asymmetric.ec import EllipticCurvePrivateKey
 
@@ -23,7 +23,9 @@ from taurus_protect.models.pagination import CursorPage, cursor_page, cursor_req
 from taurus_protect.models.request import (
     CreateExternalTransferRequest,
     CreateInternalTransferRequest,
+    ExcludedRequest,
     Request,
+    RequestListResult,
     RequestStatus,
 )
 from taurus_protect.services._base import BaseService
@@ -124,7 +126,7 @@ class RequestService(BaseService):
         sort_order: Optional[str] = None,
         current_page: Optional[str] = None,
         page_request: Optional[str] = None,
-    ) -> Tuple[List[Request], CursorPage]:
+    ) -> RequestListResult:
         """
         List requests with filtering, one page at a time.
 
@@ -167,8 +169,7 @@ class RequestService(BaseService):
                 **req.query_params(),
             )
 
-            requests = self._verified_requests(resp.result)
-            return requests, cursor_page(req.page_size, resp.cursor)
+            return self._verified_page(resp.result, cursor_page(req.page_size, resp.cursor))
         except Exception as e:
             raise self._handle_error(e) from e
 
@@ -184,7 +185,7 @@ class RequestService(BaseService):
         sort_order: Optional[str] = None,
         current_page: Optional[str] = None,
         page_request: Optional[str] = None,
-    ) -> Tuple[List[Request], CursorPage]:
+    ) -> RequestListResult:
         """
         List requests pending the caller's approval, one page at a time.
 
@@ -223,8 +224,7 @@ class RequestService(BaseService):
                 **req.query_params(),
             )
 
-            requests = self._verified_requests(resp.result)
-            return requests, cursor_page(req.page_size, resp.cursor)
+            return self._verified_page(resp.result, cursor_page(req.page_size, resp.cursor))
         except Exception as e:
             raise self._handle_error(e) from e
 
@@ -680,12 +680,14 @@ class RequestService(BaseService):
             # "IntegrityError: request 2: IntegrityError: ...".
             raise IntegrityError(f"request {request.id}: {exc.message}") from exc
 
-    def _verified_requests(self, dtos: Optional[List[Any]]) -> List[Request]:
+    def _verified_requests(
+        self, dtos: Optional[List[Any]], excluded: List[ExcludedRequest]
+    ) -> List[Request]:
         """
         Keep only the rows whose metadata integrity verifies.
 
         rows -> _verified_request -+- ok    -> kept, marked hash_verified
-                                   +- fails -> excluded + logged
+                                   +- fails -> excluded, named in ``excluded`` + logged
 
         The list endpoints previously returned every row without verifying any of
         them, so a payload altered in transit reached the caller with no error and
@@ -702,6 +704,8 @@ class RequestService(BaseService):
             try:
                 kept.append(self._verified_request(dto))
             except IntegrityError as exc:
+                row_id = getattr(dto, "id", None)
+                excluded.append(ExcludedRequest(id=None if row_id is None else str(row_id), reason=exc.message))
                 _LOGGER.warning(
                     "request excluded: metadata integrity verification failed "
                     "(request_id=%s, reason=%s)",
@@ -710,6 +714,23 @@ class RequestService(BaseService):
                 )
                 continue
         return kept
+
+    def _verified_page(self, dtos: Optional[List[Any]], pagination: CursorPage) -> RequestListResult:
+        """One verified page: kept rows, the exclusions on the result, and an error when rows
+        came back and none verified. Both list paths go through it.
+
+        The all-excluded case raises rather than returning an empty page: an empty page reads
+        as "nothing there", the confident empty answer the whitelist lists already refuse.
+        """
+        excluded: List[ExcludedRequest] = []
+        kept = self._verified_requests(dtos, excluded)
+        if not kept and excluded:
+            first = excluded[0]
+            raise IntegrityError(
+                f"none of the {len(excluded)} requests on this page passed verification "
+                f"(first: request {first.id}: {first.reason})"
+            )
+        return RequestListResult(requests=kept, pagination=pagination, excluded_unverified=excluded)
 
     def _verify_and_mark(self, request: Request) -> Request:
         """

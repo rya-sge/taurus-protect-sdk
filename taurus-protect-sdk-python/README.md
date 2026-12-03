@@ -187,7 +187,7 @@ with open("private_key.pem", "rb") as f:
 
 with ProtectClient.create(host, credentials, super_admin_keys_pem=super_admin_keys) as client:
     # Get requests pending approval
-    requests, _ = client.requests.get_for_approval(page_size=10)
+    requests = client.requests.get_for_approval(page_size=10).requests
 
     if requests:
         # Approve with ECDSA signature

@@ -168,6 +168,14 @@ def _export(svc: TransactionService, _p: Dict[str, str], o: Dict[str, Any]) -> T
     return result.content, result
 
 
+def _requests(method: str) -> Callable[..., Tuple[Rows, Page]]:
+    def call(svc: RequestService, _p: Dict[str, str], o: Dict[str, Any]) -> Tuple[Rows, Page]:
+        result = getattr(svc, method)(**o)
+        return result.requests, result.pagination
+
+    return call
+
+
 def _price_history(svc: PriceService, p: Dict[str, str], o: Dict[str, Any]) -> Tuple[Rows, Page]:
     return svc.get_historical(p["base"], p["quote"], **o), None
 
@@ -354,7 +362,7 @@ ADAPTERS: Dict[str, Adapter] = {
     ),
     "RequestService_GetRequestsV2": Adapter(
         lambda ac: RequestService(ac, RequestsApi(ac)),
-        _kwargs("list"),
+        _requests("list"),
         _same(*CURSOR, "statuses"),
         CursorPage,
     ),
@@ -362,7 +370,7 @@ ADAPTERS: Dict[str, Adapter] = {
     # get_for_approval, so the call is refused by name before any request.
     "RequestService_GetRequestsForApprovalV2": Adapter(
         lambda ac: RequestService(ac, RequestsApi(ac)),
-        _kwargs("get_for_approval"),
+        _requests("get_for_approval"),
         _same(*CURSOR, "statuses", "external_request_ids"),
         CursorPage,
     ),

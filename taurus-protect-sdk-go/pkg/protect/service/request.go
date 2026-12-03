@@ -92,9 +92,9 @@ func (s *RequestService) GetRequest(ctx context.Context, requestID string) (*mod
 // reading as a complete one. Both list paths share this — duplicating it is how the
 // two drifted apart before. It takes DTOs, not models, so the mapper stays behind the
 // seam.
-func (s *RequestService) verifiedRequests(ctx context.Context, dtos []openapi.TgvalidatordRequest) ([]*model.Request, []string) {
+func (s *RequestService) verifiedRequests(ctx context.Context, dtos []openapi.TgvalidatordRequest) ([]*model.Request, []model.ExcludedRequest) {
 	kept := make([]*model.Request, 0, len(dtos))
-	var excluded []string
+	var excluded []model.ExcludedRequest
 
 	for i := range dtos {
 		r, err := s.verifiedRequest(&dtos[i])
@@ -103,7 +103,7 @@ func (s *RequestService) verifiedRequests(ctx context.Context, dtos []openapi.Tg
 			if dtos[i].Id != nil {
 				id = *dtos[i].Id
 			}
-			excluded = append(excluded, id)
+			excluded = append(excluded, model.ExcludedRequest{ID: id, Reason: err.Error()})
 			s.logger.Warn(ctx, "request excluded: metadata integrity verification failed",
 				Field{Key: "resource", Value: "request"},
 				Field{Key: "request_id", Value: id},
@@ -218,6 +218,13 @@ func (s *RequestService) requestPage(ctx context.Context, window cursorWindow, r
 		return nil, err
 	}
 	kept, excluded := s.verifiedRequests(ctx, resp.Result)
+	// Rows came back and none verified: an integrity failure, never a confident empty page.
+	// Exclusions above stay row-level; this is the whole page failing, as on the whitelist lists.
+	if len(resp.Result) > 0 && len(kept) == 0 {
+		return nil, &model.IntegrityError{Message: fmt.Sprintf(
+			"none of the %d requests on this page passed verification (first: request %s: %s)",
+			len(resp.Result), excluded[0].ID, excluded[0].Reason)}
+	}
 	return &model.RequestResult{
 		Requests:           kept,
 		Page:               page,

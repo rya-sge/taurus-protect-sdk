@@ -199,7 +199,7 @@ with ProtectClient.create(
     # Access services through properties
     wallets, _ = client.wallets.list()
     addresses, _ = client.addresses.list(wallet_id=123)
-    requests, _ = client.requests.get_for_approval()
+    requests = client.requests.get_for_approval().requests
 ```
 
 ### Lazy Initialization with RLock

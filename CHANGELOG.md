@@ -21,6 +21,12 @@ Changes since 1.0.0 (commit `1bbce52`).
   `@taurushq/protect-sdk/dist/internal/openapi/apis/GovernanceRulesApi`, fails with
   `ERR_PACKAGE_PATH_NOT_EXPORTED`: those files are the generated client, which returns unverified
   data.
+- **Go:** `RequestResult.ExcludedUnverified` is now `[]model.ExcludedRequest` (`ID`, `Reason`), was
+  `[]string` of ids; read `.ID` for the old value.
+- **Python:** `requests.list` and `requests.get_for_approval` return a `RequestListResult`
+  (`requests`, `pagination`, `excluded_unverified`), was a `(requests, page)` tuple.
+- **All four SDKs:** a request list whose rows ALL fail metadata verification raises the SDK's
+  integrity error instead of returning an empty page.
 - **Go:** a single read whose reply carries nothing now returns a 404 `*APIError`
   (`errors.Is(err, protect.ErrNotFound)`, not retryable), the same error the server returns for
   a missing entity. `GetWhitelistedAsset`, `GetWhitelistedAssetEnvelope`, `GetCurrency`,
@@ -59,6 +65,11 @@ Changes since 1.0.0 (commit `1bbce52`).
 
 ### Added
 
+- **Java, Python, TypeScript:** request lists report the rows they drop for failing metadata
+  verification on the result, as `{id, reason}` (`getExcludedUnverified()`,
+  `excluded_unverified`, `excludedUnverified`), as Go did. They were only logged, so a caller
+  could not tell a filtered page from a complete one. Pinned for all four by
+  `scripts/resources/request-list-exclusion-vectors.json`.
 - **Go:** `ListWalletsOptions.Currencies` searches several currencies in one request (validatord
   accepts up to 10). It takes precedence over `Currency`, as `currencies` does in TypeScript.
 - **Java:** `WalletService.getWallets(limit, offset, excludeDisabled, blockchain, network)` filters
