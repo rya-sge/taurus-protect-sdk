@@ -35,69 +35,6 @@ verifier is the sole thing that can mint it, which needs it out of the services.
 
 ---
 
-## `MultiFactorSignatureService.approve` takes an opaque caller signature
-
-**What:** Decide whether the MFA approval should re-read and sign like the request and
-whitelist paths now do, or stay a pass-through — and align the four SDKs either way.
-
-**Why:** `approveMultiFactorSignature(id, signature, comment)` forwards a caller-supplied
-signature string with only a non-empty check (Go `multi_factor_signature.go:71`, Java
-`MultiFactorSignatureService.java:120`, TS `multi-factor-signature-service.ts:155`). That
-is the same shape the deprecated `ApproveWhitelistedContract` had before the verified
-asset approval replaced it. It may well be correct — the trust model could be
-"signed externally, like air-gap" — but nothing in the code says so, and Python does not
-even have this method: it exposes `create_challenge` / `verify_challenge` instead
-(`multi_factor_signature_service.py:136`), so there is no cross-SDK shape to compare.
-
-**Context:** the 2026-09-07 signing-site sweep classified every ECDSA signing site as
-`verifies` or `signs-own-bytes` (`scripts/signing-sites/manifest.json`). MFA is not in
-that manifest because the SDK does not sign there — the caller does. That is exactly why
-it needs a decision rather than a patch: if the answer is "externally signed by design",
-say so in the javadoc and keep it; if not, it needs the re-read treatment.
-
-**Depends on:** a server-side answer on who is supposed to produce that signature.
-
-### 2026-09-10 update — the security scan filed this three times, and the blocker is now precise
-
-Scan findings **4284688** (Java, HIGH), **4284646** (TS, MED) and **4284645** (Go, MED) are all
-this entry. Left as documentation by decision, because the reply cannot be bound to an entity
-without a server change — but the *exact* blocker and the actionable client-side path are worth
-recording so the next reader does not re-derive them:
-
-- **`GetMultiFactorSignatureEntitiesInfoReply` carries only `{id, payloadToSign[], entityType}`.**
-  All three fields are required; there is **no entity id, singular or plural**, and
-  `payloadToSign` is a bare string array with no per-element id, hash or ordering marker. So the
-  reply cannot be joined back to the entities the caller asked about, and an integrator following
-  the documented flow signs opaque bytes chosen entirely by the server.
-- **`entityType` is a bare kind enum** (`REQUEST` / `WHITELISTED_ADDRESS` /
-  `WHITELISTED_CONTRACT`). Java's domain object `MultiFactorSignatureEntityType` has `id` and
-  `kind` fields, both of which MapStruct's `fromEntityTypeDTO(enum)` left null — the mapper test
-  only asserted non-null, so nothing caught it. **Fixed 2026-09-10**: the mapper method is
-  hand-written and populates `kind`; `id` stays null because the reply carries none, and that
-  absence is the blocker itself. The test now asserts the kind for every enum value and asserts
-  `id` is null *with the reason*, so nobody "fixes" it by inventing one. The kind matters
-  because it is what tells a caller which verifying reader to check the payload against.
-- **The actionable path, for when the decision comes:** `create` DOES take `entityIDs`
-  (`TgvalidatordCreateMultiFactorSignaturesRequest{entityType, entityIDs}`, both required). So
-  carrying the create-time `(entityType, entityIDs)` through to approve — or taking them as
-  parameters — would let the SDK re-read those entities through the already-verifying reader for
-  that type and require each `payloadToSign` element to equal a locally recomputed, verified
-  metadata hash. That is a client-side fix and needs no wire change; it just needs someone to
-  decide it is the intended model.
-- **`REQUESTMOBILEAPPSIGNER` / `WHITELISTEDADDRESSMOBILEAPPSIGNER` are governance `Role` values**
-  (`request_reply.proto:3004-3005`), in the same enum as `REQUESTAPPROVER`. So the second-factor
-  signature is a governance-level approval keyed to a user public key — precisely the artefact a
-  compromised server cannot forge, which is what makes the substitution worth doing.
-- Python's half of this entry is now **out of date in the SDK's favour**: its
-  `create_challenge`/`verify_challenge` methods were not merely a different shape, they called
-  four generated operations that do not exist and could never run. Rewritten 2026-09-10 onto the
-  four real operations, so there IS now a cross-SDK shape to compare.
-
-Until the decision lands, all three SDKs state in the method docs that `payloadToSign` is
-unverified server data and that the caller must bind it to a verified entity before signing.
-
----
-
 ## TPV1's canonical string is not injective — needs a versioned scheme (TPV2)
 
 **Status:** open, documentation only. Scan finding **4284627** (MEDIUM).
@@ -345,59 +282,6 @@ known-missing endpoints recorded in the root `CLAUDE.md`.
 
 ---
 
-## Container failures must abort; row failures must exclude
-
-**What:** Make the two failure classes behave consistently. A row-level integrity failure is
-excluded and reported; a `ContainerIntegrityError` — this SDK cannot interpret the rules
-container — aborts the whole call. Two SDKs get it wrong in **opposite** directions:
-TypeScript swallows `ContainerIntegrityError` in the list catch-all
-(`whitelisted-address-service.ts:339-344`), and Java's unchecked `IntegrityException` escapes
-`catch (WhitelistException)` (`WhitelistedAddressService.java:882`) and aborts a whole page
-over one bad row.
-
-**Why:** A container this SDK cannot interpret invalidates every row judged against it, so
-excluding them one by one empties the whitelist and reports success — the worst outcome
-available, because a caller plans around a confident empty answer. Conversely, aborting a page
-over one unverifiable row denies access to every good row, and listing is how an operator
-finds the bad one.
-
-**Context:** The rule is already written in the root `CLAUDE.md` ("Whitelisted Address/Asset
-Field Sourcing") and implemented correctly in Go and Python. The Java half needs the exception
-hierarchy decided first: `IntegrityException` is unchecked and `WhitelistException` is checked,
-which is why one escapes the other. Deferred from the 2026-09-07 review as a Medium.
-
-**Depends on:** a decision on whether Java's `IntegrityException` becomes a subtype of
-`WhitelistException` or the catch sites are widened.
-
-### 2026-09-10 update — both halves are CLOSED, and the classification rule is now written down
-
-TypeScript routes both whitelist services through one `rethrowIfNotRowLevel` seam
-(`src/services/row-level-error.ts`); Java's catch is
-`catch (ContainerIntegrityException e) { throw e; }` then
-`catch (WhitelistException | IntegrityException e)`, in that order (the first is a subclass of
-the second). Gated by `tests/unit/services/whitelisted-address-container-abort.test.ts` and
-`service/WhitelistedAddressExclusionTest.java`.
-
-The decision the item was waiting on: **`IntegrityException` stays unchecked and the catch
-sites were widened** — but the rule that came out of it is the useful part, and it is a
-classification rule, not a hierarchy one:
-
-> Throw the CHECKED `WhitelistException` for anything that is one ROW's problem; reserve the
-> unchecked `IntegrityException` (and `ContainerIntegrityException`) for what invalidates the
-> whole call.
-
-Applied when the 2026-09-10 duplicate-JSON-key rejection landed:
-`WhitelistHashHelper.rejectDuplicateObjectKeys` initially threw `IntegrityException`, which
-silently escaped every existing `catch (WhitelistException)` — so one unparseable row would
-have aborted a whole listing, re-opening this exact item through a new door. It throws
-`WhitelistException` now. Two pre-existing tests caught it
-(`WhitelistHashHelperTest.testParseWhitelistedAddressFromJson_InvalidJson` and
-`VerificationBehaviourVectorsTest`), which is the gate working: both public parse entry points
-declare `throws WhitelistException`, so changing what they actually throw was a visible API
-break rather than a silent one. Keep that alignment when adding a check to either parser.
-
----
-
 ## Trust anchors for ProofOfReserve and TaurusNetwork SharedAddress
 
 **What:** Decide, with validatord, what these two flows can actually prove — then either
@@ -447,6 +331,14 @@ hold `GetRules` authorization merely to verify an address.
 validatord enforces roles in the authcontext filter layer, so whether that would 403 ordinary
 users is unconfirmed — which is why address verification was not bet on it. The caveat is
 documented in all four `docs/AUTHENTICATION.md` and on Go's `Client.RulesCache()`.
+
+**Evidence so far (2026-12-03), from the public API reference, not validatord:** the three
+ruleset reads (`GET /api/rest/v1/rules`, `/rules/{id}`, `/rules/history`) name no required
+role, while the proposal read beside them (`GET /api/rest/v1/rules/proposal`) states
+"Required role: **SuperAdmin** or **SuperAdminReadOnly**". That fits enforced rules being
+readable by any authenticated user, which would make the intra-tenant gap above moot. It is
+not proof: a page that omits a role may simply be incomplete. Leave this open until
+validatord's authcontext filter confirms it.
 
 **Depends on:** confirming validatord's role model for `GetRules`. If it is not role-gated,
 per-credential keying becomes safe and this can proceed; if it is, any scheme must keep

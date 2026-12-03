@@ -45,8 +45,8 @@ public interface MultiFactorSignatureMapper {
      *
      * <p>{@code id} stays null on purpose: <b>the reply carries no entity id</b>, singular or
      * plural. That absence is the reason the SDK cannot bind {@code payloadToSign} to a
-     * verified entity — see {@code MultiFactorSignatureService.getMultiFactorSignatureInfo}
-     * and {@code TODOS.md}. Do not invent one.
+     * verified entity — see {@code MultiFactorSignatureService.getMultiFactorSignatureInfo}.
+     * Do not invent one.
      *
      * @param dto the OpenAPI entity type DTO
      * @return the domain model carrying the kind, or {@code null} if the DTO was null

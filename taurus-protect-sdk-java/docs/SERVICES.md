@@ -1365,9 +1365,11 @@ compromised server cannot forge on its own.
 > **Bind it yourself.** `createMultiFactorSignatures` takes the entity IDs — keep them, re-read
 > those entities through the verifying reader for that kind (`RequestService`,
 > `WhitelistedAddressService`, `WhitelistedAssetService`) and require each `payloadToSign`
-> element to equal the locally recomputed, verified metadata hash. Tracked in `TODOS.md`; this
-> is the one read path in the SDK that returns bytes intended for a signing key without
-> verifying them, and it is deliberate-but-unresolved rather than an oversight.
+> element to equal the locally recomputed, verified metadata hash. This is the one
+> read path in the SDK that returns bytes intended for a signing key without verifying them,
+> and that is by design: the API reference makes the second-factor device (the holder of the
+> RequestMobileAppSigner or WhitelistedAddressMobileAppSigner role) the signer, so binding
+> the payload is its job.
 
 #### getMultiFactorSignatureInfo
 

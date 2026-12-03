@@ -31,9 +31,12 @@ func NewMultiFactorSignatureService(client *openapi.APIClient) *MultiFactorSigna
 // entity before signing it.
 //
 // This is the one read path in the SDK that returns bytes intended for a signing key without
-// verifying them, and it is deliberate-but-unresolved rather than an oversight (TODOS.md,
-// "MultiFactorSignatureService.approve takes an opaque caller signature"). The reason it cannot
-// be fixed here: the reply carries only {id, payloadToSign[], entityType}. There is **no entity
+// verifying them, and that is by design rather than an oversight. The API reference says the
+// id CreateMultiFactorSignatures returns "needs to be used by another factor device to be
+// signed", and reading this info or approving needs the RequestMobileAppSigner or
+// WhitelistedAddressMobileAppSigner role. So the second-factor device is the signer, and
+// binding the payload to an entity is its job. The SDK could not do it here anyway: the reply
+// carries only {id, payloadToSign[], entityType}. There is **no entity
 // id**, singular or plural, and payloadToSign is a bare string array with no per-element id or
 // hash — so nothing in the reply can be joined back to the entities the request was created for,
 // and this method has nothing to check against.
@@ -44,11 +47,10 @@ func NewMultiFactorSignatureService(client *openapi.APIClient) *MultiFactorSigna
 // server holds a valid MobileAppSigner approval over an entity nobody reviewed. That signature
 // is precisely the artefact a compromised server cannot forge on its own.
 //
-// The workable client-side binding, for when the decision lands: CreateMultiFactorSignatures
+// How a caller acting as that device binds it: CreateMultiFactorSignatures
 // takes the entity IDs, so a caller who keeps them can re-read those entities through the
 // verifying reader for that entityType (RequestService, WhitelistedAddressService) and require
-// each PayloadToSign element to equal a locally recomputed, verified metadata hash. Until the
-// SDK does that for you, do it yourself.
+// each PayloadToSign element to equal a locally recomputed, verified metadata hash.
 func (s *MultiFactorSignatureService) GetMultiFactorSignatureInfo(ctx context.Context, id string) (*model.MultiFactorSignatureInfo, error) {
 	if id == "" {
 		return nil, fmt.Errorf("id cannot be empty")
@@ -102,8 +104,9 @@ func (s *MultiFactorSignatureService) CreateMultiFactorSignatures(
 // classification simply does not see this path.
 //
 // The caller is responsible for having bound the bytes they signed to a verified entity. See
-// GetMultiFactorSignatureInfo for why the SDK cannot do it for them yet, and TODOS.md for the
-// open decision.
+// GetMultiFactorSignatureInfo for why the SDK cannot do it for them, and how to do it. The
+// pass-through is by design: the signature comes from the second-factor device that holds the
+// RequestMobileAppSigner or WhitelistedAddressMobileAppSigner role.
 func (s *MultiFactorSignatureService) ApproveMultiFactorSignature(
 	ctx context.Context,
 	id string,

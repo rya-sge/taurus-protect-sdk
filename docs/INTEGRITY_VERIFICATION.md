@@ -34,9 +34,12 @@ bypass that still compiles is a bypass someone will reach for.
 ### The one exception: `payloadToSign` on a multi-factor signature
 
 `MultiFactorSignatureService.getMultiFactorSignatureInfo` returns bytes intended for a signing
-key **without verifying them**, in all four SDKs. It is deliberate-but-unresolved rather than
-an oversight, and it is called out here because it is the single place the paragraph above does
-not hold.
+key **without verifying them**, in all four SDKs. That is by design, and it is called out here
+because it is the single place the paragraph above does not hold. The API reference says the id
+`create` returns "needs to be used by another factor device to be signed", and reading the info
+or approving needs the `RequestMobileAppSigner` or `WhitelistedAddressMobileAppSigner` role. The
+second-factor device is the signer: the SDK passes its signature through, and binding the
+payload to an entity is that device's job.
 
 The reply carries only `{id, payloadToSign[], entityType}`. There is **no entity id**, and
 `payloadToSign` is a bare string array with no per-element id or hash, so nothing in the reply
@@ -47,12 +50,10 @@ hands back a valid governance-level approval over an entity nobody reviewed. Tha
 precisely the artefact a compromised server cannot forge on its own, which is what makes the
 substitution worth doing.
 
-**The caller must bind it.** `createMultiFactorSignatures` DOES take the entity IDs, so keep
-them, re-read those entities through the verifying reader for that `entityType`, and require
-each `payloadToSign` element to equal a locally recomputed, verified metadata hash. Every SDK
-states this on the model field and on both methods. Tracked in `TODOS.md`; closing it in the
-SDK needs a decision about whether carrying the create-time entity ids through to approve is
-the intended model.
+**A caller acting as that device must bind it.** `createMultiFactorSignatures` DOES take the
+entity IDs, so keep them, re-read those entities through the verifying reader for that
+`entityType`, and require each `payloadToSign` element to equal a locally recomputed, verified
+metadata hash. Every SDK states this on the model field and on both methods.
 
 ---
 
