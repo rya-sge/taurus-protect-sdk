@@ -166,4 +166,4 @@ See [Usage Examples](docs/USAGE_EXAMPLES.md) for comprehensive examples.
 
 ## License
 
-This code is copyright (c) 2025 Taurus SA. It is released under the [MIT license](./LICENSE).
+This code is copyright (c) 2025 Taurus SA. It is released under the [MIT license](../LICENSE).

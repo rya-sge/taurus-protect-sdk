@@ -337,4 +337,4 @@ export PROTECT_API_SECRET="your-hex-encoded-secret"
 
 ## License
 
-This code is copyright (c) 2025 Taurus SA. It is released under the [MIT license](./LICENSE).
+This code is copyright (c) 2025 Taurus SA. It is released under the [MIT license](../LICENSE).

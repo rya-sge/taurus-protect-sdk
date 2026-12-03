@@ -480,20 +480,18 @@ Provides transaction fee estimation operations.
 
 | Method | Parameters | Returns | Description |
 |--------|------------|---------|-------------|
-| `estimate(currency, amount, destination)` | `currency: str`, `amount: Optional[str]`, `destination: Optional[str]` | `FeeEstimate` | Estimate fee for a transaction |
-| `list()` | None | `List[FeeEstimate]` | List fee estimates for all currencies |
+| `list()` | None | `List[Fee]` | The current fee of every currency (`currency_id`, `value`, `denom`, `currency_info`, `update_date`) |
+
+The endpoint returns one current fee per currency, with no priority tiers and nothing per amount.
+`estimate(currency, amount, destination)` and `FeeEstimate` were removed in 1.1.0: the endpoint
+has none of their fields, so `list()` always returned `[]` and `estimate()` an empty estimate.
 
 #### Example
 
 ```python
-# Estimate fee for an ETH transfer
-estimate = client.fees.estimate(currency="ETH", amount="1.5")
-print(f"Low: {estimate.fee_low}, Medium: {estimate.fee_medium}, High: {estimate.fee_high}")
-
-# List all fee estimates
-fees = client.fees.list()
-for fee in fees:
-    print(f"{fee.currency}: {fee.fee_medium}")
+for fee in client.fees.list():
+    symbol = fee.currency_info.symbol if fee.currency_info else fee.currency_id
+    print(f"{symbol}: {fee.value} {fee.denom}")
 ```
 
 ---
@@ -570,8 +568,8 @@ Provides multi-chain staking information including validators and staking positi
 
 | Method | Parameters | Returns | Description |
 |--------|------------|---------|-------------|
-| `list_validators(blockchain, network, *, ids)` | `blockchain: str`, `network: str = "mainnet"`, `ids: Optional[List[str]]` | `List[Validator]` | Every validator (ETH only; the endpoint does not page) |
-| `get_staking_info(address_id)` | `address_id: int` | `StakingInfo` | Get staking info for address |
+| `list_validators(blockchain, network, *, ids)` | `blockchain: str`, `network: str = "mainnet"`, `ids: Optional[List[str]]` | `List[ETHValidatorInfo]` | Every validator (ETH only; the endpoint does not page) |
+| `get_staking_info(address_id)` | `address_id: int` | `Optional[StakeAccount]` | The address's stake account (Solana), or None |
 
 #### Example
 
@@ -579,11 +577,12 @@ Provides multi-chain staking information including validators and staking positi
 # List ETH validators
 validators = client.staking.list_validators(blockchain="ETH")
 for v in validators:
-    print(f"{v.name}: {v.commission}% commission")
+    print(f"{v.pubkey}: {v.status}, balance {v.balance}")
 
-# Get staking info for an address
-info = client.staking.get_staking_info(address_id=123)
-print(f"Staked: {info.staked_amount}, Rewards: {info.rewards}")
+# The stake account of a Solana address
+account = client.staking.get_staking_info(address_id=123)
+if account and account.solana_stake_account:
+    print(f"{account.solana_stake_account.state}: {account.solana_stake_account.active_balance}")
 ```
 
 ---
@@ -1056,7 +1055,7 @@ Provides blockchain information and supported network queries.
 # List all blockchains
 blockchains = client.blockchains.list()
 for bc in blockchains:
-    print(f"{bc.name} ({bc.network}): {bc.native_currency}")
+    print(f"{bc.symbol} ({bc.network}): {bc.name}, {bc.confirmations} confirmations")
 
 # Get specific blockchain with block height
 blockchain = client.blockchains.get("ETH", "mainnet", include_block_height=True)
@@ -1086,7 +1085,7 @@ Provides exchange account integration and management.
 # List exchange accounts
 exchanges, page = client.exchanges.list(page_size=50)
 for exchange in exchanges:
-    print(f"{exchange.name} ({exchange.exchange_label}): {exchange.balance}")
+    print(f"{exchange.exchange} {exchange.label}: {exchange.total_balance} {exchange.currency}")
 
 # Get withdrawal fee
 fee = client.exchanges.get_withdrawal_fee(exchange_id="123")
@@ -1423,8 +1422,8 @@ request = CreatePledgeRequest(
     amount="1000000000000000000",
     pledge_type="PLEDGEE_WITHDRAWALS_RIGHTS",
 )
-pledge, action = client.taurus_network.pledges.create_pledge(request)
-print(f"Created pledge {pledge.id}, action {action.id} pending approval")
+result = client.taurus_network.pledges.create_pledge(request)
+print(f"Created pledge {result.pledge.id}, action {result.pledge_action_id} pending approval")
 
 # Approve pledge actions
 actions, _ = client.taurus_network.pledges.list_pledge_actions_for_approval()
@@ -1645,7 +1644,7 @@ Generated from the python source by `scripts/api-surface/docs.py`; regenerate wi
 `./build.sh docs`. Every method below exists in the SDK, and `./build.sh docs --check`
 fails if this list drifts or if the prose above documents a method that does not.
 
-44 services, 210 public methods.
+44 services, 209 public methods.
 
 ### ActionService
 
@@ -1750,8 +1749,7 @@ fails if this list drifts or if the prose above documents a method that does not
 
 ### FeeService
 
-- `estimate(currency: 'str', amount: 'Optional[str]' = None, destination: 'Optional[str]' = None) -> 'FeeEstimate'` — Estimate transaction fee.
-- `list() -> 'List[FeeEstimate]'` — List fee estimates for all supported currencies.
+- `list() -> 'List[Fee]'` — List the current fee of every currency.
 
 ### FiatService
 
@@ -1895,8 +1893,8 @@ fails if this list drifts or if the prose above documents a method that does not
 
 ### StakingService
 
-- `get_staking_info(address_id: 'int') -> 'StakingInfo'` — Get staking information for an address.
-- `list_validators(blockchain: 'str', network: 'str' = 'mainnet', *, ids: 'Optional[List[str]]' = None) -> 'List[Validator]'` — List validators for a blockchain: every validator the endpoint returns.
+- `get_staking_info(address_id: 'int') -> 'Optional[StakeAccount]'` — Get the stake account of an address (Solana).
+- `list_validators(blockchain: 'str', network: 'str' = 'mainnet', *, ids: 'Optional[List[str]]' = None) -> 'List[ETHValidatorInfo]'` — List validators for a blockchain: every validator the endpoint returns.
 
 ### StatisticsService
 

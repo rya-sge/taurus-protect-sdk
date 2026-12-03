@@ -361,14 +361,9 @@
       "name": "FeeService",
       "methods": [
         {
-          "name": "estimate",
-          "signature": "estimate(currency: 'str', amount: 'Optional[str]' = None, destination: 'Optional[str]' = None) -> 'FeeEstimate'",
-          "doc": "Estimate transaction fee."
-        },
-        {
           "name": "list",
-          "signature": "list() -> 'List[FeeEstimate]'",
-          "doc": "List fee estimates for all supported currencies."
+          "signature": "list() -> 'List[Fee]'",
+          "doc": "List the current fee of every currency."
         }
       ]
     },
@@ -927,12 +922,12 @@
       "methods": [
         {
           "name": "get_staking_info",
-          "signature": "get_staking_info(address_id: 'int') -> 'StakingInfo'",
-          "doc": "Get staking information for an address."
+          "signature": "get_staking_info(address_id: 'int') -> 'Optional[StakeAccount]'",
+          "doc": "Get the stake account of an address (Solana)."
         },
         {
           "name": "list_validators",
-          "signature": "list_validators(blockchain: 'str', network: 'str' = 'mainnet', *, ids: 'Optional[List[str]]' = None) -> 'List[Validator]'",
+          "signature": "list_validators(blockchain: 'str', network: 'str' = 'mainnet', *, ids: 'Optional[List[str]]' = None) -> 'List[ETHValidatorInfo]'",
           "doc": "List validators for a blockchain: every validator the endpoint returns."
         }
       ]

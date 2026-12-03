@@ -6,9 +6,14 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
+from taurus_protect._internal.openapi.models.tgvalidatord_lending_collateral_requirement import (
+    TgvalidatordLendingCollateralRequirement,
+)
 from taurus_protect.errors import (
     NotFoundError,
 )
+from taurus_protect.mappers.currency import currency_from_dto
+from taurus_protect.models.currency import Currency
 from taurus_protect.models.pagination import CursorPage, cursor_page
 from taurus_protect.models.taurus_network.lending import (
     ListLendingAgreementsOptions,
@@ -30,13 +35,22 @@ class CurrencyCollateralRequirement:
     """
     Currency collateral requirement for a lending offer.
 
-    Attributes:
-        currency_id: Currency ID for the collateral.
-        percentage: Required collateral percentage.
+    In a create request, set ``currency_id`` and ``ratio`` (the wire's ``currencyID`` and
+    ``ratio``). A reply carries ``ratio`` with the currency as ``blockchain``, ``network``,
+    ``arg1``, ``arg2`` and ``currency_info`` (Go ``CurrencyCollateralRequirement``), and
+    ``currency_id`` is taken from ``currency_info``.
+
+    Until 1.1.0 this was ``(currency_id, percentage)``: a create sent ``percentage``, which the
+    API does not have, so the ratio never reached it, and a reply always read empty.
     """
 
     currency_id: str = ""
-    percentage: str = ""
+    ratio: str = ""
+    blockchain: str = ""
+    network: str = ""
+    arg1: str = ""
+    arg2: str = ""
+    currency_info: Optional[Currency] = None
 
 
 @dataclass
@@ -380,22 +394,26 @@ def _currency_info_from_dto(dto: Any) -> Optional[CurrencyInfo]:
     )
 
 
-def _collateral_requirement_from_dto(dto: Any) -> Optional[LendingCollateralRequirement]:
-    """Convert OpenAPI collateral requirement DTO to domain model."""
+def _collateral_requirement_from_dto(
+    dto: Optional[TgvalidatordLendingCollateralRequirement],
+) -> Optional[LendingCollateralRequirement]:
+    """Convert a generated collateral requirement, reading only the fields it has."""
     if dto is None:
         return None
-
     accepted_currencies = []
-    for currency in getattr(dto, "accepted_currencies", None) or []:
+    for c in dto.accepted_currencies or []:
+        info = currency_from_dto(c.currency_info)
         accepted_currencies.append(
             CurrencyCollateralRequirement(
-                currency_id=getattr(currency, "currency_id", "") or "",
-                percentage=getattr(currency, "percentage", "")
-                or getattr(currency, "ratio", "")
-                or "",
+                currency_id=(info.id if info is not None else "") or "",
+                ratio=c.ratio or "",
+                blockchain=c.blockchain or "",
+                network=c.network or "",
+                arg1=c.arg1 or "",
+                arg2=c.arg2 or "",
+                currency_info=info,
             )
         )
-
     return LendingCollateralRequirement(accepted_currencies=accepted_currencies)
 
 
@@ -1018,7 +1036,7 @@ class LendingService(BaseService):
                 collateral_requirements = [
                     {
                         "currencyID": c.currency_id,
-                        "percentage": c.percentage,
+                        "ratio": c.ratio,
                     }
                     for c in request.collateral_requirements
                 ]

@@ -28,6 +28,9 @@ from taurus_protect.models.balance import Balance
 from taurus_protect.models.blockchain import (
     Asset,
     Blockchain,
+    DOTBlockchainInfo,
+    EVMBlockchainInfo,
+    XTZBlockchainInfo,
     Exchange,
     ExchangeRate,
     FiatCurrency,
@@ -103,15 +106,16 @@ from taurus_protect.models.request import (
 )
 from taurus_protect.models.rule_cell import RuleCell
 from taurus_protect.models.staking import (
-    FeeEstimate,
+    ETHValidatorInfo,
+    Fee,
+    SolanaStakeAccount,
+    StakeAccount,
     FeePayer,
     FeePayerEth,
     FeePayerEthLocal,
     FeePayerEthRemote,
     FeePayerInfo,
-    StakingInfo,
     UnsignedPayload,
-    Validator,
 )
 from taurus_protect.models.statistics import (
     PortfolioStatistics,
@@ -280,6 +284,9 @@ __all__ = [
     # Blockchain, Asset, Exchange, Fiat
     "Asset",
     "Blockchain",
+    "DOTBlockchainInfo",
+    "EVMBlockchainInfo",
+    "XTZBlockchainInfo",
     "Exchange",
     "ExchangeRate",
     "FiatCurrency",
@@ -359,9 +366,10 @@ __all__ = [
     "MAX_PAGE_SIZE",
     "Pagination",
     # Staking and Fees
-    "Validator",
-    "StakingInfo",
-    "FeeEstimate",
+    "ETHValidatorInfo",
+    "Fee",
+    "SolanaStakeAccount",
+    "StakeAccount",
     "FeePayer",
     "FeePayerEth",
     "FeePayerEthLocal",

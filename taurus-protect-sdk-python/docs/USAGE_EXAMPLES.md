@@ -510,9 +510,9 @@ with ProtectClient.create(host, credentials) as client:
         amount="1000000000000000000",
         pledge_type="PLEDGEE_WITHDRAWALS_RIGHTS",
     )
-    pledge, action = client.taurus_network.pledges.create_pledge(request)
-    print(f"Created pledge {pledge.id}")
-    print(f"Action {action.id} pending approval")
+    result = client.taurus_network.pledges.create_pledge(request)
+    print(f"Created pledge {result.pledge.id}")
+    print(f"Action {result.pledge_action_id} pending approval")
 
     # List pledges
     options = ListPledgesOptions(

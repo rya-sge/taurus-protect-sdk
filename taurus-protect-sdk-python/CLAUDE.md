@@ -412,6 +412,13 @@ Python-specific, and each of these cost real time:
   It became a retryable `ServerError(500)`, so a bug was retried and read as an outage. A test
   that simulates an HTTP failure must raise a real `ApiException(status=...)`; a bare
   `Exception` with a `status` attribute is now a defect and is re-raised.
+- **`tests/unit/test_mapper_wire_names.py` fails when a mapper reads a name its wire type lacks.**
+  It matches every `services/` and `mappers/` function that reads 3+ attributes of its first
+  parameter to the generated model that fits best, and reports the names that model lacks. A new
+  finding fails; read the row through the generated type (`dto.field`) and test it from wire JSON
+  (`Model.from_dict`). Its `ALLOWED` list holds the findings left on 2026-12-03 and only shrinks: a
+  fixed entry fails until removed. It is a heuristic, so check a finding against the real reply
+  type before trusting it.
 - **Read replies through their generated attributes, never `getattr(resp, ...)` with guesses.**
   A scan of every reply read against its generated type (2026-12-02) found five pledge writes
   that raised a 500 after every successful call, three creates returning `""`, and an always-empty

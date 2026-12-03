@@ -102,8 +102,8 @@ class TestCreatesReturnTheNewId:
                 CreateSettlementRequest(
                     target_participant_id="tp",
                     first_leg_participant_id="fp",
-                    first_leg_assets=[SettlementAssetTransfer(shared_address_id="s-1", currency="ETH", amount="1")],
-                    second_leg_assets=[SettlementAssetTransfer(shared_address_id="s-2", currency="BTC", amount="1")],
+                    first_leg_assets=[SettlementAssetTransfer(currency_id="c-eth", amount="1", source_shared_address_id="s-1")],
+                    second_leg_assets=[SettlementAssetTransfer(currency_id="c-btc", amount="1", source_shared_address_id="s-2")],
                 )
             )
         assert new_id == "st-1"

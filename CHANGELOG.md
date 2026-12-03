@@ -38,6 +38,15 @@ Changes since 1.0.0 (commit `1bbce52`).
   `Webhook.secret`, `failureCount`, `lastFailureMessage`; `AuditTrail.entityId`,
   `description`, `ipAddress`. `Currency.isDisabled` read as "not disabled" even for a disabled
   currency.
+- **Python:** five models are rebuilt to what the API returns, the Go / Java / TypeScript shape; their
+  old fields were never filled. `FeeEstimate` is replaced by `Fee` (`currency_id`, `value`, `denom`,
+  `currency_info`, `update_date`) and `fees.estimate()` is removed; `Validator` by `ETHValidatorInfo`;
+  `StakingInfo` by `StakeAccount` (`get_staking_info` returns it, or `None`); `Exchange` and
+  `Blockchain` take the wire fields (`Blockchain.symbol` is the symbol, `name` the display name).
+- **Python:** Taurus-NETWORK `SettlementAssetTransfer` is `(currency_id, amount,
+  source_shared_address_id, destination_shared_address_id)`, `SettlementClip` has
+  `first_leg_transactions` / `second_leg_transactions`, `SharedAddress` has `internal_address_id` and
+  `trails`, and `CurrencyCollateralRequirement.percentage` is `ratio`.
 - **Python:** the Taurus-NETWORK pledge writes return what the server sends, as in the other three
   SDKs: `create_pledge` a `CreatePledgeResult` (`pledge`, `pledge_action_id`),
   `add_pledge_collateral` an `AddPledgeCollateralResult`, `withdraw_pledge` and
@@ -64,6 +73,9 @@ Changes since 1.0.0 (commit `1bbce52`).
 
 ### Added
 
+- **Python:** a unit test fails when a mapper reads a field name its generated type does not have
+  (`tests/unit/test_mapper_wire_names.py`); the findings it started with are allowlisted and listed
+  in `TODOS.md`.
 - **All four SDKs:** `docs/COMPATIBILITY.md`, which Taurus-PROTECT versions SDK 1.0.0 and 1.1.0 work
   with: full from 3.56 (both call the same 187 endpoints), partial before, with the methods each
   older version lacks. A summary table is in the README.
@@ -130,6 +142,12 @@ Changes since 1.0.0 (commit `1bbce52`).
 
 ### Fixed
 
+- **Python:** `fees.list()` always returned `[]` (it matched rows on a field they do not have).
+  `create_settlement` sent each asset without its currency and addresses, and `create_lending_offer`
+  sent the collateral ratio under a name the API ignores; both now send the wire names. Settlement
+  clips, shared-address history and collateral requirements read as empty; they now read the reply.
+- **All four SDKs:** the README license link pointed to a `LICENSE` file in the SDK directory, which
+  does not exist; it points to the repository's.
 - **Python:** the five Taurus-NETWORK pledge writes raised a 500 after every SUCCESSFUL call: they
   required an `action` (and mostly a `result`) the replies do not carry. The error was retryable, so a
   caller who retried wrote twice. `unpledge` also never reached the server: the generated call

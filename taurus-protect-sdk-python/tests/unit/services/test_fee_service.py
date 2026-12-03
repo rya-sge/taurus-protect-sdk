@@ -1,116 +1,55 @@
-"""Unit tests for FeeService."""
+"""FeeService over the real generated client: one current fee per currency, read from the wire."""
 
 from __future__ import annotations
 
-from decimal import Decimal
-from unittest.mock import MagicMock
-
 import pytest
 
-from taurus_protect._internal.openapi.exceptions import ApiException
+from taurus_protect._internal.openapi import FeeApi
+from taurus_protect.errors import ServerError
 from taurus_protect.services.fee_service import FeeService
+from tests.unit.transport_stub import Reply, StubTransport, api_client
 
 
-class TestFeeServiceEstimate:
-    """Tests for FeeService.estimate()."""
-
-    def _make_service(self) -> tuple:
-        api_client = MagicMock()
-        fee_api = MagicMock()
-        service = FeeService(api_client=api_client, fee_api=fee_api)
-        return service, fee_api
-
-    def test_estimate_raises_on_empty_currency(self) -> None:
-        service, _ = self._make_service()
-        with pytest.raises(ValueError, match="currency"):
-            service.estimate(currency="")
-
-    def test_estimate_returns_empty_when_no_data(self) -> None:
-        service, api = self._make_service()
-        resp = MagicMock()
-        resp.result = None
-        resp.fees = None
-        api.fee_service_get_fees_v2.return_value = resp
-
-        result = service.estimate(currency="ETH")
-
-        assert result.currency == "ETH"
-        assert result.fee_low is None
-
-    def test_estimate_finds_currency_in_list(self) -> None:
-        service, api = self._make_service()
-        fee_dto = MagicMock()
-        fee_dto.currency = "ETH"
-        fee_dto.symbol = None
-        fee_dto.blockchain = "Ethereum"
-        fee_dto.network = "mainnet"
-        fee_dto.fee_low = "0.001"
-        fee_dto.low = None
-        fee_dto.slow = None
-        fee_dto.fee_medium = "0.005"
-        fee_dto.medium = None
-        fee_dto.standard = None
-        fee_dto.average = None
-        fee_dto.fee_high = "0.01"
-        fee_dto.high = None
-        fee_dto.fast = None
-        fee_dto.gas_limit = "21000"
-        fee_dto.gas_price = "50"
-        fee_dto.gasPrice = None
-        resp = MagicMock()
-        resp.result = [fee_dto]
-        resp.fees = None
-        api.fee_service_get_fees_v2.return_value = resp
-
-        result = service.estimate(currency="ETH")
-
-        assert result.currency == "ETH"
-        assert result.fee_low == Decimal("0.001")
-        assert result.fee_medium == Decimal("0.005")
-        assert result.fee_high == Decimal("0.01")
-
-    def test_estimate_returns_empty_when_currency_not_found(self) -> None:
-        service, api = self._make_service()
-        fee_dto = MagicMock()
-        fee_dto.currency = "BTC"
-        fee_dto.symbol = None
-        resp = MagicMock()
-        resp.result = [fee_dto]
-        resp.fees = None
-        api.fee_service_get_fees_v2.return_value = resp
-
-        result = service.estimate(currency="ETH")
-
-        assert result.currency == "ETH"
-        assert result.fee_low is None
+def _service() -> FeeService:
+    ac = api_client()
+    return FeeService(ac, FeeApi(ac))
 
 
-class TestFeeServiceList:
-    """Tests for FeeService.list()."""
+def test_list_returns_every_fee_from_the_wire() -> None:
+    # Until 1.1.0 list() matched rows on a `currency` field the rows do not have: always [].
+    reply = {
+        "result": [
+            {
+                "currencyId": "c-eth",
+                "value": "21000",
+                "denom": "wei",
+                "currencyInfo": {"id": "c-eth", "symbol": "ETH"},
+            },
+            {"currencyId": "c-btc", "value": "12", "denom": "sat/vB"},
+        ]
+    }
+    with StubTransport(reply) as transport:
+        fees = _service().list()
 
-    def _make_service(self) -> tuple:
-        api_client = MagicMock()
-        fee_api = MagicMock()
-        service = FeeService(api_client=api_client, fee_api=fee_api)
-        return service, fee_api
+    assert [(f.currency_id, f.value, f.denom) for f in fees] == [
+        ("c-eth", "21000", "wei"),
+        ("c-btc", "12", "sat/vB"),
+    ]
+    assert fees[0].currency_info.symbol == "ETH"
+    assert transport.last.path == "/api/rest/v2/fees"
 
-    def test_list_returns_empty_when_no_data(self) -> None:
-        service, api = self._make_service()
-        resp = MagicMock()
-        resp.result = None
-        resp.fees = None
-        api.fee_service_get_fees_v2.return_value = resp
 
-        result = service.list()
+def test_list_empty() -> None:
+    with StubTransport({}):
+        assert _service().list() == []
 
-        assert result == []
 
-    def test_list_wraps_api_error(self) -> None:
-        service, api = self._make_service()
-        error = ApiException(status=503, reason="connection refused")
-        api.fee_service_get_fees_v2.side_effect = error
+def test_list_maps_a_server_error() -> None:
+    with StubTransport(Reply({"message": "boom"}, status=500)):
+        with pytest.raises(ServerError):
+            _service().list()
 
-        from taurus_protect.errors import APIError
 
-        with pytest.raises(APIError):
-            service.list()
+def test_estimate_is_gone() -> None:
+    # It could only ever return an empty estimate; no other SDK has it.
+    assert not hasattr(FeeService, "estimate")

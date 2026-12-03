@@ -3,103 +3,81 @@
 from __future__ import annotations
 
 from datetime import datetime
-from decimal import Decimal
 from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from taurus_protect.models.currency import Currency
 
-class Validator(BaseModel):
+
+class ETHValidatorInfo(BaseModel):
     """
-    Blockchain validator information.
+    An ETH validator, as the ETH validators endpoint returns it. Same shape as the Go, Java and
+    TypeScript ``ETHValidatorInfo``.
 
-    Represents a validator node that can be used for staking operations.
-
-    Attributes:
-        id: Unique validator identifier.
-        name: Human-readable validator name.
-        blockchain: Blockchain type (e.g., "ETH", "SOL", "ADA").
-        network: Network identifier (e.g., "mainnet", "testnet").
-        address: Validator's blockchain address.
-        commission: Commission rate as a percentage.
-        total_stake: Total amount staked with this validator.
-        active: Whether the validator is currently active.
-        status: Validator status (e.g., "active", "inactive", "jailed").
+    Until 1.1.0 this was ``Validator`` with ``name``, ``address``, ``commission``, ``total_stake``
+    and ``active``, none of which the endpoint returns.
     """
 
-    id: str = Field(description="Unique validator identifier")
-    name: str = Field(default="", description="Human-readable validator name")
-    blockchain: str = Field(description="Blockchain type")
-    network: str = Field(description="Network identifier")
-    address: str = Field(default="", description="Validator's blockchain address")
-    commission: Optional[Decimal] = Field(default=None, description="Commission rate as percentage")
-    total_stake: Optional[Decimal] = Field(default=None, description="Total amount staked")
-    active: bool = Field(default=True, description="Whether validator is active")
-    status: str = Field(default="active", description="Validator status")
+    id: Optional[str] = Field(default=None, description="Validator ID")
+    pubkey: Optional[str] = Field(default=None, description="Validator public key")
+    status: Optional[str] = Field(default=None, description="Validator status")
+    balance: Optional[str] = Field(default=None, description="Balance, in the smallest unit")
+    network: Optional[str] = Field(default=None, description="Network")
+    provider: Optional[str] = Field(default=None, description="Staking provider")
+    address_id: Optional[str] = Field(default=None, description="Taurus-PROTECT address ID")
 
     model_config = {"frozen": True}
 
 
-class StakingInfo(BaseModel):
-    """
-    Staking information for an address.
+class SolanaStakeAccount(BaseModel):
+    """The Solana part of a stake account."""
 
-    Contains details about staking positions and rewards for a specific address.
-
-    Attributes:
-        address_id: The address ID this staking info belongs to.
-        blockchain: Blockchain type.
-        network: Network identifier.
-        validator_id: ID of the validator being staked with.
-        validator_address: Address of the validator.
-        staked_amount: Total amount currently staked.
-        rewards: Accumulated staking rewards.
-        status: Staking status (e.g., "staked", "unstaking", "withdrawn").
-        staked_at: When the stake was initiated.
-        unbonding_at: When unbonding will complete (if unstaking).
-    """
-
-    address_id: str = Field(description="Address ID this staking info belongs to")
-    blockchain: str = Field(default="", description="Blockchain type")
-    network: str = Field(default="", description="Network identifier")
-    validator_id: Optional[str] = Field(default=None, description="Validator ID")
-    validator_address: Optional[str] = Field(default=None, description="Validator address")
-    staked_amount: Optional[Decimal] = Field(default=None, description="Total staked amount")
-    rewards: Optional[Decimal] = Field(default=None, description="Accumulated rewards")
-    status: str = Field(default="", description="Staking status")
-    staked_at: Optional[datetime] = Field(default=None, description="When stake was initiated")
-    unbonding_at: Optional[datetime] = Field(default=None, description="When unbonding completes")
+    derivation_index: Optional[str] = None
+    state: Optional[str] = None
+    validator_address: Optional[str] = None
+    active_balance: Optional[str] = None
+    inactive_balance: Optional[str] = None
+    allow_merge: Optional[bool] = None
 
     model_config = {"frozen": True}
 
 
-class FeeEstimate(BaseModel):
+class StakeAccount(BaseModel):
     """
-    Transaction fee estimate.
+    A stake account, as the stake-accounts endpoint returns it. Same shape as the Go, Java and
+    TypeScript ``StakeAccount``.
 
-    Provides estimated fees for a potential transaction.
-
-    Attributes:
-        currency: Currency symbol (e.g., "ETH", "BTC").
-        blockchain: Blockchain type.
-        network: Network identifier.
-        amount: Transaction amount.
-        fee_low: Low priority fee estimate.
-        fee_medium: Medium priority fee estimate.
-        fee_high: High priority fee estimate.
-        gas_limit: Estimated gas limit (for EVM chains).
-        gas_price: Current gas price (for EVM chains).
+    Until 1.1.0 this was ``StakingInfo`` with ``validator_id``, ``staked_amount``, ``rewards``,
+    ``staked_at`` and ``unbonding_at``, none of which the endpoint returns.
     """
 
-    currency: str = Field(description="Currency symbol")
-    blockchain: str = Field(default="", description="Blockchain type")
-    network: str = Field(default="", description="Network identifier")
-    amount: Optional[Decimal] = Field(default=None, description="Transaction amount")
-    fee_low: Optional[Decimal] = Field(default=None, description="Low priority fee")
-    fee_medium: Optional[Decimal] = Field(default=None, description="Medium priority fee")
-    fee_high: Optional[Decimal] = Field(default=None, description="High priority fee")
-    gas_limit: Optional[int] = Field(default=None, description="Estimated gas limit")
-    gas_price: Optional[Decimal] = Field(default=None, description="Current gas price")
+    id: Optional[str] = None
+    address_id: Optional[str] = None
+    account_address: Optional[str] = None
+    account_type: Optional[str] = Field(default=None, description="Raw wire value; kept when unknown")
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+    updated_at_block: Optional[str] = None
+    solana_stake_account: Optional[SolanaStakeAccount] = None
+
+    model_config = {"frozen": True}
+
+
+class Fee(BaseModel):
+    """
+    The current network fee for one currency, as the fees endpoint returns it. Same shape as the
+    Go ``FeeV2``, Java ``Fee`` and TypeScript ``FeeV2``.
+
+    Until 1.1.0 this was ``FeeEstimate`` with low/medium/high tiers and gas fields; the endpoint
+    returns none of them (one value per currency), so every estimate was empty.
+    """
+
+    currency_id: Optional[str] = Field(default=None, description="Currency ID")
+    value: Optional[str] = Field(default=None, description="Fee, in the smallest unit of denom")
+    denom: Optional[str] = Field(default=None, description="Unit of value")
+    currency_info: Optional[Currency] = Field(default=None, description="The currency")
+    update_date: Optional[datetime] = Field(default=None, description="When the fee was last updated")
 
     model_config = {"frozen": True}
 
