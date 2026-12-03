@@ -231,6 +231,8 @@ Changes since 1.0.0 (commit `1bbce52`).
   Maven Central's newest release is a Maven 4 beta. It is now pinned to 3.4.0.
 - **CI:** the Java workflow caches the Maven repository; Maven Central rate-limited (HTTP 429) runners
   that downloaded every dependency on each job.
+- **CI:** the Java static-analysis job (Checkstyle, PMD, SpotBugs) runs on JDK 21. On JDK 25, PMD 7.0.0
+  cannot read the JDK's class files and reported 84 false violations.
 
 ### Security
 

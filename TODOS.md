@@ -4,6 +4,56 @@ Deferred work from the 2026-09-03 cross-SDK alignment pass (see
 [`docs/SDK_ALIGNMENT_REPORT.md`](docs/SDK_ALIGNMENT_REPORT.md)). Each entry carries enough
 context to pick up cold.
 
+## Release 1.1.0 summary
+
+What was wrong in 1.0.0 (commit `1bbce52`) and how 1.1.0 fixes it, then what is still open.
+[`CHANGELOG.md`](CHANGELOG.md) has the full detail; this is the overview. Every open item is
+an entry below.
+
+### Fixed in 1.1.0
+
+| SDK | Problem in 1.0.0 | Fix in 1.1.0 |
+|---|---|---|
+| All four | When the verified re-read behind the asset-holders list or a whitelisted-address approval returned an id twice, the last copy was used (TypeScript excluded it from the holders list only) | The id is excluded with "row <id> was returned more than once", and an approval refuses to sign it; one helper per SDK in the shared by-id readers; `asset-holder-vectors.json` |
+| All four | A request list whose rows all failed verification returned an empty page; Java, Python and TypeScript only logged the rows they dropped | All-dropped page raises the integrity error; exclusions returned as `{id, reason}` on the result, built in one seam per SDK; `request-list-exclusion-vectors.json` |
+| Java, Python, TypeScript | Governance base64 decoded leniently (Java accepted unpadded input; all three skipped spaces and tabs), so the SDKs could read one string differently | Strict decoding by Go's rule (padding required, only CR/LF stripped); `strict-base64-vectors.json` |
+| Java, Python | Encoding a rules container could weaken a whitelisting rule before signing: Java encoded an empty `raw` source as "match any", Python dropped the payload of an unknown source type | Java ignores an empty `raw`; both refuse a typed source of an unknown type; two vectors in `governance-lossless-vectors.json` |
+| Go | Built with Go 1.24: `govulncheck` found 25 reachable standard-library vulnerabilities | Requires Go 1.26.11; `./build.sh vuln` runs `govulncheck` and fails on a reachable one |
+| Go | Ten single reads returned `(nil, nil)` on an empty reply, fifteen an untyped "not found" | A typed 404 `*APIError` (`errors.Is(err, protect.ErrNotFound)`) |
+| Go, TypeScript | Listing addresses right after creating one failed the page (an address still being generated has no string yet) | Each row goes through the single-address check: an empty address passes, a non-empty one needs a verifying HSM signature |
+| TypeScript | Deep imports and 42 raw generated-API getters returned data nothing had verified | `exports` map exposes the root only; the getters a service wraps are removed |
+| Java | `getOpenApiClient()` gave access to the generated client, skipping every verification | Removed |
+| Python | ~180 service methods each listed which errors to pass through; some missed `IntegrityError` and others, and any SDK defect came back as a retryable `ServerError(500)` | One pass-through list in `_handle_error`; only HTTP and transport failures are mapped |
+| Python | Many mappers read names the API never sends: fees, transactions, trails, audits, balance history, NFT and Taurus-NETWORK models were empty; `fee_payers.get` always raised | Mappers read the generated types; models rebuilt to the wire shape; `test_mapper_wire_names.py` fails on a new invented name |
+| Python | The five pledge writes raised a retryable 500 after every successful call (a retry wrote twice); three creates returned `""` | They read what the replies carry and return the server's ids |
+| TypeScript | Model fields the server never sends were always `undefined` (`Currency.isDisabled` read "not disabled" for a disabled currency) | Removed; mappers read rows through the generated types |
+| All four | Unsupported runtimes: Go 1.24, Python 3.9, Node.js 18 | Go 1.26.11, Python 3.11, Node.js 22 |
+| CI | No CI; Java's build failed from a fresh Maven repository (`maven-source-plugin` unpinned) | One workflow per SDK; plugin pinned to 3.4.0; Maven cache against HTTP 429; Java gates run on JDK 21, since PMD 7.0.0 cannot read JDK 25 classes |
+
+### Still open after 1.1.0
+
+| Entry | Who can close it | Blocked on |
+|---|---|---|
+| A uniformly stale rules container is undetectable | validatord | A ruleset identity on `GetRules` and the whitelist replies |
+| TPV1's canonical string is not injective (TPV2) | validatord, then all four SDKs | A versioned canonicalisation |
+| TaurusNetwork `ProofOfOwnership` is never verified | validatord, then SDKs | Where the signing key comes from |
+| Trust anchors for ProofOfReserve and SharedAddress | validatord, then SDKs | Caller-chosen challenges; key provenance |
+| validatord: the approval queue ignores `externalRequestIDs` | validatord | A tg-validatord change |
+| Asset holders are matched on the exact address string | SDKs | validatord opening the endpoint beyond Canton |
+| Rules-container cache is shared across callers under a bearer token provider | SDKs | Confirming whether `GetRules` is role-gated |
+| Stale shared swagger | SDKs (codegen) | Regenerating all four together, or recording that the spec leads them |
+| Codegen is not byte-reproducible | Tooling | Nothing |
+| Java: unforgeable witness for verified envelopes | Java | Extracting the verifiers (next row) |
+| Extract Java's whitelist verification into verifier classes | Java | Nothing |
+| Java's TaurusNetwork services are thinner than the peers | Java | Nothing |
+| Revisit address/asset verifier duplication | All four | Nothing (an evaluation) |
+| Promote the rich-container fixture to a shared vector | All four | Nothing |
+| GetAddresses attribute filters and NFT selector | All four | Nothing |
+| Adopt the whitelisted-address export endpoint | All four | Nothing |
+| Paged operations missing from some SDKs | Some SDKs | Nothing |
+| Paged operations no SDK wraps | All four | A caller that needs one |
+| Revive or retire the Python lint gate | Python | A decision |
+
 ---
 
 ## Java: give the verified envelopes an unforgeable witness
