@@ -12,6 +12,7 @@ This directory contains documentation that is common across all Taurus-PROTECT S
 | [BUSINESS_RULES.md](BUSINESS_RULES.md) | Business rules, change approval system, entities, actions, and scopes |
 | [POSTMAN_INTEGRATION.md](POSTMAN_INTEGRATION.md) | Postman collections — Bearer and HMAC auth, setup guide, environment variables |
 | [SDK_ALIGNMENT_REPORT.md](SDK_ALIGNMENT_REPORT.md) | Cross-SDK alignment report (services, security, models, documentation) |
+| [COMPATIBILITY.md](COMPATIBILITY.md) | Which Taurus-PROTECT versions SDK 1.0 and 1.1 work with, and what needs which version |
 
 ## SDK-Specific Documentation
 

@@ -2,6 +2,20 @@
 
 This monorepo contains SDKs for the **Taurus-PROTECT API**, a cryptocurrency custody and transaction management platform.
 
+## Taurus-PROTECT compatibility
+
+SDK 1.0.0 and 1.1.0 call the same API endpoints, so they work with the same platform versions.
+
+| Taurus-PROTECT | SDK 1.0.0 | SDK 1.1.0 |
+|---|---|---|
+| 3.56, 3.58 | Full | Full |
+| 3.48 to 3.54 | Partial: 4 to 7 methods unavailable (v2 price and asset queries, Earn rewards, …) | Same |
+| 3.38 to 3.46 | Partial: 30 to 45 methods unavailable (also Taurus-NETWORK lending and settlement, air-gap) | Same |
+
+Use Taurus-PROTECT **3.56 or newer** for the whole SDK. Based on the published API reference of
+each version; which methods need which version, and the limits of the check, are in
+[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+
 ## Documentation
 
 ### Common Documentation
@@ -16,6 +30,7 @@ For concepts shared across all SDKs, see [docs/](docs/):
 | [Business Rules](docs/BUSINESS_RULES.md) | Business rules, change approval system, entity scopes |
 | [Postman Integration](docs/POSTMAN_INTEGRATION.md) | Postman collections — Bearer and HMAC auth, request signing setup |
 | [SDK Alignment Report](docs/SDK_ALIGNMENT_REPORT.md) | Cross-SDK alignment report (services, security, models, documentation) |
+| [Taurus-PROTECT Compatibility](docs/COMPATIBILITY.md) | Which Taurus-PROTECT versions SDK 1.0 and 1.1 work with, and what needs which version |
 
 ### SDK-Specific Documentation
 

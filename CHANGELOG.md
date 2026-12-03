@@ -64,6 +64,9 @@ Changes since 1.0.0 (commit `1bbce52`).
 
 ### Added
 
+- **All four SDKs:** `docs/COMPATIBILITY.md`, which Taurus-PROTECT versions SDK 1.0.0 and 1.1.0 work
+  with: full from 3.56 (both call the same 187 endpoints), partial before, with the methods each
+  older version lacks. A summary table is in the README.
 - **Go:** a migration guide for code written against 1.0:
   `taurus-protect-sdk-go/docs/MIGRATION_1.1.md`, with a table of every Go change that affects it.
 - **Go:** `RequestResult.ExcludedUnverifiedRequests`, the excluded requests with the reason each
