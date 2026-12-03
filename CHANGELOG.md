@@ -21,8 +21,6 @@ Changes since 1.0.0 (commit `1bbce52`).
   `@taurushq/protect-sdk/dist/internal/openapi/apis/GovernanceRulesApi`, fails with
   `ERR_PACKAGE_PATH_NOT_EXPORTED`: those files are the generated client, which returns unverified
   data.
-- **Go:** `RequestResult.ExcludedUnverified` is now `[]model.ExcludedRequest` (`ID`, `Reason`), was
-  `[]string` of ids; read `.ID` for the old value.
 - **Python:** `requests.list` and `requests.get_for_approval` return a `RequestListResult`
   (`requests`, `pagination`, `excluded_unverified`), was a `(requests, page)` tuple.
 - **All four SDKs:** a request list whose rows ALL fail metadata verification raises the SDK's
@@ -32,7 +30,8 @@ Changes since 1.0.0 (commit `1bbce52`).
   a missing entity. `GetWhitelistedAsset`, `GetWhitelistedAssetEnvelope`, `GetCurrency`,
   `GetRules`, `GetRulesByID`, `GetRulesProposal`, `GetAddressProofOfReserve`,
   `GetWhitelistedContractAttribute`, `GetTenantConfig` and `GetPortfolioStatistics` returned
-  `(nil, nil)`; 18 other reads returned an untyped `"… not found"` error. A caller checking for
+  `(nil, nil)`; 15 other reads (and the two verification seams behind the request and address
+  creates and lists) returned an untyped `"… not found"` error. A caller checking for
   a `nil` result must check the error instead.
 - **TypeScript:** model fields the server never sends are removed, since they were always
   `undefined`: `Currency.isNative`, `isDisabled`, `price`, `priceCurrency` (use `enabled`);
@@ -65,6 +64,10 @@ Changes since 1.0.0 (commit `1bbce52`).
 
 ### Added
 
+- **Go:** a migration guide for code written against 1.0:
+  `taurus-protect-sdk-go/docs/MIGRATION_1.1.md`, with a table of every Go change that affects it.
+- **Go:** `RequestResult.ExcludedUnverifiedRequests`, the excluded requests with the reason each
+  failed verification (see **Deprecated**).
 - **Java, Python, TypeScript:** request lists report the rows they drop for failing metadata
   verification on the result, as `{id, reason}` (`getExcludedUnverified()`,
   `excluded_unverified`, `excludedUnverified`), as Go did. They were only logged, so a caller
@@ -110,6 +113,10 @@ Changes since 1.0.0 (commit `1bbce52`).
 
 ### Deprecated
 
+- **Go:** `RequestResult.ExcludedUnverified` (`[]string`, the excluded request ids). It keeps its
+  type and its ids, so 1.0 code still compiles; use `ExcludedUnverifiedRequests`
+  (`[]model.ExcludedRequest`: `ID`, `Reason`). It will be removed in the next major version. See
+  `taurus-protect-sdk-go/docs/MIGRATION_1.1.md`.
 - **Java:** `ProtectClient.getOpenApiClient()` was deprecated, then removed in this same release (see
   **Breaking**).
 

@@ -437,11 +437,18 @@ type RequestResult struct {
 	Requests []*Request
 	// Page continues the list: pass Page.NextCursor as the next Cursor until HasMore is false.
 	Page CursorPage
-	// ExcludedUnverified names requests dropped from Requests because their
-	// metadata failed integrity verification. A shortened list must never be
-	// mistaken for a complete one, so the omission is reported rather than silent.
-	// Same {ID, Reason} shape as the whitelist exclusions, in all four SDKs.
-	ExcludedUnverified []ExcludedRequest
+	// ExcludedUnverifiedRequests names the requests dropped from Requests because their
+	// metadata failed integrity verification, each with the reason. A shortened list must
+	// never be mistaken for a complete one, so the omission is reported rather than silent.
+	// Same {ID, Reason} shape as the whitelist exclusions and as the other three SDKs'
+	// excludedUnverified.
+	ExcludedUnverifiedRequests []ExcludedRequest
+	// ExcludedUnverified holds the IDs of ExcludedUnverifiedRequests, in the same order.
+	//
+	// Deprecated: use ExcludedUnverifiedRequests, which also says why each request was
+	// excluded. Kept as []string, its 1.0 type, so code written against 1.0 still compiles;
+	// it will be removed in the next major version. See docs/MIGRATION_1.1.md.
+	ExcludedUnverified []string
 }
 
 // ExcludedRequest is a request a list dropped because its metadata failed verification.

@@ -1115,7 +1115,8 @@ The API returns `valueFrom`, `valueTo`, `rate` as JSON strings for arbitrary-pre
 
 Both request lists (`ListRequests`/`getRequests`/`list`/`list` and their for-approval peers) verify
 every row's metadata hash. A row that fails is excluded AND named on the result as
-`{id, reason}` (Go `RequestResult.ExcludedUnverified []ExcludedRequest`, Java
+`{id, reason}` (Go `RequestResult.ExcludedUnverifiedRequests []ExcludedRequest`, beside the
+deprecated `ExcludedUnverified []string` kept for 1.0 callers; Java
 `getExcludedUnverified()`, Python `RequestListResult.excluded_unverified`, TS
 `excludedUnverified`); rows returned with none surviving is the SDK's integrity error, never an
 empty page. Until 2026-12-03 only Go reported exclusions (ids only) and no SDK had the all-dropped

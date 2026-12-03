@@ -577,6 +577,15 @@ read against a `{}` reply; add a row when you add a single read. Creates that ge
 (`CreateAddressAttribute`, `CreateWhitelistedContractAttribute(s)`) still return `(nil, nil)`: a
 not-found does not describe a create, and they were left for a separate decision.
 
+### A change that affects 1.0 code gets a row in `docs/MIGRATION_1.1.md`
+
+That guide (linked from both READMEs) is how a consumer such as `tg-protect-mcpd` upgrades: a
+summary table, then a section per row with before/after code. Prefer keeping a field with
+`// Deprecated:` over changing its type: `RequestResult.ExcludedUnverified` stayed `[]string`
+(still filled with the ids) and the `{ID, Reason}` list went into `ExcludedUnverifiedRequests`, so
+1.0 code compiles. Setting a deprecated field inside the SDK needs
+`//nolint:staticcheck // SA1019: …`, or `./build.sh lint` fails.
+
 ### Embedded error types need an explicit Unwrap
 
 `AuthorizationError` embeds `*APIError`, which promotes `(*APIError).Unwrap` returning `APIError.Err` — nil on

@@ -77,11 +77,15 @@ func TestRequestListExclusionVectors(t *testing.T) {
 					kept = append(kept, r.ID)
 				}
 				excluded := []string{}
-				for _, e := range result.ExcludedUnverified {
+				for _, e := range result.ExcludedUnverifiedRequests {
 					if e.Reason == "" {
 						t.Errorf("%s: exclusion %q carries no reason", name, e.ID)
 					}
 					excluded = append(excluded, e.ID)
+				}
+				// The deprecated []string field still carries the same ids, for 1.0 callers.
+				if deprecated := result.ExcludedUnverified; !reflect.DeepEqual(append([]string{}, deprecated...), excluded) { //nolint:staticcheck // SA1019: pinning the deprecated field
+					t.Errorf("%s: deprecated ExcludedUnverified %v, want the ids %v", name, deprecated, excluded)
 				}
 				if !reflect.DeepEqual(kept, page.Expect.Kept) || !reflect.DeepEqual(excluded, page.Expect.Excluded) {
 					t.Errorf("%s: kept %v excluded %v, want kept %v excluded %v",

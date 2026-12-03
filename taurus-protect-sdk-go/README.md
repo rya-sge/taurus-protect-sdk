@@ -14,6 +14,7 @@ A Go SDK for interacting with the Taurus-PROTECT API, providing secure cryptocur
 | [Services Reference](docs/SERVICES.md) | Complete API documentation for all 44 services |
 | [Usage Examples](docs/USAGE_EXAMPLES.md) | Go code examples and common patterns |
 | [Whitelisted Address Verification](docs/WHITELISTED_ADDRESS_VERIFICATION.md) | 6-step verification flow |
+| [Migrating from 1.0 to 1.1](docs/MIGRATION_1.1.md) | Every Go change in 1.1.0 that affects 1.0 code, with a summary table |
 
 ## Quick Start
 

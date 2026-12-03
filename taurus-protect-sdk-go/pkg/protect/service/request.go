@@ -225,10 +225,15 @@ func (s *RequestService) requestPage(ctx context.Context, window cursorWindow, r
 			"none of the %d requests on this page passed verification (first: request %s: %s)",
 			len(resp.Result), excluded[0].ID, excluded[0].Reason)}
 	}
+	ids := make([]string, 0, len(excluded))
+	for _, e := range excluded {
+		ids = append(ids, e.ID)
+	}
 	return &model.RequestResult{
-		Requests:           kept,
-		Page:               page,
-		ExcludedUnverified: excluded,
+		Requests:                   kept,
+		Page:                       page,
+		ExcludedUnverifiedRequests: excluded,
+		ExcludedUnverified:         ids, //nolint:staticcheck // SA1019: still filled for 1.0 callers until the next major version
 	}, nil
 }
 

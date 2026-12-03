@@ -88,6 +88,7 @@ cd taurus-protect-sdk-go
 - [SDK Overview](taurus-protect-sdk-go/docs/SDK_OVERVIEW.md) - Architecture, packages, code generation
 - [Services Reference](taurus-protect-sdk-go/docs/SERVICES.md) - Complete API reference
 - [Usage Examples](taurus-protect-sdk-go/docs/USAGE_EXAMPLES.md) - Code examples
+- [Migrating from 1.0 to 1.1](taurus-protect-sdk-go/docs/MIGRATION_1.1.md) - What changes for code written against 1.0, with a summary table
 
 ---
 
