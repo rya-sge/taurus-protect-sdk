@@ -52,7 +52,10 @@ jobs:
           cache-dependency-path: taurus-protect-sdk-java/**/pom.xml
       - run: mvn -B test
 
-  # Static analysis and the docs check: once, on the newest JDK.
+  # Static analysis and the docs check: once, on JDK 21. Not 25: PMD 7.0.0 (maven-pmd-plugin
+  # 3.23.0) cannot read Java 25 class files ("Unsupported class file major version 69"), so it
+  # resolves no JDK type and reports ~84 false violations; SpotBugs 4.8.6's ASM stops before 25
+  # too. Move this to 25 only together with a PMD and SpotBugs that support it.
   gates:
     name: gates (checkstyle, pmd, spotbugs, docs)
     runs-on: ubuntu-latest
@@ -67,7 +70,7 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "25"
+          java-version: "21"
           # Keep ~/.m2 between runs: Maven Central rate-limits (HTTP 429) runners that
           # download every plugin and dependency on each job.
           cache: maven

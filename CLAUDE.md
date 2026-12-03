@@ -87,7 +87,8 @@ This is a monorepo containing SDKs for the Taurus-PROTECT API, a cryptocurrency 
 `.github/workflows/{go,java,python,typescript}-sdk.yml` run each SDK's gates. Go: unit tests and
 `go vet` on Linux, Windows and macOS; lint, vuln, 32-bit and docs on Linux. Java, Python and
 TypeScript: Linux only, unit tests on the oldest and newest supported release (JDK 8/25, Python
-3.11/3.15, Node 22/26), the other gates once; **no Python lint** (abandoned, below). Each SDK's
+3.11/3.15, Node 22/26), the other gates once (Java's on JDK 21: PMD 7.0.0 and SpotBugs 4.8.6
+cannot read JDK 25 classes, and PMD then reports ~84 false violations); **no Python lint** (abandoned, below). Each SDK's
 `./build.sh` stays the definition of "green". Don't claim "CI passes" without naming the job.
 
 Baselines measured against committed `main`/`master` (see `CLAUDE.local.md` for the
