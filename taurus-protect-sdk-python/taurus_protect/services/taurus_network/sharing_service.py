@@ -9,6 +9,9 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 from taurus_protect._internal.openapi.models.tgvalidatord_tn_shared_address import (
     TgvalidatordTnSharedAddress,
 )
+from taurus_protect._internal.openapi.models.tgvalidatord_tn_shared_asset import (
+    TgvalidatordTnSharedAsset,
+)
 from taurus_protect.models.pagination import CursorPage, cursor_page
 from taurus_protect.models.taurus_network.sharing import (
     ListSharedAddressesOptions,
@@ -66,23 +69,46 @@ class SharedAddress:
 
 
 @dataclass
+class SharedAssetTrail:
+    """One entry of a shared asset's status history. Same shape as the Go ``SharedAssetTrail``."""
+
+    id: str = ""
+    shared_asset_id: str = ""
+    asset_status: str = ""
+    comment: str = ""
+    created_at: Optional[datetime] = None
+
+
+@dataclass
 class SharedAsset:
     """
-    A shared whitelisted asset in Taurus Network.
+    A whitelisted asset shared between two participants. Same fields as the Go ``SharedAsset``.
 
-    Represents a whitelisted contract/asset shared between two participants.
+    ``whitelisted_contract_id`` is the wire's ``wlContractAddressID``. Until 1.1.0 it was read
+    from a name the API does not send, so it was always empty, and the asset's name, symbol,
+    decimals, token id, kind, dates and history were not mapped.
 
     Attributes:
         id: The shared asset ID.
-        owner_participant_id: The participant who owns/shared the asset.
+        owner_participant_id: The participant who shared the asset.
         target_participant_id: The participant the asset is shared with.
-        whitelisted_contract_id: The underlying whitelisted contract ID.
-        blockchain: The blockchain type.
+        whitelisted_contract_id: The underlying whitelisted contract address ID.
+        blockchain: The blockchain.
         network: The network.
+        name: Asset name.
+        symbol: Asset symbol.
+        decimals: Asset decimals.
         contract_address: The contract address.
+        token_id: Token id (NFTs).
+        kind: Asset kind.
         status: Current sharing status.
+        origin_creation_date: When the owner created the asset.
+        origin_deletion_date: When the owner deleted it, if it did.
+        target_accepted_at: When the target accepted the share.
+        target_rejected_at: When the target rejected it.
         created_at: When the sharing was created.
         updated_at: When the sharing was last updated.
+        trails: The sharing's status history.
     """
 
     id: str = ""
@@ -91,10 +117,20 @@ class SharedAsset:
     whitelisted_contract_id: str = ""
     blockchain: str = ""
     network: str = ""
+    name: str = ""
+    symbol: str = ""
+    decimals: str = ""
     contract_address: str = ""
+    token_id: str = ""
+    kind: str = ""
     status: str = ""
+    origin_creation_date: Optional[datetime] = None
+    origin_deletion_date: Optional[datetime] = None
+    target_accepted_at: Optional[datetime] = None
+    target_rejected_at: Optional[datetime] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
+    trails: List[SharedAssetTrail] = field(default_factory=list)
 
 
 @dataclass
@@ -165,22 +201,41 @@ def _shared_address_from_dto(dto: Optional[TgvalidatordTnSharedAddress]) -> Opti
         ],
     )
 
-def _shared_asset_from_dto(dto: Any) -> Optional[SharedAsset]:
-    """Convert OpenAPI shared asset DTO to domain model."""
+
+def _shared_asset_from_dto(dto: Optional[TgvalidatordTnSharedAsset]) -> Optional[SharedAsset]:
+    """Map a generated shared asset, reading only the fields it has."""
     if dto is None:
         return None
-
     return SharedAsset(
-        id=getattr(dto, "id", "") or "",
-        owner_participant_id=getattr(dto, "owner_participant_id", "") or "",
-        target_participant_id=getattr(dto, "target_participant_id", "") or "",
-        whitelisted_contract_id=getattr(dto, "whitelisted_contract_id", "") or "",
-        blockchain=getattr(dto, "blockchain", "") or "",
-        network=getattr(dto, "network", "") or "",
-        contract_address=getattr(dto, "contract_address", "") or "",
-        status=getattr(dto, "status", "") or "",
-        created_at=getattr(dto, "created_at", None),
-        updated_at=getattr(dto, "updated_at", None),
+        id=dto.id or "",
+        owner_participant_id=dto.owner_participant_id or "",
+        target_participant_id=dto.target_participant_id or "",
+        whitelisted_contract_id=dto.wl_contract_address_id or "",
+        blockchain=dto.blockchain or "",
+        network=dto.network or "",
+        name=dto.name or "",
+        symbol=dto.symbol or "",
+        decimals=dto.decimals or "",
+        contract_address=dto.contract_address or "",
+        token_id=dto.token_id or "",
+        kind=dto.kind or "",
+        status=_raw(dto.status),
+        origin_creation_date=dto.origin_creation_date,
+        origin_deletion_date=dto.origin_deletion_date,
+        target_accepted_at=dto.target_accepted_at,
+        target_rejected_at=dto.target_rejected_at,
+        created_at=dto.created_at,
+        updated_at=dto.updated_at,
+        trails=[
+            SharedAssetTrail(
+                id=t.id or "",
+                shared_asset_id=t.shared_asset_id or "",
+                asset_status=_raw(t.asset_status),
+                comment=t.comment or "",
+                created_at=t.created_at,
+            )
+            for t in dto.trails or []
+        ],
     )
 
 

@@ -48,6 +48,17 @@ Changes since 1.0.0 (commit `1bbce52`).
   `reception_date`. `ActionTrail.user_id` is removed (an action trail has no user). The module-level
   `asset_from_dto` / `assets_from_dto` of `services/asset_service.py` are removed; no SDK code called
   them.
+- **Python:** more models take the wire fields; the fields removed were never filled. `Audit` has
+  the Go `AuditTrail` shape (`user` as an `AuditUser`, `entity`, `action`, `sub_action`, `details`,
+  `creation_date`; `type`, `timestamp` and `description` are removed). `UserDevicePairing` keeps
+  only `pairing_id`; `UserDevicePairingInfo` is `(pairing_id, status, api_key)`.
+  `CryptoPunkMetadata.attributes` is a string, as on the wire. `AssetBalance` (balances endpoint)
+  loses `wallet_id` and `address_id`, `ParticipantAttribute` its dates, `FATokenMetadata` its
+  `description`, `LendingAgreementTransaction` its `status`. `user_devices.list()` and
+  `user_devices.get()` are removed: there are no such operations, so one always returned an
+  empty page and the other always raised.
+- **Python:** `fiat.get_base_currency()` raises `NotFoundError` when no base currency is configured;
+  it returned a USD it made up.
 - **Python:** Taurus-NETWORK `SettlementAssetTransfer` is `(currency_id, amount,
   source_shared_address_id, destination_shared_address_id)`, `SettlementClip` has
   `first_leg_transactions` / `second_leg_transactions`, `SharedAddress` has `internal_address_id` and
@@ -85,6 +96,10 @@ Changes since 1.0.0 (commit `1bbce52`).
   `amount_main_unit`, `fee_main_unit`, `confirmation_block`, `is_confirmed`, `reception_date` and the
   `sources` / `destinations` lists (`TransactionAddressInfo`: address, label, amounts, internal or
   whitelisted address id). `RequestTrail.request_status` and `ActionTrail.comment` are mapped.
+- **Python:** `ParticipantAttribute.owner`; `LendingAgreementTransaction` gains the Go fields
+  (agreement id, main-unit amount, currency, request, transaction id, hash and block, update time);
+  `SharedAsset` gains name, symbol, decimals, token id, kind, its dates and `trails`
+  (`SharedAssetTrail`).
 - **All four SDKs:** `docs/COMPATIBILITY.md`, which Taurus-PROTECT versions SDK 1.0.0 and 1.1.0 work
   with: full from 3.56 (both call the same 187 endpoints), partial before, with the methods each
   older version lacks. A summary table is in the README.
@@ -159,6 +174,13 @@ Changes since 1.0.0 (commit `1bbce52`).
   from names the API does not send); the timestamps of request and action trails, and the time and
   actor of the three pledge trails, were always empty, and an action trail's status too. They now
   read the reply.
+- **Python:** these read names the API does not send, and were always empty: every field of an
+  audit entry but its id; every field of a balance-history point and of an NFT collection
+  balance; a CryptoPunk's index, image and attributes; a participant attribute's `shared` flag; a
+  lending offer's `currency_id`; a shared asset's `whitelisted_contract_id`; a whitelisted asset's
+  `created_at` (now from its "created" trail). An asset balance's `currency_id` held the currency
+  name. Both `get_base_currency()` methods returned an empty currency for every reply; they now
+  return the configured one.
 - **All four SDKs:** the README license link pointed to a `LICENSE` file in the SDK directory, which
   does not exist; it points to the repository's.
 - **Python:** the five Taurus-NETWORK pledge writes raised a 500 after every SUCCESSFUL call: they
@@ -267,6 +289,12 @@ the suites passed while the code read nothing from real replies.
 - `Transaction.block_height` and `created_at` were always empty, and `wallet_id`, `address_id`,
   `block_hash` and `confirmations` have no field in the reply; the timestamps of request, action and
   pledge trails, the actor of pledge trails and the status of action trails were always empty.
+- Always empty as well: audit entries (all but the id), balance-history points, NFT collection
+  balances, CryptoPunk metadata, a participant attribute's `shared`, a lending offer's
+  `currency_id`, a shared asset's `whitelisted_contract_id`, a whitelisted asset's `created_at`;
+  both `get_base_currency()` returned an empty currency, and `fiat.get_base_currency()` a USD it
+  made up when none was configured. `user_devices.list()` always returned an empty page and
+  `user_devices.get()` always raised.
 - The Taurus-NETWORK pledge writes (`create_pledge`, `add_pledge_collateral`, `withdraw_pledge`,
   `initiate_withdraw_pledge`, `unpledge`) raised a retryable 500 after every successful call, so a
   retry wrote twice; `unpledge` never reached the server.

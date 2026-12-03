@@ -68,29 +68,28 @@ class TestFATokenMetadataFromDto:
 
 
 class TestCryptoPunkMetadataFromDto:
-    """Tests for crypto_punk_metadata_from_dto function."""
+    """From wire JSON: ``punkId``, ``image``, ``punkAttributes``. All three were read from other names."""
 
     def test_maps_all_fields(self) -> None:
-        dto = SimpleNamespace(
-            punk_index="42",
-            image_url="https://example.com/punk42.png",
-            attributes={"trait": "mohawk"},
+        from taurus_protect._internal.openapi.models.tgvalidatord_crypto_punk_metadata import (
+            TgvalidatordCryptoPunkMetadata,
         )
-        result = crypto_punk_metadata_from_dto(dto)
-        assert result is not None
-        assert result.punk_index == "42"
-        assert result.image_url == "https://example.com/punk42.png"
-        assert result.attributes == {"trait": "mohawk"}
+
+        dto = TgvalidatordCryptoPunkMetadata.from_dict(
+            {"punkId": "7804", "image": "PHN2Zz4=", "punkAttributes": "Alien, Cap Forward, Pipe"}
+        )
+        p = crypto_punk_metadata_from_dto(dto)
+        # image is the base64 of the image, kept as the wire string (as in Go).
+        assert (p.punk_index, p.image_url, p.attributes) == (
+            "7804", "PHN2Zz4=", "Alien, Cap Forward, Pipe")
+
+    def test_handles_none_attributes(self) -> None:
+        from taurus_protect._internal.openapi.models.tgvalidatord_crypto_punk_metadata import (
+            TgvalidatordCryptoPunkMetadata,
+        )
+
+        p = crypto_punk_metadata_from_dto(TgvalidatordCryptoPunkMetadata.from_dict({"punkId": "1"}))
+        assert (p.punk_index, p.attributes) == ("1", None)
 
     def test_returns_none_for_none(self) -> None:
         assert crypto_punk_metadata_from_dto(None) is None
-
-    def test_handles_none_attributes(self) -> None:
-        dto = SimpleNamespace(
-            punk_index="1",
-            image_url="url",
-            attributes=None,
-        )
-        result = crypto_punk_metadata_from_dto(dto)
-        assert result is not None
-        assert result.attributes is None

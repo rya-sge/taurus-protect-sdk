@@ -146,38 +146,54 @@ class TestMapAssetFromDto:
         assert entry.hashes == ["hash-1"]
 
     def test_camelcase_fallbacks(self) -> None:
-        payload = {"name": "Test", "symbol": "TST"}
-        dto = SimpleNamespace(
-            id="asset-4",
-            tenant_id=None,
-            tenantId="camel-tenant",
-            status=None,
-            action=None,
-            rule=None,
-            created_at=None,
-            createdAt="2024-06-01",
-            metadata=SimpleNamespace(
-                hash="h",
-                payload_as_string=None,
-                payloadAsString=json.dumps(payload),
-            ),
-            rules_container=None,
-            rulesContainer="camelRC",
-            rules_signatures=None,
-            rulesSignatures="camelRS",
-            signed_contract_address=None,
-            signedContractAddress=None,
-            business_rule_enabled=False,
-            businessRuleEnabled=True,
+            payload = {"name": "Test", "symbol": "TST"}
+            dto = SimpleNamespace(
+                id="asset-4",
+                tenant_id=None,
+                tenantId="camel-tenant",
+                status=None,
+                action=None,
+                rule=None,
+                created_at=None,
+                createdAt="2024-06-01",
+                metadata=SimpleNamespace(
+                    hash="h",
+                    payload_as_string=None,
+                    payloadAsString=json.dumps(payload),
+                ),
+                rules_container=None,
+                rulesContainer="camelRC",
+                rules_signatures=None,
+                rulesSignatures="camelRS",
+                signed_contract_address=None,
+                signedContractAddress=None,
+                business_rule_enabled=False,
+                businessRuleEnabled=True,
+            )
+            result = WhitelistedAssetService._map_asset_from_dto(dto)
+            assert result.tenant_id == "camel-tenant"
+            # The envelope has no creation-time field: created_at comes only from a "created" trail.
+            assert result.created_at is None
+            assert result.rules_container == "camelRC"
+            assert result.rules_signatures == "camelRS"
+            assert result.business_rule_enabled is True
+
+    def test_created_at_comes_from_the_created_trail(self) -> None:
+        # Until 1.1.0 created_at was read from a field the envelope does not have, so it was empty.
+        from taurus_protect._internal.openapi.models.tgvalidatord_signed_whitelisted_contract_address_envelope import (  # noqa: E501
+            TgvalidatordSignedWhitelistedContractAddressEnvelope,
         )
+
+        dto = TgvalidatordSignedWhitelistedContractAddressEnvelope.from_dict({
+            "id": "5",
+            "trails": [
+                {"action": "approved", "date": "2024-07-01T00:00:00Z"},
+                {"action": "created", "date": "2024-06-01T09:30:00Z"},
+            ],
+        })
         result = WhitelistedAssetService._map_asset_from_dto(dto)
-        assert result.tenant_id == "camel-tenant"
-        # Pydantic coerces "2024-06-01" string to datetime
-        from datetime import datetime
-        assert result.created_at == datetime(2024, 6, 1, 0, 0)
-        assert result.rules_container == "camelRC"
-        assert result.rules_signatures == "camelRS"
-        assert result.business_rule_enabled is True
+        assert result.created_at is not None
+        assert (result.created_at.year, result.created_at.month, result.created_at.hour) == (2024, 6, 9)
 
     def test_invalid_payload_json_yields_none_fields(self) -> None:
         dto = SimpleNamespace(

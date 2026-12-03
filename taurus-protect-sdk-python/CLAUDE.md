@@ -416,9 +416,11 @@ Python-specific, and each of these cost real time:
   It matches every `services/` and `mappers/` function that reads 3+ attributes of its first
   parameter to the generated model that fits best, and reports the names that model lacks. A new
   finding fails; read the row through the generated type (`dto.field`) and test it from wire JSON
-  (`Model.from_dict`). Its `ALLOWED` list holds the findings left on 2026-12-03 and only shrinks: a
-  fixed entry fails until removed. It is a heuristic, so check a finding against the real reply
-  type before trusting it.
+  (`Model.from_dict`). Its `ALLOWED` list is empty since 2026-12-03 (the 23 starting findings are
+  fixed); add an entry only for a false positive, with the reason. The match can also go the other
+  way and MISS invented names: `balance_history_point_from_dto` read five invented names and
+  showed as one finding. It is a heuristic, so check a finding against the real reply type before
+  trusting it, and a clean run is no proof that every mapper reads the wire.
   **The generated attribute is not always the snake_case of the wire name**: the trails' `date` is
   `var_date` (the generator prefixes reserved names), so `getattr(dto, "date")` is always `None`.
   Grep the generated model for `alias="<wire name>"` before reading a field.

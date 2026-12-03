@@ -2,39 +2,32 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import datetime
-from typing import Optional
+from dataclasses import dataclass, field
 
 
 @dataclass
 class UserDevicePairing:
     """
-    Represents a user device pairing request/status.
+    The pairing ``create_pairing`` starts. Same shape as the Go ``CreatePairingResult``.
 
-    Used for managing the pairing of user devices for
-    multi-factor authentication.
+    Until 1.1.0 it also had ``status``, ``created_at`` and ``expires_at``, which the reply does not
+    carry; they were always empty and are removed.
     """
 
     pairing_id: str = ""
-    status: str = ""
-    created_at: Optional[datetime] = None
-    expires_at: Optional[datetime] = None
 
 
 @dataclass
 class UserDevicePairingInfo:
     """
-    Detailed information about a user device pairing.
+    The status of a pairing. Same shape as the Go ``PairingStatusResult``.
 
-    Contains the full pairing status and device information.
+    ``api_key`` is the device's API key, set once the pairing is approved; it is a credential, so it
+    is left out of ``repr``. Until 1.1.0 this model had ``user_id``, ``device_name``,
+    ``device_type``, ``encryption_key``, ``created_at`` and ``expires_at``, which the reply does not
+    carry; they were always empty and are removed.
     """
 
     pairing_id: str = ""
-    user_id: str = ""
     status: str = ""
-    device_name: str = ""
-    device_type: str = ""
-    encryption_key: str = ""
-    created_at: Optional[datetime] = None
-    expires_at: Optional[datetime] = None
+    api_key: str = field(default="", repr=False)

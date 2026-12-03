@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, List, Optional
 
+from taurus_protect._internal.openapi.models.tgvalidatord_balance_history_point import (
+    TgvalidatordBalanceHistoryPoint,
+)
 from taurus_protect.mappers._base import (
     parse_string_to_int,
     safe_bool,
@@ -164,11 +167,7 @@ def wallet_attribute_from_dto(dto: Any) -> WalletAttribute:
         owner=getattr(dto, "owner", None),
         type=getattr(dto, "type", None),
         subtype=getattr(dto, "subtype", None),
-        is_file=safe_bool(
-            getattr(dto, "isfile", None)
-            if getattr(dto, "isfile", None) is not None
-            else getattr(dto, "is_file", None)
-        ),
+        is_file=safe_bool(getattr(dto, "isfile", None)),
     )
 
 
@@ -195,25 +194,19 @@ def balance_from_dto(dto: Any) -> Optional[Balance]:
     )
 
 
-def balance_history_point_from_dto(dto: Any) -> Optional[BalanceHistoryPoint]:
-    """
-    Convert OpenAPI TgvalidatordBalanceHistoryPoint to domain BalanceHistoryPoint.
-
-    Args:
-        dto: OpenAPI balance history point DTO.
-
-    Returns:
-        Domain BalanceHistoryPoint model or None if dto is None.
-    """
+def balance_history_point_from_dto(
+    dto: Optional[TgvalidatordBalanceHistoryPoint],
+) -> Optional[BalanceHistoryPoint]:
+    """Map a generated balance-history point: the time, and the amounts of its nested balance."""
     if dto is None:
         return None
-
+    b = dto.balance
     return BalanceHistoryPoint(
-        timestamp=safe_datetime(getattr(dto, "timestamp", None)),
-        total_confirmed=safe_string(getattr(dto, "total_confirmed", None)),
-        total_unconfirmed=safe_string(getattr(dto, "total_unconfirmed", None)),
-        available_confirmed=safe_string(getattr(dto, "available_confirmed", None)),
-        available_unconfirmed=safe_string(getattr(dto, "available_unconfirmed", None)),
+        timestamp=dto.point_date,
+        total_confirmed=safe_string(b.total_confirmed if b else None) or "0",
+        total_unconfirmed=safe_string(b.total_unconfirmed if b else None) or "0",
+        available_confirmed=safe_string(b.available_confirmed if b else None) or "0",
+        available_unconfirmed=safe_string(b.available_unconfirmed if b else None) or "0",
     )
 
 

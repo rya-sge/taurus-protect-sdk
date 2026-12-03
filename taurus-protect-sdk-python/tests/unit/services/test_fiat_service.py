@@ -7,6 +7,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from taurus_protect._internal.openapi import CurrenciesApi, FiatApi
+from taurus_protect.errors import NotFoundError
 from taurus_protect.models.pagination import CursorPage
 from taurus_protect.services.fiat_service import FiatService
 from tests.unit.transport_stub import StubTransport, api_client
@@ -114,27 +115,30 @@ class TestFiatServiceGetAccount:
 
 
 class TestFiatServiceGetBaseCurrency:
-    """Tests for FiatService.get_base_currency()."""
+    """FiatService.get_base_currency(), from the generated reply.
 
-    def _make_service(self) -> tuple:
-        api_client = MagicMock()
-        fiat_api = MagicMock()
-        currencies_api = MagicMock()
-        service = FiatService(
-            api_client=api_client, fiat_api=fiat_api, currencies_api=currencies_api
+    The reply carries only the code. Until 1.1.0 the code was mapped as if it were a currency (an
+    empty ``FiatCurrency``), and a USD was invented when nothing was configured.
+    """
+
+    def _service(self, base):
+        from taurus_protect._internal.openapi.models.tgvalidatord_get_base_currency_reply import (
+            TgvalidatordGetBaseCurrencyReply,
         )
-        return service, fiat_api, currencies_api
 
-    def test_returns_default_usd_when_none(self) -> None:
-        service, _, currencies_api = self._make_service()
-        resp = MagicMock()
-        resp.result = None
-        resp.currency = None
-        currencies_api.wallet_service_get_base_currency.return_value = resp
+        currencies_api = MagicMock(spec=CurrenciesApi)
+        currencies_api.wallet_service_get_base_currency.return_value = (
+            TgvalidatordGetBaseCurrencyReply.from_dict({} if base is None else {"result": base})
+        )
+        return FiatService(api_client=MagicMock(), fiat_api=MagicMock(spec=FiatApi), currencies_api=currencies_api)
 
-        currency = service.get_base_currency()
+    def test_returns_the_code_the_reply_carries(self) -> None:
+        currency = self._service("CHF").get_base_currency()
+        assert (currency.id, currency.code) == ("CHF", "CHF")
 
-        assert currency.code == "USD"
+    def test_raises_not_found_when_none_is_configured(self) -> None:
+        with pytest.raises(NotFoundError, match="not configured"):
+            self._service(None).get_base_currency()
 
 
 class TestFiatServiceGetRate:

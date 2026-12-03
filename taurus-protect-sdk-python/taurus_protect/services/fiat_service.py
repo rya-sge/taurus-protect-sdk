@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, List, Optional, Tuple
 from taurus_protect.errors import (
     NotFoundError,
 )
-from taurus_protect.mappers._base import safe_bool, safe_int, safe_string
+from taurus_protect.mappers._base import safe_string
 from taurus_protect.models.blockchain import (
     ExchangeRate,
     FiatCurrency,
@@ -19,46 +19,6 @@ from taurus_protect.services._base import BaseService
 
 if TYPE_CHECKING:
     pass  # For OpenAPI types when available
-
-
-def fiat_currency_from_dto(dto: Any) -> Optional[FiatCurrency]:
-    """
-    Convert an OpenAPI fiat currency DTO to domain model.
-
-    Args:
-        dto: The OpenAPI DTO object.
-
-    Returns:
-        FiatCurrency model or None if dto is None.
-    """
-    if dto is None:
-        return None
-
-    return FiatCurrency(
-        id=safe_string(getattr(dto, "id", None)),
-        code=safe_string(
-            getattr(dto, "code", None) or getattr(dto, "currency", None) or getattr(dto, "id", None)
-        ),
-        name=getattr(dto, "name", None),
-        symbol=getattr(dto, "symbol", None),
-        decimals=safe_int(getattr(dto, "decimals", 2)),
-        enabled=safe_bool(getattr(dto, "enabled", True)),
-    )
-
-
-def fiat_currencies_from_dto(dtos: Any) -> List[FiatCurrency]:
-    """
-    Convert a list of OpenAPI fiat currency DTOs to domain models.
-
-    Args:
-        dtos: List of OpenAPI DTO objects.
-
-    Returns:
-        List of FiatCurrency models.
-    """
-    if dtos is None:
-        return []
-    return [f for dto in dtos if (f := fiat_currency_from_dto(dto)) is not None]
 
 
 def fiat_provider_account_from_dto(dto: Any) -> Optional[FiatProviderAccount]:
@@ -301,27 +261,25 @@ class FiatService(BaseService):
         """
         Get the configured base currency.
 
+        The reply carries only the currency's code, so ``id`` and ``code`` are that code and the other
+        fields keep their defaults; ``client.currencies.get_base_currency()`` returns the full
+        currency. Until 1.1.0 the code was mapped as if it were a currency, so this returned an empty
+        ``FiatCurrency``, and a USD it invented when nothing was configured.
+
         Returns:
             The base fiat currency (e.g., USD, EUR, CHF).
 
         Raises:
+            NotFoundError: If no base currency is configured.
             APIError: If API request fails.
         """
         try:
-            resp = self._currencies_api.wallet_service_get_base_currency()
-
-            result = resp.result
-            if result is None:
-                # Default to USD if not configured
-                return FiatCurrency(id="USD", code="USD", name="US Dollar", symbol="$")
-
-            currency = fiat_currency_from_dto(result)
-            if currency is None:
-                return FiatCurrency(id="USD", code="USD", name="US Dollar", symbol="$")
-
-            return currency
+            code = self._currencies_api.wallet_service_get_base_currency().result
         except Exception as e:
             raise self._handle_error(e) from e
+        if not code:
+            raise NotFoundError("Base currency not configured")
+        return FiatCurrency(id=code, code=code)
 
     def get_rate(self, from_currency: str, to_currency: str) -> ExchangeRate:
         """

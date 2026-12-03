@@ -12,27 +12,30 @@ class ParticipantAttribute:
     """
     Attribute associated with a Taurus Network participant.
 
+    Same fields as the Go ``TnParticipantAttribute``; ``attribute_type`` is the wire's ``type`` and
+    ``shared`` its ``isTaurusNetworkShared``. Until 1.1.0 ``shared`` was read from a name the API
+    does not send, so it was always False, and ``created_at`` / ``updated_at`` (not on the wire)
+    were always empty; they are removed.
+
     Attributes:
         id: The attribute ID.
         key: The attribute key.
         value: The attribute value.
+        owner: The attribute's owner.
         content_type: The content type of the attribute value.
         attribute_type: The type of the attribute.
         subtype: The subtype of the attribute.
-        shared: Whether the attribute is shared to other participants.
-        created_at: When the attribute was created.
-        updated_at: When the attribute was last updated.
+        shared: Whether the attribute is shared with other participants.
     """
 
     id: str = ""
     key: str = ""
     value: str = ""
+    owner: str = ""
     content_type: str = ""
     attribute_type: str = ""
     subtype: str = ""
     shared: bool = False
-    created_at: Optional[datetime] = None
-    updated_at: Optional[datetime] = None
 
 
 @dataclass

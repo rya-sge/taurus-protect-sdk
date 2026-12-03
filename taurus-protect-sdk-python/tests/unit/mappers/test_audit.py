@@ -15,39 +15,40 @@ from taurus_protect.mappers.audit import (
 
 
 class TestAuditFromDto:
-    """Tests for audit_from_dto function."""
+    """From wire JSON. Until 1.1.0 the model had type/timestamp/description, which the API does not send."""
 
     def test_maps_all_fields(self) -> None:
-        dto = SimpleNamespace(
-            id="aud-1",
-            type="LOGIN",
-            timestamp="2024-01-15T10:30:00Z",
-            description="User logged in",
-        )
-        result = audit_from_dto(dto)
-        assert result is not None
-        assert result.id == "aud-1"
-        assert result.type == "LOGIN"
-        assert result.description == "User logged in"
-        assert result.timestamp is not None
+        from taurus_protect._internal.openapi.models.tgvalidatord_audit_trail import TgvalidatordAuditTrail
+
+        dto = TgvalidatordAuditTrail.from_dict({
+            "id": "a-1", "entity": "Request", "action": "Create", "subAction": "Outgoing",
+            "details": "request 42", "creationDate": "2024-06-15T12:00:00Z",
+            "user": {"id": "u-1", "externalUserId": "ext-1", "email": "a@example.com", "deleted": False},
+        })
+        a = audit_from_dto(dto)
+        assert (a.id, a.entity, a.action, a.sub_action, a.details) == ("a-1", "Request", "Create", "Outgoing", "request 42")
+        assert a.creation_date is not None and a.creation_date.year == 2024
+        assert (a.user.id, a.user.external_user_id, a.user.email, a.user.deleted) == ("u-1", "ext-1", "a@example.com", False)
+
+    def test_an_entry_without_a_user(self) -> None:
+        from taurus_protect._internal.openapi.models.tgvalidatord_audit_trail import TgvalidatordAuditTrail
+
+        a = audit_from_dto(TgvalidatordAuditTrail.from_dict({"id": "a-2", "action": "Login"}))
+        assert (a.id, a.action, a.user) == ("a-2", "Login", None)
 
     def test_returns_none_for_none(self) -> None:
         assert audit_from_dto(None) is None
 
 
 class TestAuditsFromDto:
-    """Tests for audits_from_dto function."""
-
     def test_returns_empty_for_none(self) -> None:
         assert audits_from_dto(None) == []
 
     def test_maps_list(self) -> None:
-        dtos = [
-            SimpleNamespace(id="1", type="A", timestamp=None, description="d1"),
-            SimpleNamespace(id="2", type="B", timestamp=None, description="d2"),
-        ]
-        result = audits_from_dto(dtos)
-        assert len(result) == 2
+        from taurus_protect._internal.openapi.models.tgvalidatord_audit_trail import TgvalidatordAuditTrail
+
+        dtos = [TgvalidatordAuditTrail.from_dict({"id": "1"}), TgvalidatordAuditTrail.from_dict({"id": "2"})]
+        assert [a.id for a in audits_from_dto(dtos)] == ["1", "2"]
 
 
 class TestChangeFromDto:

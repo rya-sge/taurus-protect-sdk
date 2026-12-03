@@ -10,13 +10,32 @@ from pydantic import BaseModel, Field
 from taurus_protect.models.pagination import CursorListOptions, CursorPage
 
 
+class AuditUser(BaseModel):
+    """The user an audit entry names. Same shape as the Go ``UserInfo``."""
+
+    id: Optional[str] = None
+    external_user_id: Optional[str] = None
+    email: Optional[str] = None
+    deleted: Optional[bool] = None
+
+    model_config = {"frozen": True}
+
+
 class Audit(BaseModel):
-    """Audit event record."""
+    """
+    One audit trail entry, as the audits endpoint returns it. Same shape as the Go ``AuditTrail``.
+
+    Until 1.1.0 this model had ``type``, ``timestamp`` and ``description``, which the API does not
+    send, so every entry but its ``id`` was empty.
+    """
 
     id: str = Field(description="Unique audit event identifier")
-    type: str = Field(default="", description="Type of the audit event")
-    timestamp: Optional[datetime] = Field(default=None, description="When the event occurred")
-    description: str = Field(default="", description="Human-readable description")
+    user: Optional[AuditUser] = Field(default=None, description="User who performed the action")
+    entity: Optional[str] = Field(default=None, description="Entity acted on, e.g. 'Request'")
+    action: Optional[str] = Field(default=None, description="Action performed")
+    sub_action: Optional[str] = None
+    details: Optional[str] = Field(default=None, description="Free-text details")
+    creation_date: Optional[datetime] = Field(default=None, description="When the action happened")
 
     model_config = {"frozen": True}
 

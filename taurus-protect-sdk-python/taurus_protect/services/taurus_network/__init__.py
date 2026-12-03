@@ -42,6 +42,7 @@ from taurus_protect.services.taurus_network.sharing_service import (
     SharedAddress,
     SharedAddressTrail,
     SharedAsset,
+    SharedAssetTrail,
     ShareWhitelistedAssetRequest,
     SharingService,
 )
@@ -85,6 +86,7 @@ __all__ = [
     "SharedAddress",
     "SharedAddressTrail",
     "SharedAsset",
+    "SharedAssetTrail",
     "ShareWhitelistedAssetRequest",
     "SharingService",
 ]

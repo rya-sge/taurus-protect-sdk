@@ -433,7 +433,8 @@ Provides audit event query operations.
 # List audit events
 audits, page = client.audits.list(page_size=50)
 for audit in audits:
-    print(f"{audit.id}: {audit.description}")
+    who = audit.user.email if audit.user else "system"
+    print(f"{audit.creation_date} {who}: {audit.action} {audit.entity} {audit.details or ''}")
 ```
 
 ---
@@ -1128,7 +1129,7 @@ Provides fiat currency operations including provider accounts and exchange rates
 | `list_fiat_provider_accounts(provider, label, page_size, cursor, *, account_type, sort_order)` | `provider: str`, `label: str` | `Tuple[List[FiatProviderAccount], CursorPage]` | List a provider's accounts |
 | `list_fiat_provider_entities(provider, label, page_size, cursor, *, sort_order)` | Optional filters | `Tuple[List[FiatProviderEntity], CursorPage]` | List fiat provider entities |
 | `get_account(account_id)` | `account_id: str` | `FiatProviderAccount` | Get fiat provider account |
-| `get_base_currency()` | None | `FiatCurrency` | Get configured base currency |
+| `get_base_currency()` | None | `FiatCurrency` | The configured base currency's code (`id` = `code`); `client.currencies.get_base_currency()` returns the full currency |
 | `get_rate(from_currency, to_currency)` | `from_currency: str`, `to_currency: str` | `ExchangeRate` | Get exchange rate |
 | `list_providers()` | None | `List[Any]` | List fiat providers |
 
@@ -1345,6 +1346,7 @@ client.user_devices.approve_pairing(
 # Check pairing status
 info = client.user_devices.get_pairing_status(pairing.pairing_id, "123456")
 print(f"Status: {info.status}")
+# Once approved, info.api_key holds the device's API key (a credential: left out of repr)
 ```
 
 ---
@@ -1644,7 +1646,7 @@ Generated from the python source by `scripts/api-surface/docs.py`; regenerate wi
 `./build.sh docs`. Every method below exists in the SDK, and `./build.sh docs --check`
 fails if this list drifts or if the prose above documents a method that does not.
 
-44 services, 209 public methods.
+44 services, 207 public methods.
 
 ### ActionService
 
@@ -1727,7 +1729,7 @@ fails if this list drifts or if the prose above documents a method that does not
 ### CurrencyService
 
 - `get(currency_id: 'str') -> 'Currency'` — Get a currency by ID.
-- `get_base_currency() -> 'Currency'` — Get the base currency configured for the tenant.
+- `get_base_currency() -> 'Currency'` — Get the base currency configured for the tenant (CHF, EUR, USD, ...).
 - `get_by_blockchain(blockchain: 'str', network: 'str', contract_address: 'Optional[str]' = None, token_id: 'Optional[str]' = None) -> 'Currency'` — Get a currency by blockchain and network.
 - `list(show_disabled: 'bool' = False, include_logo: 'bool' = False) -> 'List[Currency]'` — Get all currencies.
 
@@ -1928,9 +1930,7 @@ fails if this list drifts or if the prose above documents a method that does not
 
 - `approve_pairing(pairing_id: 'str', nonce: 'str') -> 'None'` — Approve a user device pairing request (Step 3).
 - `create_pairing() -> 'UserDevicePairing'` — Create a new user device pairing request (Step 1).
-- `get(device_id: 'str') -> 'UserDevicePairingInfo'` — Get user device pairing by ID.
 - `get_pairing_status(pairing_id: 'str', nonce: 'str') -> 'UserDevicePairingInfo'` — Get the status of a user device pairing request.
-- `list(limit: 'Optional[int]' = None, offset: 'Optional[int]' = None) -> 'Tuple[List[UserDevicePairing], Pagination]'` — List user device pairings.
 - `start_pairing(pairing_id: 'str', nonce: 'str', encryption_key: 'str') -> 'None'` — Start a user device pairing request (Step 2).
 
 ### UserService

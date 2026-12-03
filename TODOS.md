@@ -570,30 +570,6 @@ they skip. The Java Taurus-NETWORK gaps are the "systematically thinner" item ab
 
 ---
 
-## Python row mappers still read fields their wire type lacks (gated, allowlisted)
-
-**What:** Fix the 15 Python mappers left in `ALLOWED` of
-`taurus-protect-sdk-python/tests/unit/test_mapper_wire_names.py`, then remove each entry. Among
-them: user-device pairing, CryptoPunk and FA token metadata, participant attributes,
-`_shared_asset_from_dto`, `fiat_currency_from_dto`, `_map_asset_from_dto` (`created_at`).
-Done on 2026-12-03: `map_transaction`, the request / action / pledge trails,
-`currency_from_dto`, `asset_from_dto` (deleted, dead).
-
-**Why:** Each name the wire type lacks is a model field that is always empty. The test is a
-heuristic (it matches each mapper to the generated type whose fields fit best), so check every
-entry against the real reply type before changing the model; some may be harmless fallbacks.
-
-**Context:** The 2026-12-03 pass rebuilt the five wholly invented models (`FeeEstimate` →
-`Fee`, `Validator` → `ETHValidatorInfo`, `StakingInfo` → `StakeAccount`, `Exchange`,
-`Blockchain`) and the settlement, shared-address and collateral shapes, to the Go shape, and
-added the test. Use the same method: rebuild to the Go/Java/TS shape, read through the generated
-type, test from wire JSON (`Model.from_dict`). The test fails on a fixed entry until it is
-removed, so the list only shrinks.
-
-**Depends on:** nothing. Removing a field is a breaking model change.
-
----
-
 ## Asset holders are matched on the exact address string
 
 **What:** `QueryAssetAddresses` keeps an INTERNAL/WHITELISTED holder row only when its address

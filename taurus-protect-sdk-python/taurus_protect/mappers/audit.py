@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
+from taurus_protect._internal.openapi.models.tgvalidatord_audit_trail import TgvalidatordAuditTrail
 from taurus_protect._internal.openapi.models.tgvalidatord_job import TgvalidatordJob
 from taurus_protect._internal.openapi.models.tgvalidatord_job_statistics import (
     TgvalidatordJobStatistics,
@@ -12,6 +13,7 @@ from taurus_protect._internal.openapi.models.tgvalidatord_job_status import Tgva
 from taurus_protect.mappers._base import safe_datetime, safe_int, safe_string
 from taurus_protect.models.audit import (
     Audit,
+    AuditUser,
     Change,
     CreateChangeRequest,
     Job,
@@ -23,16 +25,28 @@ if TYPE_CHECKING:
     pass  # For OpenAPI types when available
 
 
-def audit_from_dto(dto: Any) -> Optional[Audit]:
-    """Convert OpenAPI audit DTO to domain Audit."""
+def audit_from_dto(dto: Optional[TgvalidatordAuditTrail]) -> Optional[Audit]:
+    """Map a generated audit trail entry, reading only the fields it has."""
     if dto is None:
         return None
-
+    user = dto.user
     return Audit(
-        id=safe_string(getattr(dto, "id", None)),
-        type=safe_string(getattr(dto, "type", None)),
-        timestamp=safe_datetime(getattr(dto, "timestamp", None)),
-        description=safe_string(getattr(dto, "description", None)),
+        id=safe_string(dto.id),
+        user=(
+            AuditUser(
+                id=user.id,
+                external_user_id=user.external_user_id,
+                email=user.email,
+                deleted=user.deleted,
+            )
+            if user is not None
+            else None
+        ),
+        entity=dto.entity,
+        action=dto.action,
+        sub_action=dto.sub_action,
+        details=dto.details,
+        creation_date=dto.creation_date,
     )
 
 

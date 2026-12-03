@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hmac
 import json
+from datetime import datetime
 from typing import TYPE_CHECKING, Any, List, Optional, Tuple
 
 from cryptography.hazmat.primitives.asymmetric.ec import EllipticCurvePublicKey
@@ -41,6 +42,18 @@ if TYPE_CHECKING:
     from taurus_protect.helpers.whitelisted_asset_verifier import (
         WhitelistedAssetVerifier,
     )
+
+
+def _created_at_from_trails(dto: Any) -> Optional[datetime]:
+    """
+    The time of the envelope's "created" trail, as for whitelisted addresses.
+
+    The envelope has no creation-time field; until 1.1.0 this read one, so it was always empty.
+    """
+    for trail in getattr(dto, "trails", None) or []:
+        if getattr(trail, "action", None) == "created":
+            return getattr(trail, "var_date", None)  # the wire field `date`
+    return None
 
 
 class WhitelistedAssetService(BaseService):
@@ -508,7 +521,7 @@ class WhitelistedAssetService(BaseService):
             status=getattr(dto, "status", None),
             action=getattr(dto, "action", None),
             rule=getattr(dto, "rule", None),
-            created_at=getattr(dto, "created_at", None) or getattr(dto, "createdAt", None),
+            created_at=_created_at_from_trails(dto),
             metadata=metadata,
             rules_container=getattr(dto, "rules_container", None)
             or getattr(dto, "rulesContainer", None),

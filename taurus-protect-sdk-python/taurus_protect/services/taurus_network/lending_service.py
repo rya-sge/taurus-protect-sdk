@@ -6,6 +6,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
+from taurus_protect._internal.openapi.models.tgvalidatord_lending_agreement_transaction import (
+    TgvalidatordLendingAgreementTransaction,
+)
 from taurus_protect._internal.openapi.models.tgvalidatord_lending_collateral_requirement import (
     TgvalidatordLendingCollateralRequirement,
 )
@@ -166,21 +169,39 @@ class LendingAgreementCollateral:
 @dataclass
 class LendingAgreementTransaction:
     """
-    Transaction associated with a lending agreement.
+    Transaction of a lending agreement. Same fields as the Go ``LendingAgreementTransaction``.
+
+    Until 1.1.0 it had a ``status``, which the API does not send (always empty); it is removed.
 
     Attributes:
         id: Transaction identifier.
+        lending_agreement_id: The agreement this transaction belongs to.
         type: Transaction type (e.g., "DISBURSEMENT", "REPAYMENT").
-        amount: Transaction amount.
-        status: Transaction status.
+        amount: Amount, in the smallest unit.
+        amount_main_unit: Amount, in the main unit.
+        currency_id: Currency of the amount.
+        currency_info: That currency's details.
+        request_id: The request that produced the transaction.
+        transaction_id: The on-chain transaction's Taurus-PROTECT id.
+        transaction_hash: The on-chain transaction hash.
+        transaction_block_number: The block that includes it.
         created_at: Creation timestamp.
+        updated_at: Last update timestamp.
     """
 
     id: str = ""
+    lending_agreement_id: str = ""
     type: str = ""
     amount: str = ""
-    status: str = ""
+    amount_main_unit: str = ""
+    currency_id: str = ""
+    currency_info: Optional[CurrencyInfo] = None
+    request_id: str = ""
+    transaction_id: str = ""
+    transaction_hash: str = ""
+    transaction_block_number: str = ""
     created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
 
 
 @dataclass
@@ -425,7 +446,8 @@ def _lending_offer_from_dto(dto: Any) -> Optional[LendingOffer]:
     return LendingOffer(
         id=getattr(dto, "id", "") or "",
         participant_id=getattr(dto, "participant_id", "") or "",
-        currency_id=getattr(dto, "currency_id", "") or "",
+        # The offer carries its currency only as currencyInfo.
+        currency_id=getattr(getattr(dto, "currency_info", None), "id", "") or "",
         currency_info=_currency_info_from_dto(getattr(dto, "currency_info", None)),
         amount=getattr(dto, "amount", "") or "",
         amount_main_unit=getattr(dto, "amount_main_unit", "") or "",
@@ -467,17 +489,26 @@ def _lending_agreement_collateral_from_dto(dto: Any) -> Optional[LendingAgreemen
     )
 
 
-def _lending_agreement_transaction_from_dto(dto: Any) -> Optional[LendingAgreementTransaction]:
-    """Convert OpenAPI transaction DTO to domain model."""
+def _lending_agreement_transaction_from_dto(
+    dto: Optional[TgvalidatordLendingAgreementTransaction],
+) -> Optional[LendingAgreementTransaction]:
+    """Map a generated lending-agreement transaction, reading only the fields it has."""
     if dto is None:
         return None
-
     return LendingAgreementTransaction(
-        id=getattr(dto, "id", "") or "",
-        type=getattr(dto, "type", "") or getattr(dto, "transaction_type", "") or "",
-        amount=getattr(dto, "amount", "") or "",
-        status=getattr(dto, "status", "") or "",
-        created_at=getattr(dto, "created_at", None),
+        id=dto.id or "",
+        lending_agreement_id=dto.lending_agreement_id or "",
+        type=dto.type or "",
+        amount=dto.amount or "",
+        amount_main_unit=dto.amount_main_unit or "",
+        currency_id=dto.currency_id or "",
+        currency_info=_currency_info_from_dto(dto.currency_info),
+        request_id=dto.request_id or "",
+        transaction_id=dto.transaction_id or "",
+        transaction_hash=dto.transaction_hash or "",
+        transaction_block_number=dto.transaction_block_number or "",
+        created_at=dto.created_at,
+        updated_at=dto.updated_at,
     )
 
 

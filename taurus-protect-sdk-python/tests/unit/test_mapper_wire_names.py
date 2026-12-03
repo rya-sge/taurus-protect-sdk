@@ -9,12 +9,15 @@ names the server ignores.
 For each function in ``services/`` and ``mappers/`` that reads three or more attributes of its
 first parameter through getattr, this finds the generated model whose fields best match the
 names read, and reports the names that model lacks. It is a heuristic (the best match is not
-always the real type), so a finding is a prompt to check, not proof.
+always the real type), so a finding is a prompt to check, not proof. The converse holds too: a
+mapper matched to the wrong type can read invented names the test does not report. The balance
+history point was matched to the balance type, so its five top-level reads, all invented, showed
+as one finding. A clean run is no proof that every mapper reads the wire.
 
-ALLOWED lists the findings left when this test was added (2026-12-03), for a later pass (see
-TODOS.md). A NEW finding fails: read the row through its generated type instead (``dto.field``,
-fixtures built with ``Model.from_dict(wire_json)``). A FIXED finding fails too, until its entry is
-removed, so the list only shrinks.
+A NEW finding fails: read the row through its generated type instead (``dto.field``, fixtures
+built with ``Model.from_dict(wire_json)``). ALLOWED held the 23 findings left when the test was
+added; all were fixed on 2026-12-03 and it is empty. A finding that is a false positive may be
+added back, with a comment saying why; an entry that stops being found fails until removed.
 """
 
 from __future__ import annotations
@@ -26,51 +29,7 @@ from typing import Dict, FrozenSet, Set, Tuple
 
 ROOT = Path(__file__).resolve().parents[2]
 
-ALLOWED: Dict[Tuple[str, str], FrozenSet[str]] = {
-    ("taurus_protect/mappers/audit.py", "audit_from_dto"): frozenset({"timestamp", "type"}),
-    ("taurus_protect/mappers/currency.py", "asset_balance_from_dto"): frozenset({"balance"}),
-    ("taurus_protect/mappers/currency.py", "nft_collection_balance_from_dto"): frozenset(
-        {"balance", "collection_name", "count"}
-    ),
-    (
-        "taurus_protect/mappers/taurus_network/participant.py",
-        "participant_attribute_from_dto",
-    ): frozenset({"created_at", "shared", "updated_at"}),
-    ("taurus_protect/mappers/token_metadata.py", "fa_token_metadata_from_dto"): frozenset(
-        {"symbol"}
-    ),
-    ("taurus_protect/mappers/token_metadata.py", "crypto_punk_metadata_from_dto"): frozenset(
-        {"image_url", "punk_index"}
-    ),
-    ("taurus_protect/mappers/user_device.py", "user_device_pairing_from_dto"): frozenset(
-        {"creation_date", "expiration_date"}
-    ),
-    ("taurus_protect/mappers/user_device.py", "user_device_pairing_info_from_dto"): frozenset(
-        {"device_name", "device_type", "encryption_key", "expiration_date", "pairing_id"}
-    ),
-    ("taurus_protect/mappers/wallet.py", "wallet_attribute_from_dto"): frozenset({"is_file"}),
-    ("taurus_protect/mappers/wallet.py", "balance_history_point_from_dto"): frozenset(
-        {"timestamp"}
-    ),
-    ("taurus_protect/services/fiat_service.py", "fiat_currency_from_dto"): frozenset(
-        {"code", "currency"}
-    ),
-    (
-        "taurus_protect/services/taurus_network/lending_service.py",
-        "_lending_offer_from_dto",
-    ): frozenset({"currency_id"}),
-    (
-        "taurus_protect/services/taurus_network/lending_service.py",
-        "_lending_agreement_transaction_from_dto",
-    ): frozenset({"amount", "transaction_type"}),
-    (
-        "taurus_protect/services/taurus_network/sharing_service.py",
-        "_shared_asset_from_dto",
-    ): frozenset({"whitelisted_contract_id"}),
-    ("taurus_protect/services/whitelisted_asset_service.py", "_map_asset_from_dto"): frozenset(
-        {"created_at"}
-    ),
-}
+ALLOWED: Dict[Tuple[str, str], FrozenSet[str]] = {}
 
 # Not a mapper: reads an exception, not a generated model.
 NOT_A_MAPPER = {("taurus_protect/services/_base.py", "_handle_error")}
