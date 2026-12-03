@@ -34,7 +34,7 @@ go get github.com/taurushq-io/taurus-protect-sdk/taurus-protect-sdk-go
 Or add to your `go.mod`:
 
 ```go
-require github.com/taurushq-io/taurus-protect-sdk/taurus-protect-sdk-go v1.0.0
+require github.com/taurushq-io/taurus-protect-sdk/taurus-protect-sdk-go v1.1.0
 ```
 
 ### Dependencies

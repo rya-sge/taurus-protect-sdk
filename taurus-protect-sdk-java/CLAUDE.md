@@ -18,7 +18,7 @@
 
 **Single test:** `./build.sh unit-one ClassName#methodName` (e.g., `RequestServiceTest#testApprove`)
 
-**Build/test without `mvn clean` (this environment):** `./build.sh` runs `mvn clean compile` first, and `clean` fails deleting the large generated `proto/target/classes/.../proto/v1` dir (owned by the dev user — not a permission issue, the delete just chokes). `build.sh` also needs `java` on **PATH**, not just `JAVA_HOME`. Iterate against the already-installed `proto`/`openapi` `1.0-SNAPSHOT` artifacts in `~/.m2` instead:
+**Build/test without `mvn clean` (this environment):** `./build.sh` runs `mvn clean compile` first, and `clean` fails deleting the large generated `proto/target/classes/.../proto/v1` dir (owned by the dev user — not a permission issue, the delete just chokes). `build.sh` also needs `java` on **PATH**, not just `JAVA_HOME`. Iterate against the already-installed `proto`/`openapi` `1.1.0` artifacts in `~/.m2` instead:
 ```bash
 export JAVA_HOME=/workspace/java/jdk-17.0.19+10 && export PATH="$JAVA_HOME/bin:$PATH"
 mvn test -o -pl client -Dspotbugs.skip=true -Dpmd.skip=true -Dcheckstyle.skip=true            # whole client suite
