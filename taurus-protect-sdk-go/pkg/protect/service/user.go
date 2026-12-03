@@ -31,7 +31,7 @@ func (s *UserService) GetMe(ctx context.Context) (*model.User, error) {
 	}
 
 	if resp.Result == nil {
-		return nil, fmt.Errorf("user not found")
+		return nil, notFound("user")
 	}
 
 	user := mapper.UserFromDTO(resp.Result)
@@ -51,7 +51,7 @@ func (s *UserService) GetUser(ctx context.Context, id string) (*model.User, erro
 	}
 
 	if resp.Result == nil {
-		return nil, fmt.Errorf("user not found")
+		return nil, notFound("user")
 	}
 
 	return mapper.UserFromDTO(resp.Result), nil

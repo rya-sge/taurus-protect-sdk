@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -68,5 +70,40 @@ func TestListRequestsWiresDateFilters(t *testing.T) {
 		if !strings.Contains(rawQuery, want) {
 			t.Errorf("query %q missing %q", rawQuery, want)
 		}
+	}
+}
+
+// Currencies searches several currencies in one request (validatord accepts up to 10); before it
+// existed a caller ran one search per currency. It takes precedence over Currency, as in the
+// TypeScript SDK, and Currency alone still sends one value.
+func TestListWalletsSendsEveryCurrency(t *testing.T) {
+	cases := []struct {
+		name string
+		opts model.ListWalletsOptions
+		want []string
+	}{
+		{"several currencies", model.ListWalletsOptions{Currencies: []string{"BTC", "ETH", "USDC"}}, []string{"BTC", "ETH", "USDC"}},
+		{"Currencies wins over Currency", model.ListWalletsOptions{Currency: "SOL", Currencies: []string{"BTC"}}, []string{"BTC"}},
+		{"Currency alone", model.ListWalletsOptions{Currency: "SOL"}, []string{"SOL"}},
+		{"neither", model.ListWalletsOptions{}, nil},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var rawQuery string
+			apiClient, closeFn := newFilterTestClient(t, &rawQuery)
+			defer closeFn()
+
+			opts := c.opts
+			if _, _, err := NewWalletService(apiClient).ListWallets(context.Background(), &opts); err != nil {
+				t.Fatal(err)
+			}
+			query, err := url.ParseQuery(rawQuery)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := query["currencies"]; !reflect.DeepEqual(got, c.want) {
+				t.Errorf("currencies on the wire = %v, want %v (query %q)", got, c.want, rawQuery)
+			}
+		})
 	}
 }

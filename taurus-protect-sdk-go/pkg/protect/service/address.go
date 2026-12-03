@@ -51,7 +51,7 @@ func (s *AddressService) GetAddress(ctx context.Context, addressID string) (*mod
 	}
 
 	if resp.Result == nil {
-		return nil, fmt.Errorf("address not found")
+		return nil, notFound("address")
 	}
 
 	return s.verifiedAddress(ctx, resp.Result)
@@ -81,7 +81,7 @@ func (s *AddressService) verifiedAddress(
 ) (*model.Address, error) {
 	address := mapper.AddressFromDTO(dto)
 	if address == nil {
-		return nil, fmt.Errorf("address not found")
+		return nil, notFound("address")
 	}
 
 	if address.Address == "" {
@@ -372,7 +372,7 @@ func (s *AddressService) GetAddressProofOfReserve(ctx context.Context, addressID
 	}
 
 	if resp.Result == nil {
-		return nil, nil
+		return nil, notFound("proof of reserve")
 	}
 
 	return mapper.ProofOfReserveFromDTO(resp.Result), nil

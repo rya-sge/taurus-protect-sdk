@@ -74,7 +74,7 @@ func (s *WhitelistedAddressService) GetWhitelistedAddress(ctx context.Context, i
 	}
 
 	if resp.Result == nil {
-		return nil, fmt.Errorf("whitelisted address not found")
+		return nil, notFound("whitelisted address")
 	}
 
 	// SECURITY: Verify hash BEFORE calling mapper to prevent extraction of unverified data.
@@ -901,7 +901,7 @@ func (s *WhitelistedAddressService) GetWhitelistedAddressEnvelope(
 	}
 
 	if resp.Result == nil {
-		return nil, fmt.Errorf("whitelisted address not found")
+		return nil, notFound("whitelisted address")
 	}
 
 	// Create envelope from DTO

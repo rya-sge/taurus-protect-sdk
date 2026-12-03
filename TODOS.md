@@ -628,21 +628,6 @@ twice, Go keeps the last, Python de-duplicates the request.
 
 ---
 
-## Go: typed not-found for empty single reads, and a multi-currency wallet filter
-
-**What:** (1) Single reads report "nothing there" three ways — `(nil, nil)` from
-`GetWhitelistedAsset`, `GetCurrency`, `GetTenantConfig`, `GetPortfolioStatistics`, `GetRules*`; an
-untyped `"… not found"` error from others; a real 404 from the rest. Return one typed not-found.
-(2) `ListWalletsOptions.Currency` is a single string although validatord accepts up to 10
-currencies per search (`pkg/forge/wallet/interface.go:102`); add `Currencies []string`.
-
-**Why:** `tg-protect-mcpd` maps all three shapes to not-found by hand, and its `wallets_search`
-ids fallback runs one follow-up search per distinct currency instead of one per ten.
-
-**Depends on:** nothing.
-
----
-
 ## A uniformly stale rules container is undetectable by the SDKs — needs a server-side answer
 
 **Status:** open. Intra-page mixing is closed; this is the part that cannot be.

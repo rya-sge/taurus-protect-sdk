@@ -280,7 +280,7 @@ func (s *WhitelistedContractService) GetWhitelistedContractAttribute(ctx context
 	}
 
 	if resp.Result == nil {
-		return nil, nil
+		return nil, notFound("whitelisted contract attribute")
 	}
 
 	attr := mapper.WhitelistedContractAttributeFromDTO(resp.Result)

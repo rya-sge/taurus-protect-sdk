@@ -200,7 +200,7 @@ func (s *GovernanceRuleService) GetRules(ctx context.Context) (*model.Governance
 	}
 
 	if resp.Result == nil {
-		return nil, nil
+		return nil, notFound("governance rules")
 	}
 
 	return s.verifiedRuleset(mapper.GovernanceRulesetFromDTO(resp.Result))
@@ -218,7 +218,7 @@ func (s *GovernanceRuleService) GetRulesByID(ctx context.Context, id string) (*m
 	}
 
 	if resp.Result == nil {
-		return nil, nil
+		return nil, notFound("governance ruleset")
 	}
 
 	return s.verifiedRuleset(mapper.GovernanceRulesetFromDTO(resp.Result))
@@ -284,7 +284,8 @@ func (s *GovernanceRuleService) GetRulesHistory(ctx context.Context, opts *model
 }
 
 // GetRulesProposal retrieves the proposed governance rules.
-// Requires SuperAdmin or SuperAdminReadOnly role.
+// Requires SuperAdmin or SuperAdminReadOnly role. With no pending proposal it returns a 404
+// *APIError: errors.Is(err, protect.ErrNotFound) holds.
 func (s *GovernanceRuleService) GetRulesProposal(ctx context.Context) (*model.GovernanceRuleset, error) {
 	resp, httpResp, err := s.api.RuleServiceGetRulesProposal(ctx).Execute()
 	if err != nil {
@@ -292,7 +293,7 @@ func (s *GovernanceRuleService) GetRulesProposal(ctx context.Context) (*model.Go
 	}
 
 	if resp.Result == nil {
-		return nil, nil
+		return nil, notFound("pending rules proposal")
 	}
 
 	return mapper.GovernanceRulesetFromDTO(resp.Result), nil

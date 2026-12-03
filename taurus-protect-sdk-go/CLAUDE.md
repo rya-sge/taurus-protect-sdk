@@ -566,6 +566,17 @@ Mapping lives in `pkg/protect/service/errors.go` (not `wallet.go`). `buildAPIErr
 is the pure core, split out because `openapi.GenericOpenAPIError` has unexported fields in another package and
 cannot be constructed in a test — test the core directly, and use one `httptest` case for the wiring.
 
+### An empty single read is `notFound(...)`, never `(nil, nil)` or a `fmt.Errorf`
+
+`service/errors.go`'s `notFound(what)` returns `&APIError{Code: 404, Message: what + " not found"}`,
+the same value the server returns for a missing entity, so `errors.Is(err, protect.ErrNotFound)`
+holds and it is not retryable. Reads used to say "nothing there" three ways, `(nil, nil)`, an untyped
+`fmt.Errorf("… not found")` or a real 404, and `tg-protect-mcpd` mapped all three by hand. Pinned by
+`TestEmptySingleReadsReturnATypedNotFound` (`service/not_found_test.go`), which runs every converted
+read against a `{}` reply; add a row when you add a single read. Creates that get an empty reply
+(`CreateAddressAttribute`, `CreateWhitelistedContractAttribute(s)`) still return `(nil, nil)`: a
+not-found does not describe a create, and they were left for a separate decision.
+
 ### Embedded error types need an explicit Unwrap
 
 `AuthorizationError` embeds `*APIError`, which promotes `(*APIError).Unwrap` returning `APIError.Err` — nil on

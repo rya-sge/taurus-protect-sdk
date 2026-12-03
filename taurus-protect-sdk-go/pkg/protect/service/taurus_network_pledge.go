@@ -41,7 +41,7 @@ func (s *TaurusNetworkPledgeService) GetPledge(ctx context.Context, pledgeID str
 	}
 
 	if resp.Result == nil {
-		return nil, fmt.Errorf("pledge not found")
+		return nil, notFound("pledge")
 	}
 
 	return mapper.PledgeFromDTO(resp.Result), nil

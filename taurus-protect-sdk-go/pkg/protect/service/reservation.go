@@ -35,7 +35,7 @@ func (s *ReservationService) GetReservation(ctx context.Context, id string) (*mo
 	}
 
 	if resp.Result == nil {
-		return nil, fmt.Errorf("reservation not found")
+		return nil, notFound("reservation")
 	}
 
 	return mapper.ReservationFromDTO(resp.Result), nil
@@ -53,7 +53,7 @@ func (s *ReservationService) GetReservationUTXO(ctx context.Context, id string) 
 	}
 
 	if resp.Result == nil {
-		return nil, fmt.Errorf("UTXO not found for reservation")
+		return nil, notFound("UTXO for reservation")
 	}
 
 	return mapper.ReservationUTXOFromDTO(resp.Result), nil

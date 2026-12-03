@@ -69,7 +69,11 @@ func (s *StatisticsService) GetPortfolioStatistics(ctx context.Context) (*model.
 		return nil, s.errMapper.MapError(err, httpResp)
 	}
 
-	return mapper.PortfolioStatisticsFromDTO(resp.Result), nil
+	stats := mapper.PortfolioStatisticsFromDTO(resp.Result)
+	if stats == nil {
+		return nil, notFound("portfolio statistics")
+	}
+	return stats, nil
 }
 
 // GetPortfolioStatisticsHistory retrieves the portfolio statistics history with optional filtering and pagination.

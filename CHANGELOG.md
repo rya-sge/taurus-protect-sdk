@@ -21,6 +21,13 @@ Changes since 1.0.0 (commit `1bbce52`).
   `@taurushq/protect-sdk/dist/internal/openapi/apis/GovernanceRulesApi`, fails with
   `ERR_PACKAGE_PATH_NOT_EXPORTED`: those files are the generated client, which returns unverified
   data.
+- **Go:** a single read whose reply carries nothing now returns a 404 `*APIError`
+  (`errors.Is(err, protect.ErrNotFound)`, not retryable), the same error the server returns for
+  a missing entity. `GetWhitelistedAsset`, `GetWhitelistedAssetEnvelope`, `GetCurrency`,
+  `GetRules`, `GetRulesByID`, `GetRulesProposal`, `GetAddressProofOfReserve`,
+  `GetWhitelistedContractAttribute`, `GetTenantConfig` and `GetPortfolioStatistics` returned
+  `(nil, nil)`; 18 other reads returned an untyped `"… not found"` error. A caller checking for
+  a `nil` result must check the error instead.
 - **TypeScript:** model fields the server never sends are removed, since they were always
   `undefined`: `Currency.isNative`, `isDisabled`, `price`, `priceCurrency` (use `enabled`);
   `Webhook.secret`, `failureCount`, `lastFailureMessage`; `AuditTrail.entityId`,
@@ -46,6 +53,8 @@ Changes since 1.0.0 (commit `1bbce52`).
 
 ### Added
 
+- **Go:** `ListWalletsOptions.Currencies` searches several currencies in one request (validatord
+  accepts up to 10). It takes precedence over `Currency`, as `currencies` does in TypeScript.
 - **Java:** `WalletService.getWallets(limit, offset, excludeDisabled, blockchain, network)` filters
   wallets by chain, as the other three SDKs already could.
 - **Go, Python, TypeScript:** `SignedRequest.attributes` (`id`, `key`, `value`, `contentType`), which

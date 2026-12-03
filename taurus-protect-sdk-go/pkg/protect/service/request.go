@@ -54,7 +54,7 @@ func NewRequestService(client *openapi.APIClient, opts ...ServiceOption) *Reques
 func (s *RequestService) verifiedRequest(dto *openapi.TgvalidatordRequest) (*model.Request, error) {
 	r := mapper.RequestFromDTO(dto)
 	if r == nil {
-		return nil, fmt.Errorf("request not found")
+		return nil, notFound("request")
 	}
 	if err := r.Metadata.VerifyAndMaterialise(); err != nil {
 		return nil, fmt.Errorf("request %s: %w", r.ID, err)
@@ -75,7 +75,7 @@ func (s *RequestService) GetRequest(ctx context.Context, requestID string) (*mod
 	}
 
 	if resp.Result == nil {
-		return nil, fmt.Errorf("request not found")
+		return nil, notFound("request")
 	}
 
 	return s.verifiedRequest(resp.Result)
