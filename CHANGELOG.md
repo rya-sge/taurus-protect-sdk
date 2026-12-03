@@ -232,6 +232,55 @@ has no version field (a Go module takes its version from a git tag, and none exi
   generated client rejects a successful reply with an empty body instead of returning nil.
 - Repository cleanup (PR #6) and documentation updates.
 
+### Known issues
+
+Defects present in 1.0.0, found after its release, each fixed in [1.1.0](#110---unreleased) (see
+its **Fixed** and **Breaking** sections). Several date from the first commit of the SDKs
+(`db3a510`, 2026-02-11). The wrong field names went unnoticed because the tests fed the same made-up
+names (through `SimpleNamespace` objects or bare mocks) instead of replies shaped like the API's, so
+the suites passed while the code read nothing from real replies.
+
+**Python**
+
+- `fees.list()` always returned `[]`, and `fees.estimate()` an empty estimate: `FeeEstimate` has
+  low/medium/high tiers and gas fields the API does not return, and rows were matched on a
+  `currency` field they do not have.
+- `Validator`, `StakingInfo`, `Exchange` and `Blockchain` read fields the API does not return, so
+  most of their fields were always empty (`Blockchain.name` held the symbol).
+- `FeePayer.address`, `balance` and `updated_at` were always empty and `status` always read
+  `"active"`; `Job.type`, `timestamp` and `description` were always empty, and the job statistics
+  were dropped.
+- `fee_payers.get(id)` raised `NotFoundError` for every fee payer.
+- The Taurus-NETWORK pledge writes (`create_pledge`, `add_pledge_collateral`, `withdraw_pledge`,
+  `initiate_withdraw_pledge`, `unpledge`) raised a retryable 500 after every successful call, so a
+  retry wrote twice; `unpledge` never reached the server.
+- `create_lending_agreement`, `create_lending_offer` and `create_settlement` returned `""` instead
+  of the new id; `fiat.list_providers` always returned `[]`.
+- `create_settlement` sent each asset without its currency and shared addresses, and
+  `create_lending_offer` sent the collateral ratio under a name the API ignores.
+- Settlement clips, shared-address history and collateral requirements always read as empty.
+- An unexpected error inside the SDK (a `TypeError`, for example) was reported as a retryable
+  `ServerError(500)`.
+- `visibility_groups.get` returned a group with no users when its users could not be loaded.
+
+**TypeScript**
+
+- `Currency.isNative`, `isDisabled`, `price` and `priceCurrency`, `Webhook.secret`,
+  `failureCount` and `lastFailureMessage`, and `AuditTrail.entityId`, `description` and
+  `ipAddress` were always `undefined`; `Currency.isDisabled` read as "not disabled" for a disabled
+  currency. `User.updatedAt` and `Group.updatedAt` were always `undefined`.
+
+**Go**
+
+- Ten single reads (`GetCurrency`, `GetRules`, `GetWhitelistedAsset`, …) returned `(nil, nil)` when
+  the reply carried nothing, and fifteen others an untyped `"… not found"` error, instead of a
+  typed not-found.
+
+**Java, Python, TypeScript**
+
+- Request lists dropped the requests that failed verification without reporting them on the
+  result (only in the log), and no SDK raised an error when every request on a page failed.
+
 ### Initial repository (2025-06)
 
 - First version, MIT license, usage and organisation documentation, and code owners (PR #1, PR #4).
