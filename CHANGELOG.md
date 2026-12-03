@@ -43,6 +43,11 @@ Changes since 1.0.0 (commit `1bbce52`).
   `currency_info`, `update_date`) and `fees.estimate()` is removed; `Validator` by `ETHValidatorInfo`;
   `StakingInfo` by `StakeAccount` (`get_staking_info` returns it, or `None`); `Exchange` and
   `Blockchain` take the wire fields (`Blockchain.symbol` is the symbol, `name` the display name).
+- **Python:** `Transaction` takes the wire fields, the Go shape. `wallet_id`, `address_id`,
+  `block_hash` and `confirmations` are removed (the API has none of them); `created_at` is replaced by
+  `reception_date`. `ActionTrail.user_id` is removed (an action trail has no user). The module-level
+  `asset_from_dto` / `assets_from_dto` of `services/asset_service.py` are removed; no SDK code called
+  them.
 - **Python:** Taurus-NETWORK `SettlementAssetTransfer` is `(currency_id, amount,
   source_shared_address_id, destination_shared_address_id)`, `SettlementClip` has
   `first_leg_transactions` / `second_leg_transactions`, `SharedAddress` has `internal_address_id` and
@@ -76,6 +81,10 @@ Changes since 1.0.0 (commit `1bbce52`).
 - **Python:** a unit test fails when a mapper reads a field name its generated type does not have
   (`tests/unit/test_mapper_wire_names.py`); the findings it started with are allowlisted and listed
   in `TODOS.md`.
+- **Python:** `Transaction` gains `unique_id`, `transaction_id`, `type`, `network`,
+  `amount_main_unit`, `fee_main_unit`, `confirmation_block`, `is_confirmed`, `reception_date` and the
+  `sources` / `destinations` lists (`TransactionAddressInfo`: address, label, amounts, internal or
+  whitelisted address id). `RequestTrail.request_status` and `ActionTrail.comment` are mapped.
 - **All four SDKs:** `docs/COMPATIBILITY.md`, which Taurus-PROTECT versions SDK 1.0.0 and 1.1.0 work
   with: full from 3.56 (both call the same 187 endpoints), partial before, with the methods each
   older version lacks. A summary table is in the README.
@@ -146,6 +155,10 @@ Changes since 1.0.0 (commit `1bbce52`).
   `create_settlement` sent each asset without its currency and addresses, and `create_lending_offer`
   sent the collateral ratio under a name the API ignores; both now send the wire names. Settlement
   clips, shared-address history and collateral requirements read as empty; they now read the reply.
+- **Python:** `Transaction.block_height` and the transaction's reception time were always empty (read
+  from names the API does not send); the timestamps of request and action trails, and the time and
+  actor of the three pledge trails, were always empty, and an action trail's status too. They now
+  read the reply.
 - **All four SDKs:** the README license link pointed to a `LICENSE` file in the SDK directory, which
   does not exist; it points to the repository's.
 - **Python:** the five Taurus-NETWORK pledge writes raised a 500 after every SUCCESSFUL call: they
@@ -251,6 +264,9 @@ the suites passed while the code read nothing from real replies.
   `"active"`; `Job.type`, `timestamp` and `description` were always empty, and the job statistics
   were dropped.
 - `fee_payers.get(id)` raised `NotFoundError` for every fee payer.
+- `Transaction.block_height` and `created_at` were always empty, and `wallet_id`, `address_id`,
+  `block_hash` and `confirmations` have no field in the reply; the timestamps of request, action and
+  pledge trails, the actor of pledge trails and the status of action trails were always empty.
 - The Taurus-NETWORK pledge writes (`create_pledge`, `add_pledge_collateral`, `withdraw_pledge`,
   `initiate_withdraw_pledge`, `unpledge`) raised a retryable 500 after every successful call, so a
   retry wrote twice; `unpledge` never reached the server.

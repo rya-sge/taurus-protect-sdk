@@ -124,10 +124,10 @@ def action_trail_from_dto(dto: Any) -> Optional[ActionTrail]:
 
     return ActionTrail(
         id=safe_string(getattr(dto, "id", None)),
-        user_id=safe_string(getattr(dto, "user_id", None)),
+        comment=safe_string(getattr(dto, "comment", None)),
         action=safe_string(getattr(dto, "action", None)),
-        status=safe_string(getattr(dto, "status", None)),
-        timestamp=safe_datetime(getattr(dto, "timestamp", None)),
+        status=safe_string(getattr(dto, "action_status", None)),
+        timestamp=safe_datetime(getattr(dto, "var_date", None)),  # the wire field `date`
     )
 
 

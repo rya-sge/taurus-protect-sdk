@@ -27,51 +27,20 @@ from typing import Dict, FrozenSet, Set, Tuple
 ROOT = Path(__file__).resolve().parents[2]
 
 ALLOWED: Dict[Tuple[str, str], FrozenSet[str]] = {
-    ("taurus_protect/mappers/action.py", "action_trail_from_dto"): frozenset(
-        {"status", "timestamp"}
-    ),
     ("taurus_protect/mappers/audit.py", "audit_from_dto"): frozenset({"timestamp", "type"}),
-    ("taurus_protect/mappers/currency.py", "currency_from_dto"): frozenset(
-        {"logo_url", "token_contract_address"}
-    ),
     ("taurus_protect/mappers/currency.py", "asset_balance_from_dto"): frozenset({"balance"}),
     ("taurus_protect/mappers/currency.py", "nft_collection_balance_from_dto"): frozenset(
         {"balance", "collection_name", "count"}
     ),
-    ("taurus_protect/mappers/request.py", "request_trail_from_dto"): frozenset({"timestamp"}),
     (
         "taurus_protect/mappers/taurus_network/participant.py",
         "participant_attribute_from_dto",
     ): frozenset({"created_at", "shared", "updated_at"}),
-    ("taurus_protect/mappers/taurus_network/pledge.py", "pledge_trail_from_dto"): frozenset(
-        {"actor", "timestamp"}
-    ),
-    ("taurus_protect/mappers/taurus_network/pledge.py", "pledge_action_trail_from_dto"): frozenset(
-        {"actor", "timestamp"}
-    ),
-    (
-        "taurus_protect/mappers/taurus_network/pledge.py",
-        "pledge_withdrawal_trail_from_dto",
-    ): frozenset({"actor", "timestamp"}),
     ("taurus_protect/mappers/token_metadata.py", "fa_token_metadata_from_dto"): frozenset(
         {"symbol"}
     ),
     ("taurus_protect/mappers/token_metadata.py", "crypto_punk_metadata_from_dto"): frozenset(
         {"image_url", "punk_index"}
-    ),
-    ("taurus_protect/mappers/transaction.py", "map_transaction"): frozenset(
-        {
-            "address_id",
-            "block_hash",
-            "block_height",
-            "block_number",
-            "confirmations",
-            "confirmed_at",
-            "created_at",
-            "creation_date",
-            "tx_hash",
-            "wallet_id",
-        }
     ),
     ("taurus_protect/mappers/user_device.py", "user_device_pairing_from_dto"): frozenset(
         {"creation_date", "expiration_date"}
@@ -82,9 +51,6 @@ ALLOWED: Dict[Tuple[str, str], FrozenSet[str]] = {
     ("taurus_protect/mappers/wallet.py", "wallet_attribute_from_dto"): frozenset({"is_file"}),
     ("taurus_protect/mappers/wallet.py", "balance_history_point_from_dto"): frozenset(
         {"timestamp"}
-    ),
-    ("taurus_protect/services/asset_service.py", "asset_from_dto"): frozenset(
-        {"currency", "currency_id", "logo_url"}
     ),
     ("taurus_protect/services/fiat_service.py", "fiat_currency_from_dto"): frozenset(
         {"code", "currency"}

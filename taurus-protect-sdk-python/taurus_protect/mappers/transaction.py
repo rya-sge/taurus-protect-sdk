@@ -2,36 +2,59 @@
 
 from __future__ import annotations
 
-from typing import Any, List, Optional
+from typing import List, Optional
 
-from taurus_protect.mappers._base import safe_datetime, safe_int, safe_string
-from taurus_protect.models.transaction import Transaction
+from taurus_protect._internal.openapi.models.tgvalidatord_address_info import (
+    TgvalidatordAddressInfo,
+)
+from taurus_protect._internal.openapi.models.tgvalidatord_transaction import TgvalidatordTransaction
+from taurus_protect.mappers._base import safe_int, safe_string
+from taurus_protect.models.transaction import Transaction, TransactionAddressInfo
 
 
-def map_transaction(dto: Any) -> Transaction:
-    """Map OpenAPI transaction DTO to domain model."""
-    return Transaction(
-        id=safe_string(getattr(dto, "id", None)) or "",
-        request_id=safe_string(getattr(dto, "request_id", None)),
-        wallet_id=safe_string(getattr(dto, "wallet_id", None)),
-        address_id=safe_string(getattr(dto, "address_id", None)),
-        currency=safe_string(getattr(dto, "currency", None)),
-        blockchain=safe_string(getattr(dto, "blockchain", None)),
-        tx_hash=safe_string(getattr(dto, "tx_hash", None)) or safe_string(getattr(dto, "hash", None)),
-        block_height=safe_int(getattr(dto, "block_height", None)) or safe_int(getattr(dto, "block_number", None)),
-        block_hash=safe_string(getattr(dto, "block_hash", None)),
-        amount=safe_string(getattr(dto, "amount", None)),
-        fee=safe_string(getattr(dto, "fee", None)),
-        direction=safe_string(getattr(dto, "direction", None)),
-        status=safe_string(getattr(dto, "status", None)),
-        confirmations=safe_int(getattr(dto, "confirmations", None)) or 0,
-        created_at=safe_datetime(getattr(dto, "created_at", None)) or safe_datetime(getattr(dto, "creation_date", None)),
-        confirmed_at=safe_datetime(getattr(dto, "confirmed_at", None)) or safe_datetime(getattr(dto, "confirmation_date", None)),
+def _address_info(dto: TgvalidatordAddressInfo) -> TransactionAddressInfo:
+    return TransactionAddressInfo(
+        address=dto.address,
+        label=dto.label,
+        customer_id=dto.customer_id,
+        amount=dto.amount,
+        amount_main_unit=dto.amount_main_unit,
+        type=dto.type,
+        internal_address_id=dto.internal_address_id,
+        whitelisted_address_id=dto.whitelisted_address_id,
     )
 
 
-def map_transactions(dtos: Optional[List[Any]]) -> List[Transaction]:
-    """Map list of OpenAPI transaction DTOs to domain models."""
+def map_transaction(dto: TgvalidatordTransaction) -> Transaction:
+    """Map a generated transaction to the domain model, reading only the fields it has."""
+    return Transaction(
+        id=safe_string(dto.id) or "",
+        unique_id=dto.unique_id,
+        transaction_id=dto.transaction_id,
+        request_id=dto.request_id,
+        tx_hash=dto.hash,
+        direction=dto.direction,
+        type=dto.type,
+        status=dto.status,
+        currency=dto.currency,
+        blockchain=dto.blockchain,
+        network=dto.network,
+        amount=dto.amount,
+        amount_main_unit=dto.amount_main_unit,
+        fee=dto.fee,
+        fee_main_unit=dto.fee_main_unit,
+        block_height=safe_int(dto.block) or None,
+        confirmation_block=dto.confirmation_block,
+        is_confirmed=dto.is_confirmed,
+        sources=[_address_info(a) for a in dto.sources or []],
+        destinations=[_address_info(a) for a in dto.destinations or []],
+        reception_date=dto.reception_date,
+        confirmed_at=dto.confirmation_date,
+    )
+
+
+def map_transactions(dtos: Optional[List[TgvalidatordTransaction]]) -> List[Transaction]:
+    """Map a list of generated transactions to domain models."""
     if not dtos:
         return []
     return [map_transaction(dto) for dto in dtos]

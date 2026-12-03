@@ -106,14 +106,30 @@ class TestRequestsFromDto:
     def test_maps_list(self) -> None:
         dtos = [
             SimpleNamespace(
-                id="1", tenant_id=None, currency="BTC", envelope=None,
-                status="PENDING", trails=None, creation_date=None,
-                update_date=None, metadata=None, rule=None, signed_requests=None,
+                id="1",
+                tenant_id=None,
+                currency="BTC",
+                envelope=None,
+                status="PENDING",
+                trails=None,
+                creation_date=None,
+                update_date=None,
+                metadata=None,
+                rule=None,
+                signed_requests=None,
             ),
             SimpleNamespace(
-                id="2", tenant_id=None, currency="ETH", envelope=None,
-                status="APPROVED", trails=None, creation_date=None,
-                update_date=None, metadata=None, rule=None, signed_requests=None,
+                id="2",
+                tenant_id=None,
+                currency="ETH",
+                envelope=None,
+                status="APPROVED",
+                trails=None,
+                creation_date=None,
+                update_date=None,
+                metadata=None,
+                rule=None,
+                signed_requests=None,
             ),
         ]
         result = requests_from_dto(dtos)
@@ -153,17 +169,29 @@ class TestRequestTrailFromDto:
     """Tests for request_trail_from_dto function."""
 
     def test_maps_all_fields(self) -> None:
-        dto = SimpleNamespace(
-            timestamp="2024-01-15T10:30:00Z",
-            action="approved",
-            user_id="user-42",
-            comment="looks good",
+        # Wire JSON: the time is `date` (generated attribute `var_date`), read as `timestamp`
+        # before 1.1.0, which the API does not send.
+        from taurus_protect._internal.openapi.models.tgvalidatord_request_trail import (
+            TgvalidatordRequestTrail,
+        )
+
+        dto = TgvalidatordRequestTrail.from_dict(
+            {
+                "action": "approved",
+                "userId": "user-42",
+                "comment": "looks good",
+                "date": "2024-01-15T10:30:00Z",
+                "requestStatus": "APPROVING",
+            }
         )
         result = request_trail_from_dto(dto)
-        assert result.action == "approved"
-        assert result.user_id == "user-42"
-        assert result.comment == "looks good"
-        assert result.timestamp is not None
+        assert (result.action, result.user_id, result.comment, result.request_status) == (
+            "approved",
+            "user-42",
+            "looks good",
+            "APPROVING",
+        )
+        assert result.timestamp is not None and result.timestamp.year == 2024
 
 
 class TestSignedRequestFromDto:
@@ -249,10 +277,16 @@ class TestSignedRequestsFromDto:
     def test_maps_list(self) -> None:
         dtos = [
             SimpleNamespace(
-                id="1", signed_request="sr1", status="BROADCASTED",
-                hash="h1", block=1, details="d1",
-                creation_date=None, update_date=None,
-                broadcast_date=None, confirmation_date=None,
+                id="1",
+                signed_request="sr1",
+                status="BROADCASTED",
+                hash="h1",
+                block=1,
+                details="d1",
+                creation_date=None,
+                update_date=None,
+                broadcast_date=None,
+                confirmation_date=None,
                 attributes=None,
             ),
         ]

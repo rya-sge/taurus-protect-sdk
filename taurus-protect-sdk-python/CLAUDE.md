@@ -419,6 +419,9 @@ Python-specific, and each of these cost real time:
   (`Model.from_dict`). Its `ALLOWED` list holds the findings left on 2026-12-03 and only shrinks: a
   fixed entry fails until removed. It is a heuristic, so check a finding against the real reply
   type before trusting it.
+  **The generated attribute is not always the snake_case of the wire name**: the trails' `date` is
+  `var_date` (the generator prefixes reserved names), so `getattr(dto, "date")` is always `None`.
+  Grep the generated model for `alias="<wire name>"` before reading a field.
 - **Read replies through their generated attributes, never `getattr(resp, ...)` with guesses.**
   A scan of every reply read against its generated type (2026-12-02) found five pledge writes
   that raised a 500 after every successful call, three creates returning `""`, and an always-empty

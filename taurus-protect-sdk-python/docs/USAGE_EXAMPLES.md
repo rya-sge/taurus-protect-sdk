@@ -427,11 +427,15 @@ with ProtectClient.create(host, credentials) as client:
     transactions, pagination = client.transactions.list(limit=100)
 
     for tx in transactions:
-        print(f"TX {tx.hash}")
+        print(f"TX {tx.tx_hash}")
         print(f"  Direction: {tx.direction}")
-        print(f"  Amount: {tx.amount} {tx.currency}")
-        print(f"  Status: {tx.status}")
-        print(f"  Block: {tx.block}")
+        print(f"  Amount: {tx.amount_main_unit} {tx.currency}")
+        print(f"  Status: {tx.status}, confirmed: {tx.is_confirmed}")
+        print(f"  Block: {tx.block_height}, received {tx.reception_date}")
+        for src in tx.sources:
+            print(f"  From {src.address} ({src.label or 'no label'})")
+        for dst in tx.destinations:
+            print(f"  To {dst.address}: {dst.amount_main_unit}")
 ```
 
 ---

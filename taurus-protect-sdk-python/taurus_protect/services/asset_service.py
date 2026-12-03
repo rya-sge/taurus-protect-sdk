@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from taurus_protect.errors import IntegrityError, NotFoundError
 from taurus_protect.helpers.address_signature_verifier import verified_address
-from taurus_protect.mappers._base import safe_bool, safe_int, safe_string
+from taurus_protect.mappers._base import safe_int, safe_string
 from taurus_protect.mappers.address import address_from_dto
 from taurus_protect.mappers.wallet import wallets_from_dto
 from taurus_protect.models.address import Address
@@ -28,49 +28,6 @@ if TYPE_CHECKING:
 
 _INTERNAL = "ADDRESS_TYPE_V2_INTERNAL"
 _WHITELISTED = "ADDRESS_TYPE_V2_WHITELISTED"
-
-
-def asset_from_dto(dto: Any) -> Optional[Asset]:
-    """
-    Convert an OpenAPI asset DTO to domain model.
-
-    Args:
-        dto: The OpenAPI DTO object.
-
-    Returns:
-        Asset model or None if dto is None.
-    """
-    if dto is None:
-        return None
-
-    return Asset(
-        id=safe_string(getattr(dto, "id", None) or getattr(dto, "currency_id", None)),
-        name=getattr(dto, "name", None),
-        symbol=getattr(dto, "symbol", None) or getattr(dto, "currency", None),
-        blockchain=getattr(dto, "blockchain", None),
-        network=getattr(dto, "network", None),
-        decimals=safe_int(getattr(dto, "decimals", 0)),
-        logo_url=getattr(dto, "logo_url", None) or getattr(dto, "logoUrl", None),
-        enabled=safe_bool(getattr(dto, "enabled", True)),
-        is_token=safe_bool(getattr(dto, "is_token", False) or getattr(dto, "isToken", False)),
-        contract_address=getattr(dto, "contract_address", None)
-        or getattr(dto, "contractAddress", None),
-    )
-
-
-def assets_from_dto(dtos: Any) -> List[Asset]:
-    """
-    Convert a list of OpenAPI asset DTOs to domain models.
-
-    Args:
-        dtos: List of OpenAPI DTO objects.
-
-    Returns:
-        List of Asset models.
-    """
-    if dtos is None:
-        return []
-    return [a for dto in dtos if (a := asset_from_dto(dto)) is not None]
 
 
 def _enum_value(value: Any) -> Optional[str]:

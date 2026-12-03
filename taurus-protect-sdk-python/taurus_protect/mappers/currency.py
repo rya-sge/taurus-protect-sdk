@@ -28,15 +28,14 @@ def currency_from_dto(dto: Any) -> Optional[Currency]:
         blockchain=getattr(dto, "blockchain", None),
         network=getattr(dto, "network", None),
         decimals=safe_int(getattr(dto, "decimals", None)),
-        logo_url=getattr(dto, "logo_url", None) or getattr(dto, "logo", None),
+        logo_url=getattr(dto, "logo", None),
         enabled=(
             safe_bool(getattr(dto, "enabled", None))
             if getattr(dto, "enabled", None) is not None
             else True
         ),
         is_token=safe_bool(getattr(dto, "is_token", None)),
-        contract_address=getattr(dto, "contract_address", None)
-        or getattr(dto, "token_contract_address", None),
+        contract_address=getattr(dto, "contract_address", None),
         display_name=getattr(dto, "display_name", None),
         type=getattr(dto, "type", None),
         coin_type_index=safe_string(getattr(dto, "coin_type_index", None)),

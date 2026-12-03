@@ -122,6 +122,7 @@ class RequestTrail(BaseModel):
     action: Optional[str] = Field(default=None, description="Action taken")
     user_id: Optional[str] = Field(default=None, description="User who took action")
     comment: Optional[str] = Field(default=None, description="Optional comment")
+    request_status: Optional[str] = Field(default=None, description="Request status after this step")
 
     model_config = {"frozen": True}
 

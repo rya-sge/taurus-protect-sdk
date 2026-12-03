@@ -133,7 +133,8 @@ def request_trail_from_dto(dto: Any) -> RequestTrail:
         Domain RequestTrail model.
     """
     return RequestTrail(
-        timestamp=safe_datetime(getattr(dto, "timestamp", None)),
+        timestamp=safe_datetime(getattr(dto, "var_date", None)),  # the wire field `date`
+        request_status=getattr(dto, "request_status", None),
         action=getattr(dto, "action", None),
         user_id=getattr(dto, "user_id", None),
         comment=getattr(dto, "comment", None),

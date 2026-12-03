@@ -92,37 +92,21 @@ class TestCurrencyFromDto:
         # enabled defaults to True when None
         assert result.enabled is True
 
-    def test_contract_address_fallback(self) -> None:
-        dto = SimpleNamespace(
-            id="USDT",
-            name="Tether",
-            symbol="USDT",
-            blockchain="ETH",
-            network="mainnet",
-            decimals=6,
-            logo_url=None,
-            logo=None,
-            enabled=True,
-            is_token=True,
-            contract_address=None,
-            token_contract_address="0xdAC17F958D2ee523a2206206994597C13D831ec7",
-            display_name=None,
-            type=None,
-            coin_type_index=None,
-            token_id=None,
-            wlca_id=None,
-            is_erc20=True,
-            is_fa12=None,
-            is_fa20=None,
-            is_nft=None,
-            is_utxo_based=None,
-            is_account_based=None,
-            is_fiat=None,
-            has_staking=None,
+    def test_reads_contract_address_and_logo_from_the_wire(self) -> None:
+        from taurus_protect._internal.openapi.models.tgvalidatord_currency import (
+            TgvalidatordCurrency,
+        )
+
+        dto = TgvalidatordCurrency.from_dict(
+            {
+                "id": "USDT",
+                "symbol": "USDT",
+                "contractAddress": "0xdac17f",
+                "logo": "https://x/usdt.png",
+            }
         )
         result = currency_from_dto(dto)
-        assert result is not None
-        assert result.contract_address == "0xdAC17F958D2ee523a2206206994597C13D831ec7"
+        assert (result.contract_address, result.logo_url) == ("0xdac17f", "https://x/usdt.png")
 
 
 class TestCurrenciesFromDto:
@@ -131,13 +115,30 @@ class TestCurrenciesFromDto:
     def test_maps_list(self) -> None:
         dtos = [
             SimpleNamespace(
-                id="BTC", name="Bitcoin", symbol="BTC", blockchain="BTC",
-                network=None, decimals=8, logo_url=None, logo=None,
-                enabled=True, is_token=False, contract_address=None,
-                token_contract_address=None, display_name=None, type=None,
-                coin_type_index=None, token_id=None, wlca_id=None,
-                is_erc20=None, is_fa12=None, is_fa20=None, is_nft=None,
-                is_utxo_based=None, is_account_based=None, is_fiat=None,
+                id="BTC",
+                name="Bitcoin",
+                symbol="BTC",
+                blockchain="BTC",
+                network=None,
+                decimals=8,
+                logo_url=None,
+                logo=None,
+                enabled=True,
+                is_token=False,
+                contract_address=None,
+                token_contract_address=None,
+                display_name=None,
+                type=None,
+                coin_type_index=None,
+                token_id=None,
+                wlca_id=None,
+                is_erc20=None,
+                is_fa12=None,
+                is_fa20=None,
+                is_nft=None,
+                is_utxo_based=None,
+                is_account_based=None,
+                is_fiat=None,
                 has_staking=None,
             ),
         ]

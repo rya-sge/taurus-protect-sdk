@@ -572,11 +572,12 @@ they skip. The Java Taurus-NETWORK gaps are the "systematically thinner" item ab
 
 ## Python row mappers still read fields their wire type lacks (gated, allowlisted)
 
-**What:** Fix the 23 Python mappers listed in `ALLOWED` of
+**What:** Fix the 15 Python mappers left in `ALLOWED` of
 `taurus-protect-sdk-python/tests/unit/test_mapper_wire_names.py`, then remove each entry. Among
-them: `map_transaction` (`tx_hash`, `block_height`, `confirmations`, …), `asset_from_dto`,
-`currency_from_dto`, the request / action / pledge trails, user-device pairing, CryptoPunk
-metadata, participant attributes, `_shared_asset_from_dto`.
+them: user-device pairing, CryptoPunk and FA token metadata, participant attributes,
+`_shared_asset_from_dto`, `fiat_currency_from_dto`, `_map_asset_from_dto` (`created_at`).
+Done on 2026-12-03: `map_transaction`, the request / action / pledge trails,
+`currency_from_dto`, `asset_from_dto` (deleted, dead).
 
 **Why:** Each name the wire type lacks is a model field that is always empty. The test is a
 heuristic (it matches each mapper to the generated type whose fields fit best), so check every
