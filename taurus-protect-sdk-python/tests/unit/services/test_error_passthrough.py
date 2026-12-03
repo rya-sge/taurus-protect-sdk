@@ -61,9 +61,23 @@ def test_handle_error_still_maps_a_transport_failure() -> None:
     assert mapped.is_retryable()
 
 
-def test_handle_error_still_maps_an_unknown_failure() -> None:
+def test_handle_error_still_maps_a_transport_failure_underneath_the_client() -> None:
     mapped = BaseService(MagicMock())._handle_error(ConnectionResetError("peer reset"))
     assert isinstance(mapped, ServerError)
+    assert mapped.is_retryable()
+
+
+@pytest.mark.parametrize(
+    "defect",
+    [TypeError("unsupported operand"), AttributeError("no attribute 'x'"), KeyError("missing")],
+    ids=lambda e: type(e).__name__,
+)
+def test_handle_error_re_raises_a_defect_as_itself(defect: Exception) -> None:
+    # Mapped, a bug became ServerError(500), whose is_retryable() is True: retried and read as
+    # an outage. It must surface as what it is.
+    with pytest.raises(type(defect)) as raised:
+        BaseService(MagicMock())._handle_error(defect)
+    assert raised.value is defect
 
 
 @pytest.mark.parametrize("error", VERDICTS, ids=lambda e: type(e).__name__)
@@ -84,7 +98,6 @@ def test_a_service_funnel_delivers_the_verdict_itself(error: Exception) -> None:
 ALLOWED_OTHER_HANDLERS: Dict[Tuple[str, str], str] = {
     ("contract_whitelisting_service.py", "get_attribute"): "a 404 is an answer (None), not an error",
     ("health_service.py", "check"): "an APIError is reported as an unhealthy status",
-    ("visibility_group_service.py", "get"): "best-effort fetch of a group's users",
     ("whitelisted_address_service.py", "approve"): "a failed verified read refuses to sign (IntegrityError)",
     ("whitelisted_asset_service.py", "approve"): "a failed verified read refuses to sign (IntegrityError)",
 }

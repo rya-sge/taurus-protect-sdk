@@ -127,7 +127,7 @@ class BlockchainService(BaseService):
                 include_block_height=include_block_height if include_block_height else None,
             )
 
-            result = getattr(resp, "result", None) or getattr(resp, "blockchains", None)
+            result = resp.blockchains
             return blockchains_from_dto(result) if result else []
         except Exception as e:
             raise self._handle_error(e) from e
@@ -164,7 +164,7 @@ class BlockchainService(BaseService):
                 include_block_height=include_block_height if include_block_height else None,
             )
 
-            result = getattr(resp, "result", None) or getattr(resp, "blockchains", None)
+            result = resp.blockchains
             blockchains = blockchains_from_dto(result) if result else []
 
             if not blockchains:

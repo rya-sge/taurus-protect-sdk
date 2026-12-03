@@ -724,12 +724,9 @@ class LendingService(BaseService):
 
             resp = self._lending_api.taurus_network_service_create_lending_agreement(body=body)
 
-            result = getattr(resp, "result", None)
-            if result:
-                return getattr(result, "id", "") or ""
-
-            # Check for id directly on response
-            return getattr(resp, "id", "") or ""
+            # The reply carries `lending_agreement_id`. This read `result` / `id`, which it does not have,
+            # so every successful create returned "" instead of the new agreement's id.
+            return resp.lending_agreement_id or ""
         except Exception as e:
             raise self._handle_error(e) from e
 
@@ -1029,12 +1026,9 @@ class LendingService(BaseService):
 
             resp = self._lending_api.taurus_network_service_create_lending_offer(body=body)
 
-            result = getattr(resp, "result", None)
-            if result:
-                return getattr(result, "id", "") or ""
-
-            # Check for id directly on response
-            return getattr(resp, "id", "") or ""
+            # The reply carries `offer_id`. This read `result` / `id`, which it does not have,
+            # so every successful create returned "" instead of the new offer's id.
+            return resp.offer_id or ""
         except Exception as e:
             raise self._handle_error(e) from e
 

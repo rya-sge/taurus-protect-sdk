@@ -5,6 +5,9 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
+import urllib3
+
+from taurus_protect._internal.openapi.exceptions import ApiException
 from taurus_protect.errors import (
     APIError,
     ConfigurationError,
@@ -37,6 +40,15 @@ PASS_THROUGH_ERRORS = (
     ConfigurationError,
     ValueError,
 )
+
+# The only failures that are about the call rather than this code: an HTTP error the generated
+# client raised (any status), and a transport failure underneath it (connection refused or
+# reset, timeout, retries exhausted). Everything else that reaches a funnel (a TypeError,
+# AttributeError or KeyError, the generated client's ApiTypeError for a bad argument, a caller's
+# token provider failing) is a defect or a caller error, and is re-raised as itself: mapped, it
+# became ServerError(500), whose is_retryable() is True, so a bug was retried and read as an
+# outage.
+MAPPED_ERRORS = (ApiException, urllib3.exceptions.HTTPError, OSError)
 
 
 class BaseService:
@@ -72,9 +84,10 @@ class BaseService:
             Appropriate APIError subclass.
 
         Raises:
-            Exception: ``error`` itself, when it is one of ``PASS_THROUGH_ERRORS``.
+            Exception: ``error`` itself, when it is one of ``PASS_THROUGH_ERRORS`` or is not
+                one of ``MAPPED_ERRORS`` (a defect, reported as what it is).
         """
-        if isinstance(error, PASS_THROUGH_ERRORS):
+        if isinstance(error, PASS_THROUGH_ERRORS) or not isinstance(error, MAPPED_ERRORS):
             raise error
         # Handle OpenAPI generated exceptions
         status_code = getattr(error, "status", 500)

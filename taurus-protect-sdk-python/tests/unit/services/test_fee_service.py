@@ -7,6 +7,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from taurus_protect._internal.openapi.exceptions import ApiException
 from taurus_protect.services.fee_service import FeeService
 
 
@@ -106,10 +107,7 @@ class TestFeeServiceList:
 
     def test_list_wraps_api_error(self) -> None:
         service, api = self._make_service()
-        error = Exception("connection refused")
-        error.status = 503
-        error.body = None
-        error.headers = {}
+        error = ApiException(status=503, reason="connection refused")
         api.fee_service_get_fees_v2.side_effect = error
 
         from taurus_protect.errors import APIError

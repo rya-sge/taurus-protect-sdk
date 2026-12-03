@@ -285,7 +285,7 @@ class FiatService(BaseService):
         try:
             resp = self._fiat_api.fiat_provider_service_get_fiat_provider_account(id=account_id)
 
-            result = getattr(resp, "result", None) or getattr(resp, "account", None)
+            result = resp.result
             if result is None:
                 raise NotFoundError(f"Fiat provider account {account_id} not found")
 
@@ -310,7 +310,7 @@ class FiatService(BaseService):
         try:
             resp = self._currencies_api.wallet_service_get_base_currency()
 
-            result = getattr(resp, "result", None) or getattr(resp, "currency", None)
+            result = resp.result
             if result is None:
                 # Default to USD if not configured
                 return FiatCurrency(id="USD", code="USD", name="US Dollar", symbol="$")
@@ -353,7 +353,7 @@ class FiatService(BaseService):
                 include_base_currency_valuation=True,
             )
 
-            result = getattr(resp, "result", None) or getattr(resp, "currencies", None)
+            result = resp.result
 
             # Look for matching currencies to calculate rate
             from_rate = None
@@ -403,7 +403,8 @@ class FiatService(BaseService):
         try:
             resp = self._fiat_api.fiat_provider_service_get_fiat_providers()
 
-            result = getattr(resp, "result", None) or getattr(resp, "providers", None)
-            return result or []
+            # The reply field is `fiat_providers`; this read `result` / `providers`, which the reply
+            # does not have, so the list was always empty.
+            return resp.fiat_providers or []
         except Exception as e:
             raise self._handle_error(e) from e

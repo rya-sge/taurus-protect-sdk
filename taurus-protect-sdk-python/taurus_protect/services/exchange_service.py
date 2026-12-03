@@ -168,11 +168,7 @@ class ExchangeService(BaseService):
         try:
             resp = self._exchange_api.exchange_service_get_exchange(id=exchange_id)
 
-            result = (
-                getattr(resp, "result", None)
-                or getattr(resp, "exchange_account", None)
-                or getattr(resp, "exchangeAccount", None)
-            )
+            result = resp.result
             if result is None:
                 raise NotFoundError(f"Exchange account {exchange_id} not found")
 
@@ -197,7 +193,7 @@ class ExchangeService(BaseService):
         try:
             resp = self._exchange_api.exchange_service_get_exchange_counterparties()
 
-            result = getattr(resp, "result", None) or getattr(resp, "exchanges", None)
+            result = resp.exchanges
             return result or []
         except Exception as e:
             raise self._handle_error(e) from e
@@ -232,6 +228,6 @@ class ExchangeService(BaseService):
                 amount=amount,
             )
 
-            return getattr(resp, "result", None) or getattr(resp, "fee", None) or resp
+            return resp.result
         except Exception as e:
             raise self._handle_error(e) from e

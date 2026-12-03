@@ -33,6 +33,12 @@ Changes since 1.0.0 (commit `1bbce52`).
   `Webhook.secret`, `failureCount`, `lastFailureMessage`; `AuditTrail.entityId`,
   `description`, `ipAddress`. `Currency.isDisabled` read as "not disabled" even for a disabled
   currency.
+- **Python:** the Taurus-NETWORK pledge writes return what the server sends, as in the other three
+  SDKs: `create_pledge` a `CreatePledgeResult` (`pledge`, `pledge_action_id`),
+  `add_pledge_collateral` an `AddPledgeCollateralResult`, `withdraw_pledge` and
+  `initiate_withdraw_pledge` a `WithdrawPledgeResult` (`pledge_withdrawal_id`,
+  `pledge_action_id`), `unpledge` an `UnpledgeResult`. They returned tuples of a pledge (or
+  withdrawal) and an action the replies never carry (see **Fixed**).
 - **Python:** `FeePayer` and `Job` now have the same shape as in the other three SDKs.
   `FeePayer` drops `address`, `balance`, `status` and `updated_at` (never sent; `status`
   always read `"active"`) and gains `tenant_id`, `name` and `fee_payer_info`. `Job` drops
@@ -103,6 +109,18 @@ Changes since 1.0.0 (commit `1bbce52`).
 
 ### Fixed
 
+- **Python:** the five Taurus-NETWORK pledge writes raised a 500 after every SUCCESSFUL call: they
+  required an `action` (and mostly a `result`) the replies do not carry. The error was retryable, so a
+  caller who retried wrote twice. `unpledge` also never reached the server: the generated call
+  requires a body it was not given.
+- **Python:** `create_lending_agreement`, `create_lending_offer` and `create_settlement` returned `""`
+  instead of the new id, and `fiat.list_providers` always returned `[]`: each read a reply field
+  that does not exist.
+- **Python:** a defect in the SDK (`TypeError`, `AttributeError`, `KeyError`, …) is raised as itself.
+  It came back as `ServerError(500)`, which `is_retryable()` reports as retryable. Only HTTP and
+  transport failures are mapped now.
+- **Python:** `visibility_groups.get` raises when the group's users cannot be loaded. It returned the
+  group with no users, which read as a group that has none.
 - **Python:** `client.fee_payers.get(id)` raised `NotFoundError` for every fee payer: it read
   the reply's `result`, which does not exist (the field is `feepayer`), and then mapped the reply
   itself, which has no id.

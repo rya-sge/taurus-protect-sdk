@@ -187,8 +187,7 @@ class TestFiatServiceListProviders:
     def test_returns_empty_when_no_data(self) -> None:
         service, fiat_api, _ = self._make_service()
         resp = MagicMock()
-        resp.result = None
-        resp.providers = None
+        resp.fiat_providers = None
         fiat_api.fiat_provider_service_get_fiat_providers.return_value = resp
 
         result = service.list_providers()

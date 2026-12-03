@@ -165,10 +165,7 @@ class WebhookService(BaseService):
             resp = self._webhooks_api.webhook_service_create_webhook(body=body)
 
             # Response contains the created webhook
-            webhook_dto = getattr(resp, "webhook", None)
-            if webhook_dto is None:
-                # Try to get from result field
-                webhook_dto = getattr(resp, "result", None)
+            webhook_dto = resp.webhook
 
             if webhook_dto is None:
                 raise APIError(500, "Failed to create webhook: no result returned")

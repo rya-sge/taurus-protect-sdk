@@ -1398,12 +1398,12 @@ Provides pledge lifecycle management with ECDSA approval signing.
 |--------|------------|---------|-------------|
 | `get_pledge(pledge_id)` | `pledge_id: str` | `Pledge` | Get pledge |
 | `list_pledges(opts)` | `opts: ListPledgesOptions` | `Tuple[List[Pledge], CursorPage]` | List pledges |
-| `create_pledge(req)` | `req: CreatePledgeRequest` | `Tuple[Pledge, PledgeAction]` | Create pledge |
+| `create_pledge(req)` | `req: CreatePledgeRequest` | `CreatePledgeResult` (`pledge`, `pledge_action_id`) | Create pledge |
 | `update_pledge(pledge_id, req)` | `pledge_id: str`, `req: UpdatePledgeRequest` | `Pledge` | Update pledge |
-| `add_pledge_collateral(pledge_id, req)` | `pledge_id: str`, `req: AddPledgeCollateralRequest` | `Tuple[Pledge, PledgeAction]` | Add collateral |
-| `withdraw_pledge(pledge_id, req)` | `pledge_id: str`, `req: WithdrawPledgeRequest` | `Tuple[PledgeWithdrawal, PledgeAction]` | Withdraw (pledgee) |
-| `initiate_withdraw_pledge(pledge_id, req)` | `pledge_id: str`, `req: InitiateWithdrawPledgeRequest` | `Tuple[PledgeWithdrawal, PledgeAction]` | Initiate withdrawal (pledgor) |
-| `unpledge(pledge_id)` | `pledge_id: str` | `Tuple[Pledge, PledgeAction]` | Unpledge all funds |
+| `add_pledge_collateral(pledge_id, req)` | `pledge_id: str`, `req: AddPledgeCollateralRequest` | `AddPledgeCollateralResult` (`pledge_action_id`) | Add collateral |
+| `withdraw_pledge(pledge_id, req)` | `pledge_id: str`, `req: WithdrawPledgeRequest` | `WithdrawPledgeResult` (`pledge_withdrawal_id`, `pledge_action_id`) | Withdraw (pledgee) |
+| `initiate_withdraw_pledge(pledge_id, req)` | `pledge_id: str`, `req: InitiateWithdrawPledgeRequest` | `WithdrawPledgeResult` | Initiate withdrawal (pledgor) |
+| `unpledge(pledge_id)` | `pledge_id: str` | `UnpledgeResult` (`pledge_action_id`) | Unpledge all funds |
 | `reject_pledge(pledge_id, req)` | `pledge_id: str`, `req: RejectPledgeRequest` | `Pledge` | Reject pledge |
 | `list_pledge_actions(opts)` | `opts: ListPledgeActionsOptions` | `Tuple[List[PledgeAction], CursorPage]` | List actions (hash verified) |
 | `list_pledge_actions_for_approval(opts)` | `opts: ListPledgeActionsOptions` | `Tuple[List[PledgeAction], CursorPage]` | Get pending actions (hash verified) |
@@ -1449,12 +1449,12 @@ Provides lending offer and agreement management.
 |--------|------------|---------|-------------|
 | `get_lending_offer(offer_id)` | `offer_id: str` | `LendingOffer` | Get offer |
 | `list_lending_offers(opts)` | `opts: ListLendingOffersOptions` | `Tuple[List[LendingOffer], CursorPage]` | List offers |
-| `create_lending_offer(req)` | `req: CreateLendingOfferRequest` | `LendingOffer` | Create offer |
-| `cancel_lending_offer(offer_id)` | `offer_id: str` | `LendingOffer` | Cancel offer |
+| `create_lending_offer(request)` | `request: CreateLendingOfferRequest` | `str` (the new offer id) | Create offer |
+| `delete_lending_offer(offer_id)` | `offer_id: str` | `None` | Delete offer |
 | `get_lending_agreement(agreement_id)` | `agreement_id: str` | `LendingAgreement` | Get agreement |
 | `list_lending_agreements(opts)` | `opts: ListLendingAgreementsOptions` | `Tuple[List[LendingAgreement], CursorPage]` | List agreements |
 | `list_lending_agreements_for_approval(opts)` | `opts: ListLendingAgreementsOptions` | `Tuple[List[LendingAgreement], CursorPage]` | List agreements pending approval (`ids` filter) |
-| `accept_lending_offer(offer_id, req)` | `offer_id: str`, `req: AcceptLendingOfferRequest` | `LendingAgreement` | Accept offer |
+| `create_lending_agreement(request)` | `request: CreateLendingAgreementRequest` | `str` (the new agreement id) | Take up an offer |
 | `repay_lending_agreement(agreement_id, req)` | `agreement_id: str`, `req: RepayLendingAgreementRequest` | `LendingAgreement` | Repay loan |
 
 #### Example
@@ -1465,13 +1465,12 @@ offers, _ = client.taurus_network.lending.list_lending_offers()
 for offer in offers:
     print(f"Offer {offer.id}: {offer.amount} {offer.currency_id} at {offer.interest_rate}%")
 
-# Accept an offer
-agreement = client.taurus_network.lending.accept_lending_offer(
-    offer_id="offer-123",
-    req=AcceptLendingOfferRequest(
-        collateral_shared_address_id="addr-456",
-        collateral_amount="2000000000000000000",
-    ),
+# Take up an offer
+agreement_id = client.taurus_network.lending.create_lending_agreement(
+    CreateLendingAgreementRequest(
+        borrower_shared_address_id="addr-456",
+        lending_offer_id="offer-123",
+    )
 )
 ```
 
@@ -1516,11 +1515,11 @@ Provides address and asset sharing operations.
 | Method | Parameters | Returns | Description |
 |--------|------------|---------|-------------|
 | `list_shared_addresses(opts)` | `opts: ListSharedAddressesOptions` | `Tuple[List[SharedAddress], CursorPage]` | List shared addresses |
-| `create_shared_address(req)` | `req: CreateSharedAddressRequest` | `SharedAddress` | Share an address |
-| `revoke_shared_address(address_id)` | `address_id: str` | `None` | Revoke sharing |
+| `share_address(request)` | `request: ShareAddressRequest` | `None` | Share an address |
+| `unshare_address(shared_address_id)` | `shared_address_id: str` | `None` | Stop sharing an address |
 | `list_shared_assets(opts)` | `opts: ListSharedAssetsOptions` | `Tuple[List[SharedAsset], CursorPage]` | List shared assets |
-| `create_shared_asset(req)` | `req: CreateSharedAssetRequest` | `SharedAsset` | Share an asset |
-| `revoke_shared_asset(asset_id)` | `asset_id: str` | `None` | Revoke sharing |
+| `share_whitelisted_asset(request)` | `request: ShareWhitelistedAssetRequest` | `None` | Share a whitelisted asset |
+| `unshare_whitelisted_asset(shared_asset_id)` | `shared_asset_id: str` | `None` | Stop sharing an asset |
 
 #### Example
 
@@ -1531,12 +1530,8 @@ for addr in addresses:
     print(f"Shared: {addr.address} with {addr.target_participant_name}")
 
 # Share an address
-shared = client.taurus_network.sharing.create_shared_address(
-    CreateSharedAddressRequest(
-        internal_address_id="123",
-        target_participant_id="participant-456",
-        permissions=["VIEW", "RECEIVE"],
-    )
+client.taurus_network.sharing.share_address(
+    ShareAddressRequest(to_participant_id="participant-456", address_id="123")
 )
 ```
 
@@ -1833,20 +1828,20 @@ fails if this list drifts or if the prose above documents a method that does not
 
 ### PledgeService
 
-- `add_pledge_collateral(pledge_id: 'str', req: 'AddPledgeCollateralRequest') -> 'Tuple[Pledge, PledgeAction]'` — Add collateral to an existing pledge.
+- `add_pledge_collateral(pledge_id: 'str', req: 'AddPledgeCollateralRequest') -> 'AddPledgeCollateralResult'` — Add collateral to an existing pledge.
 - `approve_pledge_actions(actions: 'List[PledgeAction]', private_key: 'EllipticCurvePrivateKey', comment: 'str' = 'approving via taurus-protect-sdk-python') -> 'int'` — Approve multiple pledge actions with ECDSA signature.
-- `create_pledge(req: 'CreatePledgeRequest') -> 'Tuple[Pledge, PledgeAction]'` — Create a new pledge.
+- `create_pledge(req: 'CreatePledgeRequest') -> 'CreatePledgeResult'` — Create a new pledge.
 - `get_pledge(pledge_id: 'str') -> 'Pledge'` — Get a pledge by ID.
-- `initiate_withdraw_pledge(pledge_id: 'str', req: 'InitiateWithdrawPledgeRequest') -> 'Tuple[PledgeWithdrawal, PledgeAction]'` — Initiate withdrawal from a pledge (pledgor operation).
+- `initiate_withdraw_pledge(pledge_id: 'str', req: 'InitiateWithdrawPledgeRequest') -> 'WithdrawPledgeResult'` — Initiate withdrawal from a pledge (pledgor operation).
 - `list_pledge_actions(opts: 'Optional[ListPledgeActionsOptions]' = None) -> 'Tuple[List[PledgeAction], CursorPage]'` — List pledge actions, one page at a time, each hash verified against its payload.
 - `list_pledge_actions_for_approval(opts: 'Optional[ListPledgeActionsOptions]' = None) -> 'Tuple[List[PledgeAction], CursorPage]'` — List pledge actions pending approval, one page at a time.
 - `list_pledge_withdrawals(opts: 'Optional[ListPledgeWithdrawalsOptions]' = None) -> 'Tuple[List[PledgeWithdrawal], CursorPage]'` — List pledge withdrawals, one page at a time.
 - `list_pledges(opts: 'Optional[ListPledgesOptions]' = None) -> 'Tuple[List[Pledge], CursorPage]'` — List pledges, one page at a time.
 - `reject_pledge(pledge_id: 'str', req: 'RejectPledgeRequest') -> 'Pledge'` — Reject a pledge.
 - `reject_pledge_actions(req: 'RejectPledgeActionsRequest') -> 'int'` — Reject multiple pledge actions.
-- `unpledge(pledge_id: 'str') -> 'Tuple[Pledge, PledgeAction]'` — Unpledge all funds from a pledge.
+- `unpledge(pledge_id: 'str') -> 'UnpledgeResult'` — Unpledge all funds from a pledge.
 - `update_pledge(pledge_id: 'str', req: 'UpdatePledgeRequest') -> 'Pledge'` — Update a pledge's default destination.
-- `withdraw_pledge(pledge_id: 'str', req: 'WithdrawPledgeRequest') -> 'Tuple[PledgeWithdrawal, PledgeAction]'` — Withdraw from a pledge (pledgee operation).
+- `withdraw_pledge(pledge_id: 'str', req: 'WithdrawPledgeRequest') -> 'WithdrawPledgeResult'` — Withdraw from a pledge (pledgee operation).
 
 ### PriceService
 

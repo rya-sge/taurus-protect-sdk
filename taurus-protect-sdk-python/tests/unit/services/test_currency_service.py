@@ -23,8 +23,8 @@ class TestList:
         service, api = self._make_service()
 
         reply = MagicMock()
-        reply.currencies = [MagicMock(), MagicMock()]
-        reply.result = None
+        reply.result = [MagicMock(), MagicMock()]
+        reply.currencies = None
         api.wallet_service_get_currencies.return_value = reply
 
         with patch(
@@ -39,8 +39,8 @@ class TestList:
         service, api = self._make_service()
 
         reply = MagicMock()
-        reply.currencies = None
         reply.result = None
+        reply.currencies = None
         api.wallet_service_get_currencies.return_value = reply
 
         result = service.list()
@@ -50,8 +50,8 @@ class TestList:
         service, api = self._make_service()
 
         reply = MagicMock()
-        reply.currencies = None
         reply.result = None
+        reply.currencies = None
         api.wallet_service_get_currencies.return_value = reply
 
         service.list(show_disabled=True)
@@ -81,8 +81,8 @@ class TestGet:
         service, api = self._make_service()
 
         reply = MagicMock()
-        reply.currencies = None
         reply.result = None
+        reply.currencies = None
         api.wallet_service_get_currencies.return_value = reply
 
         with patch(
@@ -100,8 +100,8 @@ class TestGet:
         mock_currency.id = "ETH"
 
         reply = MagicMock()
-        reply.currencies = [MagicMock()]
-        reply.result = None
+        reply.result = [MagicMock()]
+        reply.currencies = None
         api.wallet_service_get_currencies.return_value = reply
 
         with patch(
@@ -139,8 +139,7 @@ class TestGetByBlockchain:
 
         mock_currency = MagicMock()
         reply = MagicMock()
-        reply.currency = MagicMock()
-        reply.result = None
+        reply.result = MagicMock()
         api.wallet_service_get_currency.return_value = reply
 
         with patch(
@@ -155,7 +154,6 @@ class TestGetByBlockchain:
         service, api = self._make_service()
 
         reply = MagicMock()
-        reply.currency = None
         reply.result = None
         api.wallet_service_get_currency.return_value = reply
 
@@ -181,8 +179,7 @@ class TestGetBaseCurrency:
 
         mock_currency = MagicMock()
         reply = MagicMock()
-        reply.currency = MagicMock()
-        reply.result = None
+        reply.result = MagicMock()
         api.wallet_service_get_base_currency.return_value = reply
 
         with patch(
@@ -197,7 +194,6 @@ class TestGetBaseCurrency:
         service, api = self._make_service()
 
         reply = MagicMock()
-        reply.currency = None
         reply.result = None
         api.wallet_service_get_base_currency.return_value = reply
 

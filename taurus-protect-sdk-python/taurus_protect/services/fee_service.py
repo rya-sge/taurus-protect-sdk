@@ -82,7 +82,7 @@ class FeeService(BaseService):
             resp = self._api.fee_service_get_fees_v2()
 
             # Find the fee info for the requested currency
-            result = getattr(resp, "result", None) or getattr(resp, "fees", None)
+            result = resp.result
 
             if not result:
                 # Return empty estimate if no data
@@ -127,7 +127,7 @@ class FeeService(BaseService):
         try:
             resp = self._api.fee_service_get_fees_v2()
 
-            result = getattr(resp, "result", None) or getattr(resp, "fees", None)
+            result = resp.result
             if not result:
                 return []
 

@@ -76,7 +76,7 @@ class CurrencyService(BaseService):
                 include_logo=include_logo if include_logo else None,
             )
 
-            result = getattr(resp, "currencies", None) or getattr(resp, "result", None)
+            result = resp.result
             return currencies_from_dto(result) if result else []
         except Exception as e:
             raise self._handle_error(e) from e
@@ -158,7 +158,7 @@ class CurrencyService(BaseService):
                 include_logo=None,
             )
 
-            result = getattr(resp, "currency", None) or getattr(resp, "result", None)
+            result = resp.result
             currency = currency_from_dto(result)
 
             if currency is None:
@@ -189,7 +189,7 @@ class CurrencyService(BaseService):
         try:
             resp = self._api.wallet_service_get_base_currency()
 
-            result = getattr(resp, "currency", None) or getattr(resp, "result", None)
+            result = resp.result
             currency = currency_from_dto(result)
 
             if currency is None:

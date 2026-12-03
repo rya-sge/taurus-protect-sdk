@@ -662,7 +662,7 @@
       "methods": [
         {
           "name": "add_pledge_collateral",
-          "signature": "add_pledge_collateral(pledge_id: 'str', req: 'AddPledgeCollateralRequest') -> 'Tuple[Pledge, PledgeAction]'",
+          "signature": "add_pledge_collateral(pledge_id: 'str', req: 'AddPledgeCollateralRequest') -> 'AddPledgeCollateralResult'",
           "doc": "Add collateral to an existing pledge."
         },
         {
@@ -672,7 +672,7 @@
         },
         {
           "name": "create_pledge",
-          "signature": "create_pledge(req: 'CreatePledgeRequest') -> 'Tuple[Pledge, PledgeAction]'",
+          "signature": "create_pledge(req: 'CreatePledgeRequest') -> 'CreatePledgeResult'",
           "doc": "Create a new pledge."
         },
         {
@@ -682,7 +682,7 @@
         },
         {
           "name": "initiate_withdraw_pledge",
-          "signature": "initiate_withdraw_pledge(pledge_id: 'str', req: 'InitiateWithdrawPledgeRequest') -> 'Tuple[PledgeWithdrawal, PledgeAction]'",
+          "signature": "initiate_withdraw_pledge(pledge_id: 'str', req: 'InitiateWithdrawPledgeRequest') -> 'WithdrawPledgeResult'",
           "doc": "Initiate withdrawal from a pledge (pledgor operation)."
         },
         {
@@ -717,7 +717,7 @@
         },
         {
           "name": "unpledge",
-          "signature": "unpledge(pledge_id: 'str') -> 'Tuple[Pledge, PledgeAction]'",
+          "signature": "unpledge(pledge_id: 'str') -> 'UnpledgeResult'",
           "doc": "Unpledge all funds from a pledge."
         },
         {
@@ -727,7 +727,7 @@
         },
         {
           "name": "withdraw_pledge",
-          "signature": "withdraw_pledge(pledge_id: 'str', req: 'WithdrawPledgeRequest') -> 'Tuple[PledgeWithdrawal, PledgeAction]'",
+          "signature": "withdraw_pledge(pledge_id: 'str', req: 'WithdrawPledgeRequest') -> 'WithdrawPledgeResult'",
           "doc": "Withdraw from a pledge (pledgee operation)."
         }
       ]

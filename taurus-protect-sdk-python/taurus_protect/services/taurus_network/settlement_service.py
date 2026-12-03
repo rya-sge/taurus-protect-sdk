@@ -370,12 +370,9 @@ class SettlementService(BaseService):
 
             resp = self._settlement_api.taurus_network_service_create_settlement(body=body)
 
-            result = getattr(resp, "result", None)
-            if result:
-                return getattr(result, "id", "") or ""
-
-            # Check for id directly on response
-            return getattr(resp, "id", "") or ""
+            # The reply carries `settlement_id`. This read `result` / `id`, which it does not have,
+            # so every successful create returned "" instead of the new settlement's id.
+            return resp.settlement_id or ""
         except Exception as e:
             raise self._handle_error(e) from e
 

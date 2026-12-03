@@ -596,20 +596,31 @@ they skip. The Java Taurus-NETWORK gaps are the "systematically thinner" item ab
 
 ---
 
-## Python service-layer leftovers from the pagination pass
+## Python row mappers still read fields no generated model has
 
-**What:** (1) Non-list reads still use `getattr(resp, …)`: address get/create/proof, pledge writes,
-webhook create, fiat `get_account`, exchange reads. (2) `_handle_error` turns any non-SDK exception —
-real code bugs included — into a retryable `ServerError(500)`. (3) `VisibilityGroupService.get`
-swallows every exception while fetching group users (a bare `except Exception: pass`, which the
-repo's anti-patterns forbid). (4) About 30 service files import error classes inside functions.
-(5) `docs/SERVICES.md` still carries stale prose rows (`approve_request`/`reject_request`, lending
-cancel/accept, sharing create/revoke).
+**What:** Delete, or map from the real wire name, the row fields these mappers read through
+`getattr`. None of the names exists on ANY generated model, so the model field is always empty:
 
-**Why:** (2) is the one that matters: a `TypeError` from a defect reported as a retryable server
-error invites retries of a bug and hides it — the same class the whitelist error taxonomy fixed.
+| File | Mapper | Names read |
+|---|---|---|
+| `services/fee_service.py` | `_map_fee_estimate` | `slow`, `standard`, `fast`, `average`, `medium`, `fee_low`, `fee_medium`, `fee_high`, `gas_price` |
+| `services/staking_service.py` | `_map_staking_info_from_dto` | `stake`, `staked_amount`, `staked_at`, `accumulated_rewards`, `activation_epoch`, `deactivation_epoch`, `unbonding_at`, `vote_pubkey` |
+| `services/staking_service.py` | `_map_validator_from_dto` | `commission`, `commission_rate`, `effective_balance` |
+| `services/exchange_service.py` | `exchange_from_dto` | `pending_balance`, `exchange_label`, `currencyId`, `createdAt`, `updatedAt` |
+| `services/blockchain_service.py` | `blockchain_from_dto` | `block_time`, `confirmations_required`, `native_currency` (and camelCase twins) |
+| `services/taurus_network/settlement_service.py` | `_settlement_from_dto` | clip `transactions` |
+| `services/taurus_network/sharing_service.py` | `_shared_address_from_dto` | `trail`, trail entry `changed_at` |
+| `services/taurus_network/lending_service.py` | `_collateral_requirement_from_dto` | `percentage` |
 
-**Depends on:** nothing.
+Many other `getattr` reads use a camelCase name next to the real snake_case one and are only dead
+fallbacks.
+
+**Why:** Same class as the fee payer / job / TypeScript row-mapper fix of 2026-12-02: an always-empty
+field reads as "the server said nothing". Found by scanning every `getattr(x, "name")` in
+`services/` against the field names of all 730 generated models. The same scan found every
+REPLY-level read that named a missing field; those are fixed.
+
+**Depends on:** nothing. Removing a field is a breaking model change, so pair it with a release.
 
 ---
 

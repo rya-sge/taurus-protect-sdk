@@ -405,6 +405,19 @@ Python-specific, and each of these cost real time:
   counterpart is `isPassThroughSdkError`; the lists differ only where the SDKs' types do. `tests/unit/services/test_error_passthrough.py` pins
   it, and fails on any `except Exception` in `services/` that is not the one-line funnel
   unless it is listed there with a reason — add a new special case to that list.
+- **`_handle_error` maps only `MAPPED_ERRORS`** (`services/_base.py`): the generated
+  `ApiException` (any HTTP status), `urllib3` errors and `OSError` (connection reset, timeout).
+  Anything else that is not in `PASS_THROUGH_ERRORS` (a `TypeError`, `AttributeError`, `KeyError`,
+  the generated client's `ApiTypeError`, a caller's token provider failing) is re-raised as itself.
+  It became a retryable `ServerError(500)`, so a bug was retried and read as an outage. A test
+  that simulates an HTTP failure must raise a real `ApiException(status=...)`; a bare
+  `Exception` with a `status` attribute is now a defect and is re-raised.
+- **Read replies through their generated attributes, never `getattr(resp, ...)` with guesses.**
+  A scan of every reply read against its generated type (2026-12-02) found five pledge writes
+  that raised a 500 after every successful call, three creates returning `""`, and an always-empty
+  `list_providers`, all of which passed their tests: the mocks put data on the invented attribute
+  and `None` on the real one, or were a bare `MagicMock` that answers every attribute. Stub the
+  transport (`StubTransport`) for a reply test.
 - **Widening a funnel means propagating the SDK TAXONOMY, both directions.** The obvious half
   is not remapping `IntegrityError` to a retryable `ServerError(500)`. The half that was
   missed: the whitelist approve paths wrapped **everything** into

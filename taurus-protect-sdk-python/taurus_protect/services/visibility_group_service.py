@@ -9,6 +9,7 @@ from taurus_protect.errors import (
 )
 from taurus_protect.mappers.visibility_group import (
     visibility_group_from_dto,
+    visibility_group_user_from_dto,
     visibility_groups_from_dto,
 )
 from taurus_protect.models.visibility_group import VisibilityGroup
@@ -76,25 +77,19 @@ class VisibilityGroupService(BaseService):
 
             for group in groups:
                 if group.id == group_id:
-                    # Try to fetch users for this group
-                    try:
-                        users_resp = self._visibility_groups_api.user_service_get_users_by_visibility_group_id(
-                            visibility_group_id=group_id,
-                        )
-                        users_result = getattr(users_resp, "result", None)
-                        if users_result:
-                            from taurus_protect.mappers.visibility_group import (
-                                visibility_group_user_from_dto,
-                            )
-
-                            group.users = [
-                                u
-                                for dto in users_result
-                                if (u := visibility_group_user_from_dto(dto)) is not None
-                            ]
-                    except Exception:
-                        # If we can't fetch users, return the group without them
-                        pass
+                    # A failure here propagates (through the funnel below) rather than returning
+                    # the group without users: a group whose user list silently failed to load
+                    # read as a group with no users. Go and Java fetch the users as a separate
+                    # call that errors.
+                    users_resp = self._visibility_groups_api.user_service_get_users_by_visibility_group_id(
+                        visibility_group_id=group_id,
+                    )
+                    if users_resp.result:
+                        group.users = [
+                            u
+                            for dto in users_resp.result
+                            if (u := visibility_group_user_from_dto(dto)) is not None
+                        ]
                     return group
 
             raise NotFoundError(f"Visibility group {group_id} not found")
