@@ -24,9 +24,11 @@ A Java SDK for interacting with the Taurus-PROTECT API, providing secure cryptoc
 
 ### Installation
 
-Build and install the SDK locally:
+The SDK is not yet published on Maven Central. Build it and install it in your local Maven repository (`~/.m2`):
 
 ```bash
+git clone https://github.com/taurushq-io/taurus-protect-sdk.git
+cd taurus-protect-sdk/taurus-protect-sdk-java
 mvn clean install
 ```
 

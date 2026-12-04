@@ -25,16 +25,18 @@ A Go SDK for interacting with the Taurus-PROTECT API, providing secure cryptocur
 
 ### Installation
 
-Install the SDK using Go modules:
+No version of the SDK is tagged yet, so `go get` cannot resolve `v1.1.0` (it would fetch an untagged snapshot of the default branch instead). Clone the repository and point your module at the local copy:
 
 ```bash
-go get github.com/taurushq-io/taurus-protect-sdk/taurus-protect-sdk-go
+git clone https://github.com/taurushq-io/taurus-protect-sdk.git
 ```
 
-Or add to your `go.mod`:
+Then add to your `go.mod`:
 
 ```go
 require github.com/taurushq-io/taurus-protect-sdk/taurus-protect-sdk-go v1.1.0
+
+replace github.com/taurushq-io/taurus-protect-sdk/taurus-protect-sdk-go => /path/to/taurus-protect-sdk/taurus-protect-sdk-go
 ```
 
 ### Dependencies

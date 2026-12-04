@@ -24,13 +24,8 @@ A Python SDK for interacting with the Taurus-PROTECT API, providing secure crypt
 
 ### Installation
 
-Install the SDK using pip:
-
-```bash
-pip install taurus-protect-sdk
-```
-
-Or install from source:
+The SDK is not yet published on PyPI, so `pip install taurus-protect-sdk` does not work.
+Install it from source:
 
 ```bash
 git clone https://github.com/taurushq-io/taurus-protect-sdk.git

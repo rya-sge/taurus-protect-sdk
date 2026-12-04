@@ -24,16 +24,20 @@ A TypeScript SDK for interacting with the Taurus-PROTECT API, providing secure c
 
 ### Installation
 
-Install the SDK using npm:
+The SDK is not yet published on npm, so `npm install @taurushq/protect-sdk` does not work.
+Build it from source:
 
 ```bash
-npm install @taurushq/protect-sdk
+git clone https://github.com/taurushq-io/taurus-protect-sdk.git
+cd taurus-protect-sdk/taurus-protect-sdk-typescript
+npm install
+npm run build
 ```
 
-Or using yarn:
+Then, from your project, install the built package by its path:
 
 ```bash
-yarn add @taurushq/protect-sdk
+npm install /path/to/taurus-protect-sdk/taurus-protect-sdk-typescript
 ```
 
 ### Client Initialization
