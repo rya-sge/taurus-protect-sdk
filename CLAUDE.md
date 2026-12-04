@@ -66,6 +66,28 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 * No Laziness: Find root causes. No temporary fixes. Senior developer standards.
 * Minimal Impact: Changes should only touch what's necessary. Avoid introducing bugs.
 
+## Update `CHANGELOG.md` with every change
+
+Every change a user of the SDKs, or a contributor, could notice gets an entry in the root
+`CHANGELOG.md`, in the same task as the change, not as a later step. That covers code in any of
+the four SDKs, a public API, behaviour, security, dependencies or runtime versions, the build
+and CI, and docs that change what a reader would do (for example, the install instructions).
+Skip it only for changes nobody outside the task can see: a typo, a comment, a test-only
+refactor, an internal file such as this one or `TODOS.md`.
+
+- Write under the top, unreleased section (`## [x.y.z] - Unreleased`). If there is none (the
+  last release is dated), add one rather than editing a released section.
+- Pick the Keep a Changelog heading: **Breaking** (anything that can break a caller: removed or
+  renamed API, changed signature or return type, raised runtime floor), Added, Changed,
+  Deprecated, Removed, Fixed, Security.
+- Start the entry with the scope in bold: the SDKs it affects (`**Go, Java:**`), or `**CI:**` /
+  `**Docs:**`. Say what was wrong or missing before and what it does now, in plain words, so a
+  caller can tell whether it affects them. Name the gate or vector file that pins it, if any.
+- Don't write a release date or create a tag: that is the release step, and the user does it.
+- A change that alters what a 1.0 caller must write also gets a row in the Go SDK's
+  `docs/MIGRATION_1.1.md`.
+- In the final summary, say which changelog entry was added, or why none was needed.
+
 ## Repository Overview
 
 This is a monorepo containing SDKs for the Taurus-PROTECT API, a cryptocurrency custody and transaction management platform.
