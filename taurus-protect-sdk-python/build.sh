@@ -5,7 +5,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
 MIN_PYTHON_VERSION="3.11"
-VENV_DIR=".venv"
+# PYTHON_SDK_VENV moves the venv out of the checkout (scripts/gates/docker.sh does: a venv made
+# on the host points at the host's interpreter).
+VENV_DIR="${PYTHON_SDK_VENV:-.venv}"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -209,6 +211,16 @@ docs() {
     "$(dirname "$0")/../scripts/api-surface/generate.sh" python "$mode"
 }
 
+# The static-analysis gates: the steps of the CI `gates` job, which calls this, so a local run
+# and CI cannot drift. Only the docs check: `lint` is abandoned (see CLAUDE.md). Its extractor
+# imports the SDK, so the package is installed into the venv first. scripts/gates/docker.sh
+# runs it in a pinned Python image.
+gates() {
+    install_deps
+    docs --check
+    info "All gates passed"
+}
+
 usage() {
     cat << EOF
 Usage: $0 [command] [args]
@@ -224,6 +236,8 @@ Commands:
     e2e-one <pattern>  Run a single E2E test matching pattern
     lint               Run linters (black, isort, flake8, mypy)
     format             Format code with black and isort
+    docs [--check]     Regenerate the docs method index (--check: fail on drift)
+    gates              The CI gates: install, then docs --check (lint is not one)
     generate           Run OpenAPI and protobuf code generation
     clean              Clean build artifacts
     install            Install package in development mode
@@ -291,6 +305,9 @@ main() {
             ;;
         docs)
             docs "${2:-}"
+            ;;
+        gates)
+            gates
             ;;
         format)
             setup_venv

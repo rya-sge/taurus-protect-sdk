@@ -196,6 +196,19 @@ docs() {
     "$(dirname "$0")/../scripts/api-surface/generate.sh" typescript "$mode"
 }
 
+# The static-analysis gates: the steps of the CI `gates` job, which calls this, so a local run
+# and CI cannot drift. `npm ci` reinstalls node_modules exactly from the lock file, without
+# dependency install scripts. scripts/gates/docker.sh runs it in a pinned Node image.
+do_gates() {
+    info "Installing dependencies from the lock file (npm ci --ignore-scripts)..."
+    npm ci --ignore-scripts
+    info "Type-checking (tsc --noEmit)..."
+    npx tsc --noEmit
+    do_lint
+    docs --check
+    info "All gates passed"
+}
+
 usage() {
     cat << EOF
 Usage: $0 [command] [args]
@@ -210,7 +223,9 @@ Commands:
     e2e                Run E2E tests (requires API access)
     e2e-one <pattern>  Run a single E2E test matching pattern
     lint               Run linter
-    generate           Generate OpenAPI and Protobuf code
+    docs [--check]     Regenerate the docs method index (--check: fail on drift)
+    gates              The CI gates: npm ci, tsc --noEmit, lint, docs --check
+    generate          Generate OpenAPI and Protobuf code
     clean              Clean build artifacts
     (default)          Build and run unit tests
     help               Show this help message
@@ -271,6 +286,9 @@ case "$COMMAND" in
         ;;
     "docs")
         docs "${2:-}"
+        ;;
+    "gates")
+        do_gates
         ;;
     "generate")
         install_deps

@@ -113,6 +113,24 @@ TypeScript: Linux only, unit tests on the oldest and newest supported release (J
 cannot read JDK 25 classes, and PMD then reports ~84 false violations); **no Python lint** (abandoned, below). Each SDK's
 `./build.sh` stays the definition of "green". Don't claim "CI passes" without naming the job.
 
+**`./build.sh gates` IS the CI `gates` job** — each workflow's gates job runs only that command,
+so add or change a gate there, never in the YAML. Go: lint, vuln, `GOARCH=386` build, docs check.
+Java: install (checks skipped), Checkstyle/PMD/SpotBugs on `-pl client`, docs check; `lint` refuses
+JDK ≥ 25. Python: install into the venv, docs check. TypeScript: `npm ci --ignore-scripts`,
+`tsc --noEmit`, lint, docs check.
+
+**`scripts/gates/docker.sh <go|java|python|typescript|all>` runs the same `./build.sh gates` in a
+pinned image**, so no local toolchain is needed (here, Go is 1.26.0, below the 1.26.11 floor, and
+the default JDK is 25). The images are the official `golang`, `maven` (Temurin 21), `python`
+and `node` ones, at the versions the CI jobs install, pinned by digest in `image_for`; when a
+workflow's version moves, move the image with it. `scripts/gates/Dockerfile` only adds `python3`
+where missing (the Maven image). Caches live in `~/.cache/taurus-sdk-gates/<sdk>`: first runs took
+47 s (Python), 58 s (TypeScript), 8 min (Go, building golangci-lint), 14 min (Java, filling the
+Maven repository); warm runs 18 s (Go) and 5 min (Java: the `install` builds every module's
+javadoc). Runs as the
+current user with the checkout mounted read-write, so `target/` and `node_modules` change as on a
+local run; Python's venv goes to the cache (`PYTHON_SDK_VENV`), never the checkout.
+
 Baselines measured against committed `main`/`master` (see `CLAUDE.local.md` for the
 `git archive HEAD` technique) — know these before blaming a branch for a red gate:
 

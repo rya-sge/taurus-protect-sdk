@@ -63,7 +63,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
-      - run: npm ci --ignore-scripts
-      - run: npx tsc --noEmit
-      - run: npm run lint
-      - run: ./build.sh docs --check
+      # npm ci --ignore-scripts, tsc --noEmit, lint, the docs check; scripts/gates/docker.sh
+      # runs the same.
+      - run: ./build.sh gates

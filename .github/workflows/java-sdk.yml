@@ -75,8 +75,6 @@ jobs:
           # download every plugin and dependency on each job.
           cache: maven
           cache-dependency-path: taurus-protect-sdk-java/**/pom.xml
-      # The checks run on the client module alone, so the generated modules must be installed
-      # first; same flags as `./build.sh install`.
-      - run: mvn -B install -DskipTests -Dspotbugs.skip=true -Dpmd.skip=true -Dcheckstyle.skip=true
-      - run: mvn -B -pl client checkstyle:check pmd:check spotbugs:check
-      - run: ./build.sh docs --check
+      # Install (checks skipped), Checkstyle/PMD/SpotBugs on the client module, the docs check;
+      # scripts/gates/docker.sh runs the same.
+      - run: ./build.sh gates

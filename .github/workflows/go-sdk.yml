@@ -68,7 +68,5 @@ jobs:
         with:
           go-version-file: taurus-protect-sdk-go/go.mod
           cache-dependency-path: taurus-protect-sdk-go/go.sum
-      - run: ./build.sh lint
-      - run: ./build.sh vuln
-      - run: GOARCH=386 go build ./pkg/...
-      - run: ./build.sh docs --check
+      # lint, vuln, the 32-bit build and the docs check; scripts/gates/docker.sh runs the same.
+      - run: ./build.sh gates

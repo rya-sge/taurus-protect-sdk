@@ -167,6 +167,17 @@ docs() {
     "$(dirname "$0")/../scripts/api-surface/generate.sh" go "$mode"
 }
 
+# The static-analysis gates: the steps of the CI `gates` job, which calls this, so a local run
+# and CI cannot drift. scripts/gates/docker.sh runs it in a pinned Go image.
+gates() {
+    lint
+    vuln
+    info "Building for 32-bit (GOARCH=386)..."
+    GOARCH=386 go build ./pkg/...
+    docs --check
+    info "All gates passed"
+}
+
 # Show usage
 usage() {
     cat << EOF
@@ -183,6 +194,8 @@ Commands:
     e2e-one <pattern>  Run a single E2E test matching pattern (regex)
     lint               Run golangci-lint (pinned release, .golangci.yml)
     vuln               Run govulncheck (fails on a reachable known vulnerability)
+    docs [--check]     Regenerate the docs method index (--check: fail on drift)
+    gates              The CI gates: lint, vuln, 32-bit build, docs --check
     generate           Run OpenAPI and protobuf code generation
     clean              Clean build artifacts
     all                Build and test (default)
@@ -249,6 +262,9 @@ main() {
             ;;
         docs)
             docs "${2:-}"
+            ;;
+        gates)
+            gates
             ;;
         generate)
             generate

@@ -130,6 +130,11 @@ Changes since 1.0.0 (commit `1bbce52`).
 - **Go:** a test that every `ListWallets` filter reaches the request under its own name.
 - `.gitattributes` keeps LF line endings for shell scripts and `go.mod`, so a Windows checkout can
   run `build.sh` from Git Bash.
+- **CI:** `./build.sh gates` in each SDK runs exactly the steps of that SDK's CI `gates` job, and the
+  four workflows now call it, so a local run and CI cannot drift. `scripts/gates/docker.sh
+  <go|java|python|typescript|all>` runs it in a pinned Docker image (official `golang`, `maven` on
+  Temurin 21, `python`, `node`, at the CI versions, pinned by digest), so no local Go, JDK, Node or
+  Python is needed; downloads are cached in `~/.cache/taurus-sdk-gates`.
 
 ### Changed
 
@@ -140,7 +145,12 @@ Changes since 1.0.0 (commit `1bbce52`).
   `scripts/resources/strict-base64-vectors.json`.
 - **Go:** `./build.sh lint` runs a pinned golangci-lint (v2.15.0) instead of skipping when none is
   installed; `build.sh` reads the minimum Go version from `go.mod` and compares patch versions.
+- **Java:** `./build.sh lint` runs the static analysis as CI does: it installs the modules first, then
+  runs Checkstyle, PMD and SpotBugs on the client module. It ran them on the whole reactor without
+  installing, so its result differed from CI's. It stops on JDK 25 or later, where PMD 7.0.0 and
+  SpotBugs 4.8.6 cannot read the class files and PMD reports about 84 false violations.
 - **Python:** `build.sh` enforces the minimum Python version; it was declared but never checked.
+  `PYTHON_SDK_VENV` puts its virtual environment outside the checkout (default `.venv`).
 - **Python:** the license is declared as the SPDX expression `license = "MIT"`, and the build needs
   setuptools 77 or later. The old form is deprecated by setuptools, which stops building it after
   2027-02-18.

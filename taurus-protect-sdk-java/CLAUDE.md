@@ -8,7 +8,8 @@
 ./build.sh unit      # Unit tests only
 ./build.sh build     # Compile only
 ./build.sh verify    # Full verification (compile + test + static analysis)
-./build.sh lint      # SpotBugs, PMD, Checkstyle
+./build.sh lint      # install, then Checkstyle, PMD, SpotBugs on -pl client (JDK 21; refuses >= 25)
+./build.sh gates     # the CI gates job: lint + docs --check (../scripts/gates/docker.sh java: in Docker)
 ./build.sh generate  # OpenAPI + protobuf code generation
 ./build.sh clean     # Clean artifacts
 ./build.sh install   # Fast local install (skip checks)
