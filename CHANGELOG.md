@@ -233,6 +233,12 @@ Changes since 1.0.0 (commit `1bbce52`).
   that downloaded every dependency on each job.
 - **CI:** the Java static-analysis job (Checkstyle, PMD, SpotBugs) runs on JDK 21. On JDK 25, PMD 7.0.0
   cannot read the JDK's class files and reported 84 false violations.
+- **Docs:** the four READMEs no longer give `pip install taurus-protect-sdk`, `npm install` /
+  `yarn add @taurushq/protect-sdk` or `go get` as the way to install. None of the SDKs is
+  published on PyPI, npm or Maven Central, and no Go version is tagged, so those commands failed
+  (or, for Go, fetched an untagged 1.0.0 snapshot). Each README now says so and installs from
+  source: `pip install -e .`, `npm run build` then an install by path, `mvn clean install`, and a
+  Go `replace` directive to a local clone.
 
 ### Security
 
