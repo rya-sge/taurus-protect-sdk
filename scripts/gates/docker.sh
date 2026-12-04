@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
-# Runs an SDK's static-analysis gates -- `./build.sh gates`, the same steps as its CI `gates`
-# job -- in a pinned Docker image, so the result does not depend on the Go, JDK, Node or Python
-# installed on this machine.
+# Runs the static-analysis gates in pinned Docker images, so the result does not depend on the Go,
+# JDK, Node or Python installed on this machine:
 #
-#   scripts/gates/docker.sh <go|java|python|typescript|all>
+#   scripts/gates/docker.sh <go|java|python|typescript|repo|all>
 #
-# Images: official, pinned by digest below, at the versions the CI gates jobs use (see
-# image_for). The local image built from them only adds python3 where it is missing.
+#   <sdk>  that SDK's `./build.sh gates`, the same steps as its CI `gates` job
+#   repo   scripts/gates/repo.sh, the repository-wide gates (CI workflow repo-checks.yml)
+#   all    the four SDKs, then repo
+#
+# Images: official, pinned by digest below, at the versions the CI jobs use (see image_for).
+# The image built for an SDK only adds python3 where it is missing (Dockerfile); the one for
+# `repo` combines all four toolchains from the same pinned images (Dockerfile.repo).
 #
 # Caches (Go modules, Maven repository, npm and pip caches, the Python venv) live in
-# ${TAURUS_GATES_CACHE:-~/.cache/taurus-sdk-gates}/<sdk>, so only the first run downloads.
+# ${TAURUS_GATES_CACHE:-~/.cache/taurus-sdk-gates}/<target>, so only the first run downloads.
 # Network: needed for that first run, and for govulncheck's database on every Go run.
 #
 # The repository is mounted read-write and the gates write into it as a local run does, as the
@@ -23,10 +27,10 @@ HERE="$ROOT/scripts/gates"
 CACHE_ROOT="${TAURUS_GATES_CACHE:-$HOME/.cache/taurus-sdk-gates}"
 SDKS=(go java python typescript)
 
-# Keep each image in step with its CI workflow (.github/workflows/<sdk>-sdk.yml, `gates` job).
-# To update one: pick the tag, `docker pull` it, and take the digest from
-# `docker image inspect --format '{{index .RepoDigests 0}}' <tag>` (the multi-arch index, the
-# same digest Docker Hub lists for the tag).
+# Keep each image in step with its CI workflow (.github/workflows/<sdk>-sdk.yml, and the setup
+# steps of repo-checks.yml). To update one: pick the tag, `docker pull` it, and take the digest
+# from `docker image inspect --format '{{index .RepoDigests 0}}' <tag>` (the multi-arch index,
+# the same digest Docker Hub lists for the tag).
 image_for() {
     case "$1" in
         # setup-go reads go.mod's `go` line: the image is that exact release.
@@ -43,24 +47,42 @@ image_for() {
 }
 
 usage() {
-    echo "Usage: $0 <go|java|python|typescript|all>" >&2
+    echo "Usage: $0 <go|java|python|typescript|repo|all>" >&2
     exit 2
 }
 
-run_one() {
-    local sdk="$1" base digest tag cache
-    base="$(image_for "$sdk")"
-    digest="${base##*sha256:}"
-    tag="taurus-sdk-gates-$sdk:${digest:0:12}"
-    cache="$CACHE_ROOT/$sdk"
-    mkdir -p "$cache/home"
-
-    echo "==> $sdk: $base"
-    local out
-    if ! out="$(docker build --quiet --build-arg "BASE=$base" --tag "$tag" "$HERE" 2>&1)"; then
+# Builds the image for a target (an SDK or `repo`) and prints its tag.
+build_image() {
+    local target="$1" id out
+    local build=(docker build --quiet)
+    if [[ "$target" == repo ]]; then
+        id="$(for sdk in "${SDKS[@]}"; do image_for "$sdk"; done | sha256sum | cut -c1-12)"
+        build+=(--file "$HERE/Dockerfile.repo"
+            --build-arg "GO_IMAGE=$(image_for go)"
+            --build-arg "MAVEN_IMAGE=$(image_for java)"
+            --build-arg "NODE_IMAGE=$(image_for typescript)"
+            --build-arg "PYTHON_IMAGE=$(image_for python)")
+    else
+        local base
+        base="$(image_for "$target")"
+        id="${base##*sha256:}"
+        id="${id:0:12}"
+        build+=(--file "$HERE/Dockerfile" --build-arg "BASE=$base")
+    fi
+    local tag="taurus-sdk-gates-$target:$id"
+    if ! out="$("${build[@]}" --tag "$tag" "$HERE" 2>&1)"; then
         echo "$out" >&2
         return 1
     fi
+    echo "$tag"
+}
+
+run_one() {
+    local target="$1" tag cache
+    echo "==> $target"
+    tag="$(build_image "$target")"
+    cache="$CACHE_ROOT/$target"
+    mkdir -p "$cache/home"
 
     local args=(
         --rm --init
@@ -69,42 +91,35 @@ run_one() {
         --env HOME=/cache/home
         --volume "$ROOT:/src"
         --volume "$cache:/cache"
-        --workdir "/src/taurus-protect-sdk-$sdk"
+        # Go: run the image's Go, never download another one (GOTOOLCHAIN=local).
+        --env GOPATH=/cache/go --env GOCACHE=/cache/go-build --env GOTOOLCHAIN=local
+        # Maven: Java takes user.home from the passwd entry, which this uid does not have.
+        --env MAVEN_CONFIG=/cache/home/.m2 --env "MAVEN_OPTS=-Duser.home=/cache/home"
+        # Python: a venv per image, in the cache rather than the checkout's .venv. Python's
+        # build.sh and the docs extractor both read PYTHON_SDK_VENV.
+        --env "PYTHON_SDK_VENV=/cache/venv-${tag##*:}"
     )
-    local cmd=(./build.sh gates)
-    case "$sdk" in
-        go)
-            # GOTOOLCHAIN=local: run the image's Go, never download another one.
-            args+=(--env GOPATH=/cache/go --env GOCACHE=/cache/go-build --env GOTOOLCHAIN=local)
-            ;;
-        java)
-            # Java takes user.home from the passwd entry, which this uid does not have.
-            args+=(--env MAVEN_CONFIG=/cache/home/.m2 --env "MAVEN_OPTS=-Duser.home=/cache/home")
-            ;;
-        python)
-            # A venv per image, in the cache rather than the checkout's .venv. build.sh
-            # activates it, so the docs extractor's `python3` is the venv's.
-            args+=(--env "PYTHON_SDK_VENV=/cache/venv-${digest:0:12}")
-            ;;
-    esac
-
-    docker run "${args[@]}" "$tag" "${cmd[@]}"
+    if [[ "$target" == repo ]]; then
+        docker run "${args[@]}" --workdir /src "$tag" scripts/gates/repo.sh
+    else
+        docker run "${args[@]}" --workdir "/src/taurus-protect-sdk-$target" "$tag" ./build.sh gates
+    fi
 }
 
 [[ $# -eq 1 ]] || usage
 case "$1" in
     all)
         failed=()
-        for sdk in "${SDKS[@]}"; do
-            run_one "$sdk" || failed+=("$sdk")
+        for target in "${SDKS[@]}" repo; do
+            run_one "$target" || failed+=("$target")
         done
         if [[ ${#failed[@]} -gt 0 ]]; then
             echo "==> gates failed: ${failed[*]}" >&2
             exit 1
         fi
-        echo "==> gates passed: ${SDKS[*]}"
+        echo "==> gates passed: ${SDKS[*]} repo"
         ;;
-    go|java|python|typescript)
+    go|java|python|typescript|repo)
         run_one "$1"
         ;;
     *)

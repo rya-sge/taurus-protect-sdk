@@ -21,7 +21,7 @@ isn't there — worse than no gate.
 | SDK | Tool | Constraint that drove the choice |
 |---|---|---|
 | Go | `go/ast` (stdlib) | **Not** `go/packages`: it needs a go1.26 toolchain in this container. `parser.ParseDir` needs no module loading. Service is taken from the method receiver, so the walk needs no section context. |
-| Python | `inspect` on the imported package | Records what a caller can actually reach, not what the source appears to define. Needs the SDK's `.venv`. |
+| Python | `inspect` on the imported package | Records what a caller can actually reach, not what the source appears to define. Needs the SDK's venv: `PYTHON_SDK_VENV` (absolute, or relative to the Python SDK) when set, else `.venv`, else `python3`. |
 | TypeScript | TypeScript compiler API | Classifies private/protected the way `tsc` does. The script sits outside the package, so `typescript` is resolved with `createRequire` off the SDK root. |
 | Java | `javap -public` on `client/target/classes` | Avoids writing a Java parser; overloads and visibility come out right. **Requires `mvn compile -o -pl client` first** — a stale `target/classes` yields a stale surface. |
 

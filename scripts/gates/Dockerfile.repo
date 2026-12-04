@@ -1,0 +1,31 @@
+# Image for `scripts/gates/docker.sh repo` (scripts/gates/repo.sh needs all four toolchains):
+# the pinned Python image, plus the toolchains copied out of the other three pinned images, so
+# every version is exactly the one the per-SDK gates use. All four bases come from image_for in
+# docker.sh.
+#   - Go: /usr/local/go of the golang image.
+#   - Node: the official binary build the node image installs (node + npm/npx under /usr/local).
+#   - JDK 21 and Maven: /opt/java/openjdk and /usr/share/maven of the maven image (Temurin and
+#     Maven are self-contained builds, independent of the image's distribution).
+ARG GO_IMAGE
+ARG MAVEN_IMAGE
+ARG NODE_IMAGE
+ARG PYTHON_IMAGE
+FROM ${GO_IMAGE} AS go
+FROM ${MAVEN_IMAGE} AS maven
+FROM ${NODE_IMAGE} AS node
+
+FROM ${PYTHON_IMAGE}
+COPY --from=go /usr/local/go /usr/local/go
+COPY --from=maven /opt/java/openjdk /opt/java/openjdk
+COPY --from=maven /usr/share/maven /usr/share/maven
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+# The node binary links libatomic, which the slim Python image does not ship.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libatomic1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+ENV JAVA_HOME=/opt/java/openjdk \
+    MAVEN_HOME=/usr/share/maven \
+    PATH=/usr/local/go/bin:/opt/java/openjdk/bin:/usr/share/maven/bin:${PATH}

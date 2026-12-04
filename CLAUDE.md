@@ -119,7 +119,7 @@ Java: install (checks skipped), Checkstyle/PMD/SpotBugs on `-pl client`, docs ch
 JDK ≥ 25. Python: install into the venv, docs check. TypeScript: `npm ci --ignore-scripts`,
 `tsc --noEmit`, lint, docs check.
 
-**`scripts/gates/docker.sh <go|java|python|typescript|all>` runs the same `./build.sh gates` in a
+**`scripts/gates/docker.sh <go|java|python|typescript>` runs the same `./build.sh gates` in a
 pinned image**, so no local toolchain is needed (here, Go is 1.26.0, below the 1.26.11 floor, and
 the default JDK is 25). The images are the official `golang`, `maven` (Temurin 21), `python`
 and `node` ones, at the versions the CI jobs install, pinned by digest in `image_for`; when a
@@ -129,7 +129,17 @@ where missing (the Maven image). Caches live in `~/.cache/taurus-sdk-gates/<sdk>
 Maven repository); warm runs 18 s (Go) and 5 min (Java: the `install` builds every module's
 javadoc). Runs as the
 current user with the checkout mounted read-write, so `target/` and `node_modules` change as on a
-local run; Python's venv goes to the cache (`PYTHON_SDK_VENV`), never the checkout.
+local run; Python's venv goes to the cache (`PYTHON_SDK_VENV`, read by Python's `build.sh` and by
+`scripts/api-surface/generate.sh`), never the checkout.
+
+**The checks that span all four SDKs are `scripts/gates/repo.sh`**, run by the
+`repo-checks.yml` workflow and by `scripts/gates/docker.sh repo` (`all` runs the four SDKs, then
+`repo`): the signing-site inventory, the differ self-test, and `scripts/api-surface/generate.sh all
+check` (each SDK's docs check plus service parity). No CI job ran them before 2026-12-04. It needs
+all four toolchains, so its image (`Dockerfile.repo`) is the pinned Python image with Go, JDK 21 +
+Maven and Node copied from the other three pinned images, plus `libatomic1`, which the Node binary
+links and the slim image lacks. 49 s in Docker on its first run (it has its own cache,
+`~/.cache/taurus-sdk-gates/repo`).
 
 Baselines measured against committed `main`/`master` (see `CLAUDE.local.md` for the
 `git archive HEAD` technique) — know these before blaming a branch for a red gate:
@@ -221,7 +231,7 @@ at [`docs/SDK_ALIGNMENT_REPORT.md`](docs/SDK_ALIGNMENT_REPORT.md).
 and requires each to declare, in `scripts/signing-sites/manifest.json`, whether it
 `verifies` (the bytes signed come from data this SDK verified in the same call) or
 `signs-own-bytes` (a governance proposal carries 0..N signatures — signing IS the approval
-step, so there is nothing to verify against yet). Currently 17 sites: 13 verify, 4 sign
+step, so there is nothing to verify against yet). Currently 19 sites: 15 verify, 4 sign
 own bytes.
 
 It exists because the same defect was made four times and found by grep, not by a test:

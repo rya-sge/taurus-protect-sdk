@@ -135,6 +135,10 @@ Changes since 1.0.0 (commit `1bbce52`).
   <go|java|python|typescript|all>` runs it in a pinned Docker image (official `golang`, `maven` on
   Temurin 21, `python`, `node`, at the CI versions, pinned by digest), so no local Go, JDK, Node or
   Python is needed; downloads are cached in `~/.cache/taurus-sdk-gates`.
+- **CI:** a `Repository checks` workflow runs the gates that span all four SDKs, which no CI job ran:
+  the signing-site inventory (`scripts/signing-sites/check.py`) and the cross-SDK API surface
+  (`scripts/api-surface/generate.sh all check`, with the differ's self-test). Both are in
+  `scripts/gates/repo.sh`, which `scripts/gates/docker.sh repo` also runs.
 
 ### Changed
 
@@ -150,7 +154,8 @@ Changes since 1.0.0 (commit `1bbce52`).
   installing, so its result differed from CI's. It stops on JDK 25 or later, where PMD 7.0.0 and
   SpotBugs 4.8.6 cannot read the class files and PMD reports about 84 false violations.
 - **Python:** `build.sh` enforces the minimum Python version; it was declared but never checked.
-  `PYTHON_SDK_VENV` puts its virtual environment outside the checkout (default `.venv`).
+  `PYTHON_SDK_VENV` puts its virtual environment outside the checkout (default `.venv`); the
+  API-surface extractor reads it too.
 - **Python:** the license is declared as the SPDX expression `license = "MIT"`, and the build needs
   setuptools 77 or later. The old form is deprecated by setuptools, which stops building it after
   2027-02-18.
