@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, List, Optional, Union
 
-from taurus_protect.errors import APIError, IntegrityError, WhitelistError
 from taurus_protect.models.multi_factor_signature import (
     MultiFactorSignatureApprovalResult,
     MultiFactorSignatureEntityType,
@@ -56,8 +55,12 @@ class MultiFactorSignatureService(BaseService):
         to a verified entity before signing it.
 
         This is the one read path in the SDK that returns bytes intended for a signing key
-        without verifying them, and it is deliberate-but-unresolved rather than an
-        oversight (see ``TODOS.md``). The reason it cannot be fixed here: the reply carries
+        without verifying them, and that is by design rather than an oversight. The API
+        reference says the id :meth:`create_multi_factor_signatures` returns "needs to be
+        used by another factor device to be signed", and reading this info or approving
+        needs the RequestMobileAppSigner or WhitelistedAddressMobileAppSigner role. So the
+        second-factor device is the signer, and binding the payload to an entity is its
+        job. The SDK could not do it here anyway: the reply carries
         only ``{id, payloadToSign[], entityType}``. There is **no entity id**, singular or
         plural, and ``payloadToSign`` is a bare string array with no per-element id or
         hash -- so nothing in the reply can be joined back to the entities the request was
@@ -69,13 +72,12 @@ class MultiFactorSignatureService(BaseService):
         under the expected kind. Sign it and the server holds a valid MobileAppSigner
         approval over an entity nobody reviewed.
 
-        The workable client-side binding, for when the decision lands:
+        How a caller acting as that device binds it:
         :meth:`create_multi_factor_signatures` takes the entity IDs, so a caller who keeps
         them can re-read those entities through the verifying reader for that
         ``entity_type`` (``client.requests``, ``client.whitelisted_addresses``,
         ``client.whitelisted_assets``) and require each ``payload_to_sign`` element to
-        equal a locally recomputed, verified metadata hash. Until the SDK does that for
-        you, do it yourself.
+        equal a locally recomputed, verified metadata hash.
 
         An ``entity_type`` this SDK does not know comes back with its raw value and is
         none of the known members: there is no verifying reader for it, so its payload
@@ -103,8 +105,6 @@ class MultiFactorSignatureService(BaseService):
                 entity_type=_entity_type_from_dto(getattr(reply, "entity_type", None)),
             )
         except Exception as e:
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def create_multi_factor_signatures(
@@ -149,8 +149,6 @@ class MultiFactorSignatureService(BaseService):
             )
             return MultiFactorSignatureResult(id=str(getattr(reply, "id", "") or ""))
         except Exception as e:
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def approve_multi_factor_signature(
@@ -173,7 +171,9 @@ class MultiFactorSignatureService(BaseService):
 
         The caller is responsible for having bound the bytes they signed to a verified
         entity. See :meth:`get_multi_factor_signature_info` for why the SDK cannot do it
-        for them yet, and ``TODOS.md`` for the open decision.
+        for them, and how to do it. The pass-through is by design: the signature comes from
+        the second-factor device that holds the RequestMobileAppSigner or
+        WhitelistedAddressMobileAppSigner role.
 
         Args:
             id: The multi-factor signature ID.
@@ -206,8 +206,6 @@ class MultiFactorSignatureService(BaseService):
                 signature_count=str(getattr(reply, "signatures", "") or "")
             )
         except Exception as e:
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def reject_multi_factor_signature(self, id: str, comment: str = "") -> None:
@@ -236,8 +234,6 @@ class MultiFactorSignatureService(BaseService):
                 id=id, body=body
             )
         except Exception as e:
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
 

@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, List, Optional, Tuple
 
-from taurus_protect.mappers._base import safe_bool, safe_datetime, safe_string
+from taurus_protect._internal.openapi.models.tgvalidatord_exchange import TgvalidatordExchange
+from taurus_protect.errors import (
+    NotFoundError,
+)
+from taurus_protect.mappers._base import safe_string
+from taurus_protect.mappers.currency import currency_from_dto
 from taurus_protect.models.blockchain import Exchange
 from taurus_protect.models.pagination import CursorPage, cursor_page, cursor_request
 from taurus_protect.services._base import BaseService
@@ -13,36 +18,34 @@ if TYPE_CHECKING:
     pass  # For OpenAPI types when available
 
 
-def exchange_from_dto(dto: Any) -> Optional[Exchange]:
+def exchange_from_dto(dto: Optional[TgvalidatordExchange]) -> Optional[Exchange]:
     """
-    Convert an OpenAPI exchange DTO to domain model.
+    Convert a generated exchange account to the domain model, reading only the fields it has.
 
     Args:
-        dto: The OpenAPI DTO object.
+        dto: The generated exchange account.
 
     Returns:
-        Exchange model or None if dto is None.
+        Exchange model, or None if dto is None.
     """
     if dto is None:
         return None
-
     return Exchange(
-        id=safe_string(getattr(dto, "id", None)),
-        name=getattr(dto, "name", None),
-        exchange_label=getattr(dto, "exchange_label", None) or getattr(dto, "exchangeLabel", None),
-        status=getattr(dto, "status", None),
-        currency_id=getattr(dto, "currency_id", None) or getattr(dto, "currencyId", None),
-        currency=getattr(dto, "currency", None),
-        balance=getattr(dto, "balance", None),
-        pending_balance=getattr(dto, "pending_balance", None)
-        or getattr(dto, "pendingBalance", None),
-        enabled=safe_bool(getattr(dto, "enabled", True)),
-        created_at=safe_datetime(
-            getattr(dto, "created_at", None) or getattr(dto, "createdAt", None)
-        ),
-        updated_at=safe_datetime(
-            getattr(dto, "updated_at", None) or getattr(dto, "updatedAt", None)
-        ),
+        id=safe_string(dto.id),
+        exchange=dto.exchange,
+        account=dto.account,
+        currency=dto.currency,
+        type=dto.type,
+        total_balance=dto.total_balance,
+        status=dto.status,
+        container=dto.container,
+        label=dto.label,
+        display_label=dto.display_label,
+        has_wla=dto.has_wla,
+        base_currency_valuation=dto.base_currency_valuation,
+        currency_info=currency_from_dto(dto.currency_info),
+        creation_date=dto.creation_date,
+        update_date=dto.update_date,
     )
 
 
@@ -143,10 +146,6 @@ class ExchangeService(BaseService):
 
             return exchanges_from_dto(resp.result or []), cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get(self, exchange_id: str) -> Exchange:
@@ -169,28 +168,16 @@ class ExchangeService(BaseService):
         try:
             resp = self._exchange_api.exchange_service_get_exchange(id=exchange_id)
 
-            result = (
-                getattr(resp, "result", None)
-                or getattr(resp, "exchange_account", None)
-                or getattr(resp, "exchangeAccount", None)
-            )
+            result = resp.result
             if result is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Exchange account {exchange_id} not found")
 
             exchange = exchange_from_dto(result)
             if exchange is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Exchange account {exchange_id} not found")
 
             return exchange
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_counterparties(self) -> List[Any]:
@@ -206,13 +193,9 @@ class ExchangeService(BaseService):
         try:
             resp = self._exchange_api.exchange_service_get_exchange_counterparties()
 
-            result = getattr(resp, "result", None) or getattr(resp, "exchanges", None)
+            result = resp.exchanges
             return result or []
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, APIError):
-                raise
             raise self._handle_error(e) from e
 
     def get_withdrawal_fee(
@@ -245,10 +228,6 @@ class ExchangeService(BaseService):
                 amount=amount,
             )
 
-            return getattr(resp, "result", None) or getattr(resp, "fee", None) or resp
+            return resp.result
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e

@@ -1,0 +1,68 @@
+name: TypeScript SDK
+
+on:
+  push:
+    paths:
+      - "taurus-protect-sdk-typescript/**"
+      - "scripts/resources/**"       # shared vectors the unit tests read
+      - "scripts/api-surface/**"     # docs check
+      - "docs/test-vectors/**"       # cross-SDK crypto vectors
+      - ".github/workflows/typescript-sdk.yml"
+  pull_request:
+    paths:
+      - "taurus-protect-sdk-typescript/**"
+      - "scripts/resources/**"
+      - "scripts/api-surface/**"
+      - "docs/test-vectors/**"
+      - ".github/workflows/typescript-sdk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: typescript-sdk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Unit tests on the oldest and the newest supported Node release.
+  test:
+    name: test (node ${{ matrix.node }})
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22", "26"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: taurus-protect-sdk-typescript
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      # npm ci installs exactly the lock file; --ignore-scripts runs no dependency install script.
+      - run: npm ci --ignore-scripts
+      - run: npm test -- tests/unit/
+
+  # Checks whose result does not depend on the Node release: once, on the newest.
+  gates:
+    name: gates (types, lint, docs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: taurus-protect-sdk-typescript
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      # npm ci --ignore-scripts, tsc --noEmit, lint, the docs check; scripts/gates/docker.sh
+      # runs the same.
+      - run: ./build.sh gates

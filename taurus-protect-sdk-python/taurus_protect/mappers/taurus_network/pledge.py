@@ -79,8 +79,8 @@ def pledge_trail_from_dto(dto: Any) -> Optional[PledgeTrail]:
     return PledgeTrail(
         id=safe_string(getattr(dto, "id", None)),
         action=safe_string(getattr(dto, "action", None)),
-        actor=safe_string(getattr(dto, "actor", None)),
-        timestamp=safe_datetime(getattr(dto, "timestamp", None)),
+        actor=safe_string(getattr(dto, "participant_id", None)),
+        timestamp=safe_datetime(getattr(dto, "created_at", None)),
         comment=getattr(dto, "comment", None),
     )
 
@@ -204,8 +204,8 @@ def pledge_action_trail_from_dto(dto: Any) -> Optional[PledgeActionTrail]:
     return PledgeActionTrail(
         id=safe_string(getattr(dto, "id", None)),
         action=safe_string(getattr(dto, "action", None)),
-        actor=safe_string(getattr(dto, "actor", None)),
-        timestamp=safe_datetime(getattr(dto, "timestamp", None)),
+        actor=safe_string(getattr(dto, "user_id", None)),
+        timestamp=safe_datetime(getattr(dto, "created_at", None)),
         comment=getattr(dto, "comment", None),
     )
 
@@ -292,8 +292,8 @@ def pledge_withdrawal_trail_from_dto(dto: Any) -> Optional[PledgeWithdrawalTrail
     return PledgeWithdrawalTrail(
         id=safe_string(getattr(dto, "id", None)),
         action=safe_string(getattr(dto, "action", None)),
-        actor=safe_string(getattr(dto, "actor", None)),
-        timestamp=safe_datetime(getattr(dto, "timestamp", None)),
+        actor=safe_string(getattr(dto, "participant_id", None)),
+        timestamp=safe_datetime(getattr(dto, "created_at", None)),
         comment=getattr(dto, "comment", None),
     )
 

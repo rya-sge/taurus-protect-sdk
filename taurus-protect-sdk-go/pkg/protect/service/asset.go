@@ -6,7 +6,6 @@ import (
 
 	"github.com/taurushq-io/taurus-protect-sdk/taurus-protect-sdk-go/internal/openapi"
 	"github.com/taurushq-io/taurus-protect-sdk/taurus-protect-sdk-go/pkg/protect/cache"
-	"github.com/taurushq-io/taurus-protect-sdk/taurus-protect-sdk-go/pkg/protect/helper"
 	"github.com/taurushq-io/taurus-protect-sdk/taurus-protect-sdk-go/pkg/protect/mapper"
 	"github.com/taurushq-io/taurus-protect-sdk/taurus-protect-sdk-go/pkg/protect/model"
 )
@@ -100,20 +99,10 @@ func (s *AssetService) GetAssetAddresses(ctx context.Context, req *model.GetAsse
 		return nil, err
 	}
 
-	addresses := mapper.AddressesFromDTO(resp.Addresses)
-
-	// Fail-fast, as AddressService does: one unverifiable address is not a row to skip
-	// past when the caller is choosing where funds go.
-	rulesContainer, err := s.rulesCache.Get(ctx)
+	// Fail-fast, through the same seam as AddressService: one unverifiable address is not a row
+	// to skip past when the caller is choosing where funds go.
+	addresses, err := s.addresses.verifiedAddressPage(ctx, resp.Addresses)
 	if err != nil {
-		return nil, err
-	}
-	if rulesContainer == nil {
-		return nil, &model.IntegrityError{
-			Message: "rules container required for address signature verification",
-		}
-	}
-	if err := helper.VerifyAddressSignatures(addresses, rulesContainer); err != nil {
 		return nil, err
 	}
 

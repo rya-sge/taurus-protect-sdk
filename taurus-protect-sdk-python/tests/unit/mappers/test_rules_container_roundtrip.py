@@ -164,7 +164,7 @@ def _b64(data: bytes) -> str:
 class TestRuleSourceLosslessGuards:
     """A whitelisting RuleSource this SDK cannot fully represent keeps its exact bytes.
 
-    The same three base64 vectors are asserted in all four SDKs.
+    The shared rule_source_lossless vectors are asserted in all four SDKs.
     """
 
     CASES = {
@@ -183,6 +183,21 @@ class TestRuleSourceLosslessGuards:
             src = _rule_source_from_bytes(data)
             assert src.raw, f"{name}: expected raw preservation, got {src!r}"
             assert _rule_source_to_bytes(src) == data, f"{name}: not re-emitted verbatim"
+
+    def test_refuses_a_typed_source_of_an_unknown_type(self) -> None:
+        # Emitting it as a bare {type} would drop its payload from a container that is then
+        # signed. Go and TypeScript refuse it too; a decoded one keeps its bytes in raw.
+        import pytest
+
+        from taurus_protect.mappers.rules_container_encode import _rule_source_to_bytes
+        from taurus_protect.models.governance_rules import RuleSource, RuleSourceInternalAddress
+
+        for source in (
+            RuleSource(type=9),
+            RuleSource(type=9, internal_address=RuleSourceInternalAddress(address="0xabc", path="")),
+        ):
+            with pytest.raises(ValueError, match="unknown rule source type 9"):
+                _rule_source_to_bytes(source)
 
 
 def test_unknown_enums_pass_through_numerically() -> None:

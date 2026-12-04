@@ -152,8 +152,9 @@ class ListRequestVectorsTest {
                 (s, o) -> s.reservations().getReservations(null, null, null, null, o.pageSize(), o.cursor()));
         map("WalletService_GetWalletTokens", CURSOR, (s, o) -> s.wallets().getWalletTokens(
                 Long.parseLong(o.path("id")), o.pageSize(), o.cursor()));
-        map("WalletService_GetWalletsV2", with(OFFSET, "exclude_disabled"),
-                (s, o) -> s.wallets().getWallets(o.limit(), o.offset(), o.excludeDisabled()));
+        map("WalletService_GetWalletsV2", with(OFFSET, "exclude_disabled", "blockchain", "network"),
+                (s, o) -> s.wallets().getWallets(o.limit(), o.offset(), o.excludeDisabled(),
+                        o.str("blockchain"), o.str("network")));
         map("WebhookService_GetWebhookCalls", CURSOR,
                 (s, o) -> s.webhookCalls().getWebhookCalls(null, null, null, null, o.pageSize(), o.cursor()));
         map("WebhookService_GetWebhooks", CURSOR,
@@ -169,7 +170,7 @@ class ListRequestVectorsTest {
     }
 
     private static JsonObject doc() {
-        return SharedVectors.load(FILE, "methods", 53, "vectors", 278);
+        return SharedVectors.load(FILE, "methods", 53, "vectors", 280);
     }
 
     @TestFactory

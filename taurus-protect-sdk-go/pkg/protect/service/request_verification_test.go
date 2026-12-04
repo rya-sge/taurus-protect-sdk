@@ -110,8 +110,8 @@ func TestListRequestsExcludesUnverifiedRows(t *testing.T) {
 			}
 
 			// A shortened list must never read as a complete one.
-			if len(result.ExcludedUnverified) != 1 || result.ExcludedUnverified[0] != "2" {
-				t.Errorf("ExcludedUnverified = %v, want [2]", result.ExcludedUnverified)
+			if len(result.ExcludedUnverifiedRequests) != 1 || result.ExcludedUnverifiedRequests[0].ID != "2" || result.ExcludedUnverifiedRequests[0].Reason == "" {
+				t.Errorf("ExcludedUnverifiedRequests = %v, want [2]", result.ExcludedUnverifiedRequests)
 			}
 			if len(logger.warns) != 1 {
 				t.Fatalf("expected exactly one exclusion logged, got %d", len(logger.warns))
@@ -136,7 +136,7 @@ func TestListRequestsWithoutLoggerStillExcludes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(result.Requests) != 2 || len(result.ExcludedUnverified) != 1 {
-		t.Errorf("kept %d rows, excluded %v", len(result.Requests), result.ExcludedUnverified)
+	if len(result.Requests) != 2 || len(result.ExcludedUnverifiedRequests) != 1 {
+		t.Errorf("kept %d rows, excluded %v", len(result.Requests), result.ExcludedUnverifiedRequests)
 	}
 }

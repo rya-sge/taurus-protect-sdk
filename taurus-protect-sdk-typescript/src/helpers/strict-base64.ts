@@ -76,12 +76,16 @@ function isWellFormedBase64(s: string): boolean {
 /**
  * Decodes base64, rejecting any character outside the base64 alphabet.
  *
+ * Only CR and LF are stripped (line wrapping); spaces, tabs and other whitespace are
+ * rejected, and padding is required. That is Go's `base64.StdEncoding`, the cross-SDK
+ * contract pinned by `scripts/resources/strict-base64-vectors.json`.
+ *
  * @param data - Base64 text. The empty string decodes to an empty buffer.
  * @returns The decoded bytes.
  * @throws Error If the input is not well-formed base64.
  */
 export function strictBase64Decode(data: string): Buffer {
-  const compact = (data ?? "").replace(/[ \t\n\r\v\f]+/g, "");
+  const compact = (data ?? "").replace(/[\r\n]+/g, "");
   if (!isWellFormedBase64(compact)) {
     throw new Error("invalid base64 encoding");
   }

@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, List
 
+from taurus_protect.errors import (
+    NotFoundError,
+)
 from taurus_protect.mappers.audit import job_from_dto, jobs_from_dto
 from taurus_protect.models.audit import Job
 from taurus_protect.services._base import BaseService
@@ -22,11 +25,11 @@ class JobService(BaseService):
         >>> # List jobs
         >>> jobs = client.jobs.list()
         >>> for job in jobs:
-        ...     print(f"{job.id}: {job.description}")
+        ...     print(f"{job.name}: {job.statistics.failures if job.statistics else '-'} failures")
         >>>
-        >>> # Get single job
-        >>> job = client.jobs.get("123")
-        >>> print(f"Type: {job.type}")
+        >>> # Get single job (a job is identified by its name)
+        >>> job = client.jobs.get("wallet-sync")
+        >>> print(job.statistics.last_success.status)
     """
 
     def __init__(self, api_client: Any, jobs_api: Any) -> None:
@@ -55,10 +58,6 @@ class JobService(BaseService):
 
             return jobs_from_dto(resp.jobs or [])
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get(self, job_id: str) -> Job:
@@ -83,20 +82,12 @@ class JobService(BaseService):
 
             result = resp.job
             if result is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Job {job_id} not found")
 
             job = job_from_dto(result)
             if job is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Job {job_id} not found")
 
             return job
         except Exception as e:
-            from taurus_protect.errors import APIError, NotFoundError
-
-            if isinstance(e, (APIError, NotFoundError, ValueError)):
-                raise
             raise self._handle_error(e) from e

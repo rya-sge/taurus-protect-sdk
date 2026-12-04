@@ -9,10 +9,12 @@ import type { TgvalidatordApprovers } from "../internal/openapi/models/Tgvalidat
 import type { TgvalidatordParallelApproversGroups } from "../internal/openapi/models/TgvalidatordParallelApproversGroups";
 import type { TgvalidatordApproversGroup } from "../internal/openapi/models/TgvalidatordApproversGroup";
 import type { RequestSignedRequest } from "../internal/openapi/models/RequestSignedRequest";
+import type { TgvalidatordSignedRequestAttribute } from "../internal/openapi/models/TgvalidatordSignedRequestAttribute";
 import type {
   Request,
   RequestMetadata,
   SignedRequest,
+  SignedRequestAttribute,
   CurrencyInfo,
   Approvers,
   ApproversGroup,
@@ -20,7 +22,7 @@ import type {
   RequestStatus,
   RequestType,
 } from "../models/request";
-import { safeIntDefault, safeStringDefault, safeString, safeInt, safeDate } from "./base";
+import { safeIntDefault, safeStringDefault, safeString, safeInt, safeDate, safeMap } from "./base";
 
 /**
  * Maps a TgvalidatordRequest DTO to a Request domain model.
@@ -190,6 +192,27 @@ function signedRequestFromDto(dto: RequestSignedRequest): SignedRequest {
     updateDate: safeDate(dto.updateDate),
     broadcastDate: safeDate(dto.broadcastDate),
     confirmationDate: safeDate(dto.confirmationDate),
+    attributes: safeMap(dto.attributes, signedRequestAttributeFromDto),
+  };
+}
+
+/**
+ * Maps a TgvalidatordSignedRequestAttribute DTO to a SignedRequestAttribute domain model.
+ *
+ * @param dto - The attribute DTO from the OpenAPI response
+ * @returns The SignedRequestAttribute, or undefined if dto is null/undefined
+ */
+export function signedRequestAttributeFromDto(
+  dto: TgvalidatordSignedRequestAttribute | null | undefined
+): SignedRequestAttribute | undefined {
+  if (!dto) {
+    return undefined;
+  }
+  return {
+    id: safeString(dto.id),
+    key: safeString(dto.key),
+    value: safeString(dto.value),
+    contentType: safeString(dto.contentType),
   };
 }
 

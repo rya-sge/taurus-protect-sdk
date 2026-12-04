@@ -108,7 +108,7 @@ def test_list_staking_validators(client: ProtectClient) -> None:
     assert validators is not None
 
     for v in validators[:5]:
-        logger.info("  Validator: %s", getattr(v, "name", v))
+        logger.info("  Validator: %s (%s)", v.pubkey, v.status)
 
 
 # =============================================================================

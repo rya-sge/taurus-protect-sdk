@@ -66,41 +66,43 @@ class Currency(BaseModel):
 
 class AssetBalance(BaseModel):
     """
-    Asset balance in a wallet or address.
+    The balance of one asset, as the balances endpoint returns it.
+
+    Until 1.1.0 ``currency_id`` held the currency's name, and ``wallet_id`` and ``address_id`` were
+    always empty (the endpoint aggregates over the tenant and carries neither); both are removed.
 
     Attributes:
         currency_id: Currency identifier.
-        currency: Currency symbol.
+        currency: Currency name, e.g. 'ETH' (the wire's asset currency).
         blockchain: Blockchain name.
         network: Network name.
-        balance: Available balance.
-        pending_balance: Pending balance (unconfirmed).
-        wallet_id: Associated wallet ID.
-        address_id: Associated address ID.
+        balance: Total confirmed balance, in the smallest unit.
+        pending_balance: Total unconfirmed balance, in the smallest unit.
     """
 
     currency_id: Optional[str] = Field(default=None, description="Currency ID")
-    currency: Optional[str] = Field(default=None, description="Currency symbol")
+    currency: Optional[str] = Field(default=None, description="Currency name")
     blockchain: Optional[str] = Field(default=None, description="Blockchain")
     network: Optional[str] = Field(default=None, description="Network")
-    balance: Optional[str] = Field(default=None, description="Available balance")
-    pending_balance: Optional[str] = Field(default=None, description="Pending balance")
-    wallet_id: Optional[str] = Field(default=None, description="Wallet ID")
-    address_id: Optional[str] = Field(default=None, description="Address ID")
+    balance: Optional[str] = Field(default=None, description="Total confirmed balance")
+    pending_balance: Optional[str] = Field(default=None, description="Total unconfirmed balance")
 
     model_config = {"frozen": True}
 
 
 class NFTCollectionBalance(BaseModel):
     """
-    NFT collection balance.
+    The balance of one NFT collection.
+
+    The wire carries the collection as a currency (``currencyInfo``) and the count as its confirmed
+    balance. Until 1.1.0 every field was read from names the API does not send, so all were empty.
 
     Attributes:
         collection_name: NFT collection name.
         contract_address: Collection contract address.
         blockchain: Blockchain name.
         network: Network name.
-        count: Number of NFTs owned.
+        count: Number of NFTs owned (confirmed).
     """
 
     collection_name: Optional[str] = Field(default=None, description="Collection name")

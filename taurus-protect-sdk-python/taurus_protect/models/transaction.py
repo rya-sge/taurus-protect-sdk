@@ -8,45 +8,57 @@ from typing import List, Optional
 from pydantic import BaseModel, Field
 
 
+class TransactionAddressInfo(BaseModel):
+    """A source or destination of a transaction. Same shape as the Go ``TransactionAddressInfo``."""
+
+    address: Optional[str] = None
+    label: Optional[str] = None
+    customer_id: Optional[str] = None
+    amount: Optional[str] = Field(default=None, description="Amount, in the smallest unit")
+    amount_main_unit: Optional[str] = None
+    type: Optional[str] = None
+    internal_address_id: Optional[str] = None
+    whitelisted_address_id: Optional[str] = None
+
+    model_config = {"frozen": True}
+
+
 class Transaction(BaseModel):
     """
-    Confirmed blockchain transaction.
+    A blockchain transaction, as the transactions endpoint returns it.
 
-    Attributes:
-        id: Unique transaction identifier.
-        request_id: Associated request ID.
-        wallet_id: Wallet ID.
-        address_id: Address ID.
-        currency: Currency symbol.
-        blockchain: Blockchain name.
-        tx_hash: Blockchain transaction hash.
-        block_height: Block number.
-        block_hash: Block hash.
-        amount: Transaction amount.
-        fee: Transaction fee.
-        direction: Transaction direction (in/out).
-        status: Transaction status.
-        confirmations: Number of confirmations.
-        created_at: When the transaction was recorded.
-        confirmed_at: When the transaction was confirmed.
+    Carries the Go ``Transaction`` fields (plus ``request_id``, ``status``, ``network``,
+    ``confirmation_block`` and ``is_confirmed``, which the wire also has). ``tx_hash`` is the wire's
+    ``hash``, ``block_height`` its ``block`` and ``confirmed_at`` its ``confirmation_date``; those
+    names are kept from 1.0.
+
+    Until 1.1.0 ``block_height`` and ``created_at`` read fields the API does not have, so they were
+    always empty, and ``wallet_id``, ``address_id``, ``block_hash`` and ``confirmations`` had no wire
+    field at all; they are removed. ``created_at`` is replaced by ``reception_date``.
     """
 
     id: str = Field(description="Unique transaction identifier")
+    unique_id: Optional[str] = None
+    transaction_id: Optional[str] = None
     request_id: Optional[str] = Field(default=None, description="Associated request ID")
-    wallet_id: Optional[str] = Field(default=None, description="Wallet ID")
-    address_id: Optional[str] = Field(default=None, description="Address ID")
-    currency: Optional[str] = Field(default=None, description="Currency symbol")
-    blockchain: Optional[str] = Field(default=None, description="Blockchain name")
-    tx_hash: Optional[str] = Field(default=None, description="Blockchain transaction hash")
-    block_height: Optional[int] = Field(default=None, description="Block number")
-    block_hash: Optional[str] = Field(default=None, description="Block hash")
-    amount: Optional[str] = Field(default=None, description="Transaction amount")
-    fee: Optional[str] = Field(default=None, description="Transaction fee")
-    direction: Optional[str] = Field(default=None, description="Direction (in/out)")
+    tx_hash: Optional[str] = Field(default=None, description="Blockchain transaction hash (wire: hash)")
+    direction: Optional[str] = Field(default=None, description="Direction (incoming/outgoing)")
+    type: Optional[str] = None
     status: Optional[str] = Field(default=None, description="Transaction status")
-    confirmations: int = Field(default=0, description="Number of confirmations")
-    created_at: Optional[datetime] = Field(default=None, description="Record timestamp")
-    confirmed_at: Optional[datetime] = Field(default=None, description="Confirmation timestamp")
+    currency: Optional[str] = Field(default=None, description="Currency symbol")
+    blockchain: Optional[str] = Field(default=None, description="Blockchain")
+    network: Optional[str] = None
+    amount: Optional[str] = Field(default=None, description="Amount, in the smallest unit")
+    amount_main_unit: Optional[str] = None
+    fee: Optional[str] = Field(default=None, description="Fee, in the smallest unit")
+    fee_main_unit: Optional[str] = None
+    block_height: Optional[int] = Field(default=None, description="Block number (wire: block)")
+    confirmation_block: Optional[str] = None
+    is_confirmed: Optional[bool] = None
+    sources: List[TransactionAddressInfo] = Field(default_factory=list)
+    destinations: List[TransactionAddressInfo] = Field(default_factory=list)
+    reception_date: Optional[datetime] = Field(default=None, description="When the blockchain received it")
+    confirmed_at: Optional[datetime] = Field(default=None, description="Confirmation time (wire: confirmationDate)")
 
     model_config = {"frozen": True}
 

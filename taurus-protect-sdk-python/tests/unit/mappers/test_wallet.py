@@ -219,20 +219,33 @@ class TestBalanceFromDto:
 
 
 class TestBalanceHistoryPointFromDto:
-    """Tests for balance_history_point_from_dto function."""
+    """From wire JSON: the time is ``pointDate`` and the amounts are nested under ``balance``.
+
+    Until 1.1.0 all five fields were read from the top level of the point, so they were empty.
+    """
 
     def test_maps_fields(self) -> None:
-        dto = SimpleNamespace(
-            timestamp="2024-01-01T00:00:00Z",
-            total_confirmed="1000",
-            total_unconfirmed="500",
-            available_confirmed="800",
-            available_unconfirmed="400",
+        from taurus_protect._internal.openapi.models.tgvalidatord_balance_history_point import (
+            TgvalidatordBalanceHistoryPoint,
         )
-        result = balance_history_point_from_dto(dto)
-        assert result is not None
-        assert result.total_confirmed == "1000"
-        assert result.timestamp is not None
+
+        dto = TgvalidatordBalanceHistoryPoint.from_dict({
+            "pointDate": "2024-06-15T12:00:00Z",
+            "balance": {"totalConfirmed": "100", "totalUnconfirmed": "110",
+                        "availableConfirmed": "90", "availableUnconfirmed": "95"},
+        })
+        p = balance_history_point_from_dto(dto)
+        assert p.timestamp is not None and p.timestamp.year == 2024
+        assert (p.total_confirmed, p.total_unconfirmed, p.available_confirmed, p.available_unconfirmed) == (
+            "100", "110", "90", "95")
+
+    def test_a_point_without_a_balance(self) -> None:
+        from taurus_protect._internal.openapi.models.tgvalidatord_balance_history_point import (
+            TgvalidatordBalanceHistoryPoint,
+        )
+
+        p = balance_history_point_from_dto(TgvalidatordBalanceHistoryPoint.from_dict({}))
+        assert p.timestamp is None and p.total_confirmed == "0"
 
     def test_returns_none_for_none(self) -> None:
         assert balance_history_point_from_dto(None) is None

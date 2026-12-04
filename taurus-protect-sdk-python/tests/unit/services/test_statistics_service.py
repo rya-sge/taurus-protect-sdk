@@ -7,6 +7,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from taurus_protect._internal.openapi.exceptions import ApiException
 from taurus_protect.services.statistics_service import StatisticsService
 
 
@@ -33,10 +34,7 @@ class TestGetSummary:
 
     def test_wraps_api_error(self) -> None:
         service, api = self._make_service()
-        error = Exception("server error")
-        error.status = 500
-        error.body = None
-        error.headers = {}
+        error = ApiException(status=500, reason="server error")
         api.statistics_service_get_portfolio_statistics.side_effect = error
 
         from taurus_protect.errors import APIError

@@ -66,6 +66,28 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 * No Laziness: Find root causes. No temporary fixes. Senior developer standards.
 * Minimal Impact: Changes should only touch what's necessary. Avoid introducing bugs.
 
+## Update `CHANGELOG.md` with every change
+
+Every change a user of the SDKs, or a contributor, could notice gets an entry in the root
+`CHANGELOG.md`, in the same task as the change, not as a later step. That covers code in any of
+the four SDKs, a public API, behaviour, security, dependencies or runtime versions, the build
+and CI, and docs that change what a reader would do (for example, the install instructions).
+Skip it only for changes nobody outside the task can see: a typo, a comment, a test-only
+refactor, an internal file such as this one or `TODOS.md`.
+
+- Write under the top, unreleased section (`## [x.y.z] - Unreleased`). If there is none (the
+  last release is dated), add one rather than editing a released section.
+- Pick the Keep a Changelog heading: **Breaking** (anything that can break a caller: removed or
+  renamed API, changed signature or return type, raised runtime floor), Added, Changed,
+  Deprecated, Removed, Fixed, Security.
+- Start the entry with the scope in bold: the SDKs it affects (`**Go, Java:**`), or `**CI:**` /
+  `**Docs:**`. Say what was wrong or missing before and what it does now, in plain words, so a
+  caller can tell whether it affects them. Name the gate or vector file that pins it, if any.
+- Don't write a release date or create a tag: that is the release step, and the user does it.
+- A change that alters what a 1.0 caller must write also gets a row in the Go SDK's
+  `docs/MIGRATION_1.1.md`.
+- In the final summary, say which changelog entry was added, or why none was needed.
+
 ## Repository Overview
 
 This is a monorepo containing SDKs for the Taurus-PROTECT API, a cryptocurrency custody and transaction management platform.
@@ -79,14 +101,45 @@ This is a monorepo containing SDKs for the Taurus-PROTECT API, a cryptocurrency 
 | `taurus-protect-sdk-python/` | Python | Active development | 44 (39 + 5 TaurusNetwork) |
 | `taurus-protect-sdk-typescript/` | TypeScript | Active development | 44 (39 + 5 TaurusNetwork) |
 
-**Service Parity (All SDKs):** All four SDKs have 44 high-level service wrappers (39 core services + 5 TaurusNetwork services). TypeScript also provides access to all 63 OpenAPI-generated APIs. All SDKs split Taurus Network into 5 services (Participants, Pledges, Lending, Settlements, Sharing).
+**Service Parity (All SDKs):** All four SDKs have 44 high-level service wrappers (39 core services + 5 TaurusNetwork services). TypeScript also exposes the 19 generated APIs no service wraps (authentication, SCIM, Steward, chain-specific requests); like the other three, it keeps every API a service wraps private. All SDKs split Taurus Network into 5 services (Participants, Pledges, Lending, Settlements, Sharing).
 
 
-## Build gates — there is no CI pipeline in this repo
+## Build gates — one CI workflow per SDK
 
-`.github/` contains **only `CODEOWNERS`**: no GitHub Actions workflow, no Jenkinsfile, no other
-pipeline definition. The only executable definition of "green" is each SDK's `./build.sh`. Don't
-claim "CI passes" without naming which command was run.
+`.github/workflows/{go,java,python,typescript}-sdk.yml` run each SDK's gates. Go: unit tests and
+`go vet` on Linux, Windows and macOS; lint, vuln, 32-bit and docs on Linux. Java, Python and
+TypeScript: Linux only, unit tests on the oldest and newest supported release (JDK 8/25, Python
+3.11/3.15, Node 22/26), the other gates once (Java's on JDK 21: PMD 7.0.0 and SpotBugs 4.8.6
+cannot read JDK 25 classes, and PMD then reports ~84 false violations); **no Python lint** (abandoned, below). Each SDK's
+`./build.sh` stays the definition of "green". Don't claim "CI passes" without naming the job.
+
+**`./build.sh gates` IS the CI `gates` job** — each workflow's gates job runs only that command,
+so add or change a gate there, never in the YAML. Go: lint, vuln, `GOARCH=386` build, docs check.
+Java: install (checks skipped), Checkstyle/PMD/SpotBugs on `-pl client`, docs check; `lint` refuses
+JDK ≥ 25. Python: install into the venv, docs check. TypeScript: `npm ci --ignore-scripts`,
+`tsc --noEmit`, lint, docs check.
+
+**`scripts/gates/docker.sh <go|java|python|typescript>` runs the same `./build.sh gates` in a
+pinned image**, so no local toolchain is needed (here, Go is 1.26.0, below the 1.26.11 floor, and
+the default JDK is 25). The images are the official `golang`, `maven` (Temurin 21), `python`
+and `node` ones, at the versions the CI jobs install, pinned by digest in `image_for`; when a
+workflow's version moves, move the image with it. `scripts/gates/Dockerfile` only adds `python3`
+where missing (the Maven image). Caches live in `~/.cache/taurus-sdk-gates/<sdk>`: first runs took
+47 s (Python), 58 s (TypeScript), 8 min (Go, building golangci-lint), 14 min (Java, filling the
+Maven repository); warm runs 18 s (Go) and 5 min (Java: the `install` builds every module's
+javadoc). Runs as the
+current user with the checkout mounted read-write, so `target/` and `node_modules` change as on a
+local run; Python's venv goes to the cache (`PYTHON_SDK_VENV`, read by Python's `build.sh` and by
+`scripts/api-surface/generate.sh`), never the checkout.
+
+**The checks that span all four SDKs are `scripts/gates/repo.sh`**, run by the
+`repo-checks.yml` workflow and by `scripts/gates/docker.sh repo` (`all` runs the four SDKs, then
+`repo`): the signing-site inventory, the differ self-test, and `scripts/api-surface/generate.sh all
+check` (each SDK's docs check plus service parity). No CI job ran them before 2026-12-04. It needs
+all four toolchains, so its image (`Dockerfile.repo`) is the pinned Python image with Go, JDK 21 +
+Maven and Node copied from the other three pinned images, plus `libatomic1`, which the Node binary
+links and the slim image lacks. 49 s in Docker on its first run (it has its own cache,
+`~/.cache/taurus-sdk-gates/repo`).
 
 Baselines measured against committed `main`/`master` (see `CLAUDE.local.md` for the
 `git archive HEAD` technique) — know these before blaming a branch for a red gate:
@@ -97,16 +150,47 @@ Baselines measured against committed `main`/`master` (see `CLAUDE.local.md` for 
 | Java Checkstyle | `mvn checkstyle:check -pl client` | **0 — a real gate; do not break it** |
 | Java PMD | `mvn pmd:check -pl client` | **0 — a real gate since 2026-09-10** (was 10; all of it unused imports, unnecessary FQNs and two unchained causes) |
 | Java SpotBugs | `mvn spotbugs:check -pl client` (**no `-o`**) | 0 bugs |
-| Go | `go build ./... && go vet ./...` (whole module — see below) `&& golangci-lint run` | 0 issues |
+| Go | `go build ./... && go vet ./...` (whole module — see below) `&& ./build.sh lint` (golangci-lint v2.15.0, pinned in `build.sh`; never a local binary) | 0 issues |
 | Go 32-bit | `GOARCH=386 go build ./pkg/...` | worth checking; a `math.MaxUint32` compare broke it once |
+| Go vulnerabilities | `./build.sh vuln` (govulncheck v1.10.0, stdlib of the `go.mod` release) | 0 reachable at `go 1.26.11` — a failure means raise the `go` line (see the Go `CLAUDE.md`, "Go Module Version Policy") |
 | TS types | `npx tsc --noEmit` | clean — but **does not cover `tests/`** (see the TS CLAUDE.md) |
-| TS ESLint | `npx eslint src --ext .ts` | was **dead** (deps + `lint` script declared, no config); `.eslintrc.json` now exists |
+| TS ESLint | `npm run lint` (ESLint 10, `eslint.config.mjs`) | 0 — was **dead** until a config existed; moved from ESLint 8 to 10 on 2026-12-02 |
 | Python lint | `./build.sh lint` | **abandoned: 96 files fail flake8, 3008 mypy errors.** Never expect green; don't reformat the repo to chase it |
 | Docs match code | `./build.sh docs --check` (each SDK) | 0 — a real gate; exits 1 on a documented method that does not exist, or a stale generated index |
 | Cross-SDK API surface | `./scripts/api-surface/generate.sh all` | 0 missing services — see "API-surface parity gate" below |
 
 Java static analysis is worth running on any change: it is cheap, and `RuleCell.java` alone once
 carried 37 PMD violations that went unnoticed because the file was untracked.
+
+**Offer govulncheck at the end of a task that could change its result — ask, do not run it
+unprompted.** It downloads the vulnerability database, so it needs the network. Run it from
+`taurus-protect-sdk-go/` with `./build.sh vuln`. In the final summary, ask in one line:
+"Run govulncheck (`./build.sh vuln`)?" Ask after tasks like these:
+
+- `go.mod` / `go.sum` changed: a dependency added, upgraded or removed, or the `go` line moved.
+- New standard-library use in the Go SDK, mainly `net/http`, `crypto/*`, `encoding/*`, `net/url`.
+  govulncheck reports only reachable code, so a new call path can surface an advisory.
+- Transport, TLS, auth or redirect code changed (`transport.go`, `credentials.go`, the TPV1 or
+  bearer transports).
+- The Go clients were regenerated (`./build.sh generate`, OpenAPI or protobuf).
+- Release preparation: a `CHANGELOG.md` release section, a version bump, a tag.
+- A Go security fix, or a task that names a CVE or Go advisory.
+
+Do not ask after docs-only changes, or changes confined to the Java, Python or TypeScript SDKs.
+
+**Once it has run, report every relevant result to the user:**
+
+- **A reachable vulnerability** (the "Your code is affected" section): for each one give the
+  advisory ID (`GO-YYYY-NNNN`, plus the CVE if any), the module or stdlib package, the version
+  found and the fixed version, and the SDK call path govulncheck shows. Then say what fixes it:
+  raising the `go` line for a stdlib advisory (see the Go `CLAUDE.md`, "Go Module Version
+  Policy"), or upgrading the module for a dependency.
+- **A vulnerability that is imported or required but not reached**: give the count and the
+  advisory IDs in one line. It is not a failure, but it becomes one if a later change calls that
+  code.
+- **A clean run**: say so plainly, with the govulncheck version and the Go version it scanned.
+- **A run that could not complete** (no network, a tool error): say so and show the error. Never
+  report a run that did not finish as clean.
 
 ## `.gitignore` hides source whose name looks like a secret
 
@@ -129,13 +213,16 @@ at [`docs/SDK_ALIGNMENT_REPORT.md`](docs/SDK_ALIGNMENT_REPORT.md).
 | Gate | File / command |
 |---|---|
 | Cell wire parity (39 vectors) | `scripts/resources/governance-cell-vectors.json` |
-| Lossless / non-canonical parity (9 vectors) | `scripts/resources/governance-lossless-vectors.json` |
+| Lossless / non-canonical parity (11 vectors) | `scripts/resources/governance-lossless-vectors.json` |
 | Authorization-error parsing (8 vectors) | `scripts/resources/authorization-error-vectors.json` |
 | **Verification behaviour (35 vectors)** | `scripts/resources/verification-behaviour-vectors.json` |
 | **Signed fixtures — both thresholds (10 SuperAdmin + 8 group vectors)** | `scripts/resources/verification-signed-fixtures.json` |
 | **Signing-site inventory** | `python3 scripts/signing-sites/check.py` |
 | **Pagination rules (53 operations; 26 offset / 12 cursor / 14 page-size / 4 offset vectors)** | `scripts/resources/pagination-vectors.json` |
-| **List requests on the wire (53 methods / 278 vectors)** | `scripts/resources/list-request-vectors.json` |
+| **List requests on the wire (53 methods / 280 vectors)** | `scripts/resources/list-request-vectors.json` |
+| **Strict base64 (10 accept / 20 reject vectors)** — padding required, only CR/LF stripped | `scripts/resources/strict-base64-vectors.json` |
+| **Request-list exclusions (7 pages)** — excluded rows named `{id, reason}` on the result; none surviving is an integrity error | `scripts/resources/request-list-exclusion-vectors.json` |
+| **Asset holders (4 repeated-reread cases)** — an id the verified re-read returns twice is excluded, no copy used | `scripts/resources/asset-holder-vectors.json` |
 | **Decode tolerance (3 model / 4 enum / 3 service vectors)** — unknown fields kept, unknown enum values raw, caller values verbatim | `scripts/resources/decode-tolerance-vectors.json` |
 | API-surface parity | `./scripts/api-surface/generate.sh all` |
 | Docs match code | `<sdk>/build.sh docs --check` |
@@ -144,7 +231,7 @@ at [`docs/SDK_ALIGNMENT_REPORT.md`](docs/SDK_ALIGNMENT_REPORT.md).
 and requires each to declare, in `scripts/signing-sites/manifest.json`, whether it
 `verifies` (the bytes signed come from data this SDK verified in the same call) or
 `signs-own-bytes` (a governance proposal carries 0..N signatures — signing IS the approval
-step, so there is nothing to verify against yet). Currently 17 sites: 13 verify, 4 sign
+step, so there is nothing to verify against yet). Currently 19 sites: 15 verify, 4 sign
 own bytes.
 
 It exists because the same defect was made four times and found by grep, not by a test:
@@ -444,8 +531,8 @@ Before/after table: `docs/SDK_ALIGNMENT_REPORT.md`, "Decode tolerance pass".
   caller cannot get arbitrary bytes signed. The generated OpenAPI client must not be publicly
   reachable for governance: Go hides it under `internal/openapi` (compiler-enforced), Java's module
   is `provided` scope, Python's is `_internal`. TypeScript exposed `governanceRulesApi` publicly,
-  which made client-side verification opt-out in that SDK alone — the getter is private now
-  (`governanceApi()`); **do not re-expose it.** Guarded by
+  which made client-side verification opt-out in that SDK alone — it is private now, reached
+  through `raw(GovernanceRulesApi)` like every other API a service wraps; **do not re-expose it.** Guarded by
   `tests/unit/client/protect-client.test.ts` → "governance low-level API is not publicly reachable".
 - **The JSON bridge is an untyped, LOSSY escape hatch — never the submit path.** protobuf-JSON has no
   representation for unknown fields, so a schema-newer container loses data through it, and cells
@@ -576,6 +663,15 @@ Before/after table: `docs/SDK_ALIGNMENT_REPORT.md`, "Decode tolerance pass".
     the addressID / whitelistedAddressID, else the address). Rows came back but none survived → error.
     A container-level failure aborts the call. Exclusions never move the cursor. A page with no
     INTERNAL/WHITELISTED rows makes no extra request.
+  - An id the verified re-read returns more than once is reported as failed
+    (`row <id> was returned more than once`) and none of its copies is used; keeping the last
+    one let the server's row order decide. One helper per SDK (Go `repeatedIDs`, Java
+    `RepeatedIds`, Python `_repeated_ids`, TS `repeatedIds`), in the shared by-id readers, so
+    the whitelist APPROVAL re-read refuses such an id too. Gated by the `repeated_reread`
+    section of `scripts/resources/asset-holder-vectors.json` (loaders: Go
+    `service/asset_holder_vectors_test.go`, Java `AssetHoldersVerificationTest.sharedVectors`,
+    Python `tests/unit/services/test_asset_holder_vectors.py`, TS
+    `tests/unit/services/asset-holders.test.ts`).
 - **`includeNetworkInPayload` is NOT signed and must never be consulted as if it were.**
   `AddressWhitelistingRules` in `scripts/resources/proto/schema/v1/request_reply.proto:3434-3449`
   carries only `currency`, `parallelThresholds`, `properties`, `network`, `lines` — the flag has
@@ -1000,8 +1096,9 @@ Two things not to undo:
   (`base64.StdEncoding`) and that is precisely why Go was not exploitable; the other three
   were not. Now: Python `taurus_protect/_strict_base64.py`, TS
   `src/helpers/strict-base64.ts`, Java `.../client/helper/StrictBase64.java` — each a
-  dependency-free leaf so both `mappers` and `helpers` can use it, each stripping ASCII
-  whitespace (line-wrapped base64 is legitimate) and rejecting everything else. Applied to
+  dependency-free leaf so both `mappers` and `helpers` can use it, each implementing Go's
+  `base64.StdEncoding` rule: padding required, only CR and LF stripped (line wrapping), every
+  other character rejected. Applied to
   the container decode, the signature-verification decode (so "the bytes verified" is
   unambiguous) and the memo key. One deliberate exception: `userSignaturesFromBase64`
   catches the error and returns an empty list, because its contract is "no signatures on
@@ -1014,10 +1111,14 @@ Two things not to undo:
   `catch (e) { if (e instanceof …) }` funnel in the SDK, and the decoder is reachable from any
   governance response through the signature-verification decode and the memo key, not only the
   size-capped container decode. It is a linear scan over the same accepted set now; Go, Python
-  and Java were never affected. **And no SDK tests its own decoder** — the property is
-  documented four times and pinned nowhere, which is the shape this repo keeps rediscovering by
-  grep. TypeScript's `tests/unit/helpers/strict-base64.test.ts` is the accept/reject table to
-  lift into a shared vector file; see `TODOS.md`.
+  and Java were never affected. **Gated cross-SDK since 2026-12-02** by
+  `scripts/resources/strict-base64-vectors.json` (10 accept / 20 reject, outcomes from Go's
+  `StdEncoding`). Writing it found nine disagreements: Java accepted unpadded input, and Java,
+  Python and TS stripped spaces, tabs, `\v`, `\f` that Go rejects (Java's regex held a literal
+  vertical-tab byte). All aligned to Go. Loaders: Go `helper/strict_base64_vectors_test.go`
+  (tests `StdEncoding` itself — Go has no wrapper, ~10 call sites use it directly), Java
+  `helper/StrictBase64VectorsTest`, Python `tests/unit/helpers/test_strict_base64_vectors.py`,
+  TS `tests/unit/helpers/strict-base64.test.ts`.
 - **`approveRulesProposal` PINS the content the approver reviewed.** It takes a required
   `expectedContainerHash` (`proposalContainerHash` of the reviewed proposal), re-fetches,
   and aborts **without signing** if the container differs. Without that pin a server able
@@ -1070,6 +1171,24 @@ Note: Python uses `snake_case` for file names (`business_rule_service.py`) but `
 ### RequestMetadataAmount — String Types
 
 The API returns `valueFrom`, `valueTo`, `rate` as JSON strings for arbitrary-precision. All SDKs use string types with a `jsonValueToString()` helper for backward compatibility. Keep `decimals` as integer.
+
+### Request lists report what they drop, and refuse an all-dropped page
+
+Both request lists (`ListRequests`/`getRequests`/`list`/`list` and their for-approval peers) verify
+every row's metadata hash. A row that fails is excluded AND named on the result as
+`{id, reason}` (Go `RequestResult.ExcludedUnverifiedRequests []ExcludedRequest`, beside the
+deprecated `ExcludedUnverified []string` kept for 1.0 callers; Java
+`getExcludedUnverified()`, Python `RequestListResult.excluded_unverified`, TS
+`excludedUnverified`); rows returned with none surviving is the SDK's integrity error, never an
+empty page. Until 2026-12-03 only Go reported exclusions (ids only) and no SDK had the all-dropped
+error. Each SDK builds the page in ONE seam (`requestPage` / `verifiedPage` / `_verified_page` /
+`verifiedPage`) that both lists call. There is no total to reduce: the request lists are cursor
+lists. Gated by `scripts/resources/request-list-exclusion-vectors.json`, which every SDK runs
+through its real list methods; removing the all-dropped guard fails it in all four. Loaders: Go
+`service/request_list_exclusion_vectors_test.go`, Java `service/RequestListExclusionVectorsTest`,
+Python `tests/unit/services/test_request_list_exclusion_vectors.py`, TS
+`tests/unit/services/request-list-exclusion-vectors.test.ts`. TypeScript's seam now catches only
+`IntegrityError`; it caught everything, so a defect read as a failed verification.
 
 ### Whitelisted Address/Asset Field Sourcing
 
@@ -1330,7 +1449,7 @@ Shared invariants (identical in all four SDKs — keep them so):
 
 **Cross-SDK parity vectors beyond the golden-vectors file.** `governance-cell-vectors.json` covers
 *canonical* cell encodings only — every one of its 39 vectors was produced by Go, so it is blind to
-anything a decoder might silently rewrite. Seven further scenarios (9 vectors) are pinned by
+anything a decoder might silently rewrite. Eight further scenarios (11 vectors) are pinned by
 `scripts/resources/governance-lossless-vectors.json`, loaded by all four round-trip suites
 (`rule_cell_codec_lossless_test.go`, `test_rules_container_roundtrip.py`,
 `rules-container-roundtrip.test.ts`, `RulesContainerRoundtripTest.java`):
@@ -1344,6 +1463,7 @@ anything a decoder might silently rewrite. Seven further scenarios (9 vectors) a
 | a non-UTF-8 `RuleStringEqual` cell + a truncated `RuleFiatAmount` | one bad cell aborting the whole container |
 | an empty payload on a payload-carrying `RuleSource` arm | a decoder materializing a default sub-message, so the variant reads as an empty wallet instead of unset |
 | an explicitly-present zero-length payload (`08011200`) | a non-canonical source re-encoded to `0801`, dropping two bytes of a signed container; only the decode → re-encode → byte-compare guard sees it |
+| a `RuleSource` of a type no SDK models (9), without and with a payload | a decoder that hands such a source to the encoder: every encoder now REFUSES a typed source of an unknown type (emitting `{type}` alone would drop its payload), so the decoder must keep it raw first — Java's did not, and threw |
 
 Non-canonical cases cannot be produced by the Go encoder, which is why they are a separate file from
 the cell-vector gate. To add one: build the bytes with the Python protobuf runtime (it emits

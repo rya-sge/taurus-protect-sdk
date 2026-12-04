@@ -1,0 +1,59 @@
+name: Repository checks
+
+# The gates that span all four SDKs (scripts/gates/repo.sh): the signing-site inventory and the
+# cross-SDK API surface. Any SDK's source can change either result, so every SDK path triggers it.
+on:
+  push:
+    paths:
+      - "taurus-protect-sdk-go/**"
+      - "taurus-protect-sdk-java/**"
+      - "taurus-protect-sdk-python/**"
+      - "taurus-protect-sdk-typescript/**"
+      - "scripts/**"
+      - ".github/workflows/repo-checks.yml"
+  pull_request:
+    paths:
+      - "taurus-protect-sdk-go/**"
+      - "taurus-protect-sdk-java/**"
+      - "taurus-protect-sdk-python/**"
+      - "taurus-protect-sdk-typescript/**"
+      - "scripts/**"
+      - ".github/workflows/repo-checks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repo-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Each surface is extracted with its own language's tooling, so the job needs all four, at the
+  # versions of the SDKs' own gates jobs (and of the images in scripts/gates/docker.sh).
+  gates:
+    name: gates (signing sites, API surface)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: taurus-protect-sdk-go/go.mod
+          cache-dependency-path: taurus-protect-sdk-go/go.sum
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: taurus-protect-sdk-java/**/pom.xml
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      # scripts/gates/docker.sh repo runs the same.
+      - run: scripts/gates/repo.sh

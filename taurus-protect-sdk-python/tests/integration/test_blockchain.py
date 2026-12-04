@@ -19,5 +19,5 @@ def test_list_blockchains(client: ProtectClient) -> None:
 
     for blockchain in blockchains:
         print(
-            f"Blockchain: Symbol={blockchain.name}, Name={blockchain.display_name}, Network={blockchain.network}"
+            f"Blockchain: Symbol={blockchain.symbol}, Name={blockchain.name}, Network={blockchain.network}"
         )

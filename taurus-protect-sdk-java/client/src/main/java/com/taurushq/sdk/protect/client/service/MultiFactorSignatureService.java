@@ -66,15 +66,18 @@ public class MultiFactorSignatureService {
      * it to a verified entity before signing it.
      *
      * <p>This is the one read path in the SDK that returns bytes intended for a signing key
-     * without verifying them, and it is deliberate-but-unresolved rather than an oversight (see
-     * TODOS.md, "MultiFactorSignatureService.approve takes an opaque caller signature"). The
-     * reason it cannot be fixed here: the reply carries only
+     * without verifying them, and that is by design rather than an oversight. The API reference
+     * says the id {@link #createMultiFactorSignatures} returns "needs to be used by another factor
+     * device to be signed", and reading this info or approving needs the RequestMobileAppSigner
+     * or WhitelistedAddressMobileAppSigner role. So the second-factor device is the signer, and
+     * binding the payload to an entity is its job. The SDK could not do it here anyway: the
+     * reply carries only
      * {@code {id, payloadToSign[], entityType}}. There is <b>no entity id</b>, singular or
      * plural, and {@code payloadToSign} is a bare string list with no per-element id or hash — so
      * nothing in the reply can be joined back to the entities the request was created for, and
      * this method has nothing to check against. Note also that {@code entityType} is a bare kind
      * enum: {@link com.taurushq.sdk.protect.client.model.MultiFactorSignatureEntityType} declares
-     * {@code id} and {@code kind}, and MapStruct's enum-source mapping leaves both null.
+     * {@code id} and {@code kind}; only {@code kind} is set, because the reply carries no id.
      *
      * <p>What that means for a second-factor signer: a malicious or compromised API server can
      * answer this call with the metadata hash of an entity of its choosing — a withdrawal to an
@@ -84,11 +87,10 @@ public class MultiFactorSignatureService {
      * own. Contrast {@code RequestService.approveRequests}, which re-verifies every metadata hash
      * before the approver's key signs.
      *
-     * <p>The workable client-side binding, for when the decision lands:
+     * <p>How a caller acting as that device binds it:
      * {@link #createMultiFactorSignatures} takes the entity IDs, so a caller who keeps them can
      * re-read those entities through the verifying reader for that entity type and require each
-     * {@code payloadToSign} element to equal a locally recomputed, verified metadata hash. Until
-     * the SDK does that for you, do it yourself.
+     * {@code payloadToSign} element to equal a locally recomputed, verified metadata hash.
      *
      * @param id the multi-factor signature ID
      * @return the multi-factor signature info, whose {@code payloadToSign} is UNVERIFIED
@@ -148,8 +150,9 @@ public class MultiFactorSignatureService {
      * {@code signs-own-bytes} classification simply does not see this path.
      *
      * <p>The caller is responsible for having bound the bytes they signed to a verified entity.
-     * See {@link #getMultiFactorSignatureInfo} for why the SDK cannot do it for them yet, and
-     * TODOS.md for the open decision.
+     * See {@link #getMultiFactorSignatureInfo} for why the SDK cannot do it for them, and how to
+     * do it. The pass-through is by design: the signature comes from the second-factor device
+     * that holds the RequestMobileAppSigner or WhitelistedAddressMobileAppSigner role.
      *
      * @param id        the multi-factor signature ID
      * @param signature the signature for approval. Assumed to cover bytes the CALLER verified;

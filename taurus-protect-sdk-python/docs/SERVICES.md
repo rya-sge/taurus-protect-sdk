@@ -164,8 +164,8 @@ Provides transaction request management with ECDSA approval signing.
 | Method | Parameters | Returns | Description |
 |--------|------------|---------|-------------|
 | `get(request_id)` | `request_id: int` | `Request` | Get request (with hash verification) |
-| `list(page_size, cursor, ...)` | Filters (dates, currency, statuses, types, ids, sort) | `Tuple[List[Request], CursorPage]` | List requests (v2) |
-| `get_for_approval(page_size, cursor, ...)` | Filters (currency, types, exclude_types, ids, sort) | `Tuple[List[Request], CursorPage]` | Get pending approvals (v2); no status filter |
+| `list(page_size, cursor, ...)` | Filters (dates, currency, statuses, types, ids, sort) | `RequestListResult` (`requests`, `pagination`, `excluded_unverified`) | List requests (v2) |
+| `get_for_approval(page_size, cursor, ...)` | Filters (currency, types, exclude_types, ids, sort) | `RequestListResult` (`requests`, `pagination`, `excluded_unverified`) | Get pending approvals (v2); no status filter |
 | `approve_requests(requests, private_key, comment)` | `requests: List[Request]`, `private_key: EllipticCurvePrivateKey` | `int` | Approve with signature; refuses metadata whose hash was not verified |
 | `approve_request(request, private_key, comment)` | Single request | `int` | Approve single request |
 | `reject_requests(request_ids, comment)` | `request_ids: List[int]`, `comment: str` | `None` | Reject requests |
@@ -187,7 +187,7 @@ with open("key.pem", "rb") as f:
     private_key = load_pem_private_key(f.read(), password=None)
 
 # Get requests pending approval
-requests, _ = client.requests.get_for_approval(page_size=10)
+requests = client.requests.get_for_approval(page_size=10).requests
 
 # Approve with ECDSA signature
 if requests:
@@ -433,7 +433,8 @@ Provides audit event query operations.
 # List audit events
 audits, page = client.audits.list(page_size=50)
 for audit in audits:
-    print(f"{audit.id}: {audit.description}")
+    who = audit.user.email if audit.user else "system"
+    print(f"{audit.creation_date} {who}: {audit.action} {audit.entity} {audit.details or ''}")
 ```
 
 ---
@@ -480,20 +481,18 @@ Provides transaction fee estimation operations.
 
 | Method | Parameters | Returns | Description |
 |--------|------------|---------|-------------|
-| `estimate(currency, amount, destination)` | `currency: str`, `amount: Optional[str]`, `destination: Optional[str]` | `FeeEstimate` | Estimate fee for a transaction |
-| `list()` | None | `List[FeeEstimate]` | List fee estimates for all currencies |
+| `list()` | None | `List[Fee]` | The current fee of every currency (`currency_id`, `value`, `denom`, `currency_info`, `update_date`) |
+
+The endpoint returns one current fee per currency, with no priority tiers and nothing per amount.
+`estimate(currency, amount, destination)` and `FeeEstimate` were removed in 1.1.0: the endpoint
+has none of their fields, so `list()` always returned `[]` and `estimate()` an empty estimate.
 
 #### Example
 
 ```python
-# Estimate fee for an ETH transfer
-estimate = client.fees.estimate(currency="ETH", amount="1.5")
-print(f"Low: {estimate.fee_low}, Medium: {estimate.fee_medium}, High: {estimate.fee_high}")
-
-# List all fee estimates
-fees = client.fees.list()
-for fee in fees:
-    print(f"{fee.currency}: {fee.fee_medium}")
+for fee in client.fees.list():
+    symbol = fee.currency_info.symbol if fee.currency_info else fee.currency_id
+    print(f"{symbol}: {fee.value} {fee.denom}")
 ```
 
 ---
@@ -570,8 +569,8 @@ Provides multi-chain staking information including validators and staking positi
 
 | Method | Parameters | Returns | Description |
 |--------|------------|---------|-------------|
-| `list_validators(blockchain, network, *, ids)` | `blockchain: str`, `network: str = "mainnet"`, `ids: Optional[List[str]]` | `List[Validator]` | Every validator (ETH only; the endpoint does not page) |
-| `get_staking_info(address_id)` | `address_id: int` | `StakingInfo` | Get staking info for address |
+| `list_validators(blockchain, network, *, ids)` | `blockchain: str`, `network: str = "mainnet"`, `ids: Optional[List[str]]` | `List[ETHValidatorInfo]` | Every validator (ETH only; the endpoint does not page) |
+| `get_staking_info(address_id)` | `address_id: int` | `Optional[StakeAccount]` | The address's stake account (Solana), or None |
 
 #### Example
 
@@ -579,11 +578,12 @@ Provides multi-chain staking information including validators and staking positi
 # List ETH validators
 validators = client.staking.list_validators(blockchain="ETH")
 for v in validators:
-    print(f"{v.name}: {v.commission}% commission")
+    print(f"{v.pubkey}: {v.status}, balance {v.balance}")
 
-# Get staking info for an address
-info = client.staking.get_staking_info(address_id=123)
-print(f"Staked: {info.staked_amount}, Rewards: {info.rewards}")
+# The stake account of a Solana address
+account = client.staking.get_staking_info(address_id=123)
+if account and account.solana_stake_account:
+    print(f"{account.solana_stake_account.state}: {account.solana_stake_account.active_balance}")
 ```
 
 ---
@@ -1056,7 +1056,7 @@ Provides blockchain information and supported network queries.
 # List all blockchains
 blockchains = client.blockchains.list()
 for bc in blockchains:
-    print(f"{bc.name} ({bc.network}): {bc.native_currency}")
+    print(f"{bc.symbol} ({bc.network}): {bc.name}, {bc.confirmations} confirmations")
 
 # Get specific blockchain with block height
 blockchain = client.blockchains.get("ETH", "mainnet", include_block_height=True)
@@ -1086,7 +1086,7 @@ Provides exchange account integration and management.
 # List exchange accounts
 exchanges, page = client.exchanges.list(page_size=50)
 for exchange in exchanges:
-    print(f"{exchange.name} ({exchange.exchange_label}): {exchange.balance}")
+    print(f"{exchange.exchange} {exchange.label}: {exchange.total_balance} {exchange.currency}")
 
 # Get withdrawal fee
 fee = client.exchanges.get_withdrawal_fee(exchange_id="123")
@@ -1129,7 +1129,7 @@ Provides fiat currency operations including provider accounts and exchange rates
 | `list_fiat_provider_accounts(provider, label, page_size, cursor, *, account_type, sort_order)` | `provider: str`, `label: str` | `Tuple[List[FiatProviderAccount], CursorPage]` | List a provider's accounts |
 | `list_fiat_provider_entities(provider, label, page_size, cursor, *, sort_order)` | Optional filters | `Tuple[List[FiatProviderEntity], CursorPage]` | List fiat provider entities |
 | `get_account(account_id)` | `account_id: str` | `FiatProviderAccount` | Get fiat provider account |
-| `get_base_currency()` | None | `FiatCurrency` | Get configured base currency |
+| `get_base_currency()` | None | `FiatCurrency` | The configured base currency's code (`id` = `code`); `client.currencies.get_base_currency()` returns the full currency |
 | `get_rate(from_currency, to_currency)` | `from_currency: str`, `to_currency: str` | `ExchangeRate` | Get exchange rate |
 | `list_providers()` | None | `List[Any]` | List fiat providers |
 
@@ -1346,6 +1346,7 @@ client.user_devices.approve_pairing(
 # Check pairing status
 info = client.user_devices.get_pairing_status(pairing.pairing_id, "123456")
 print(f"Status: {info.status}")
+# Once approved, info.api_key holds the device's API key (a credential: left out of repr)
 ```
 
 ---
@@ -1398,12 +1399,12 @@ Provides pledge lifecycle management with ECDSA approval signing.
 |--------|------------|---------|-------------|
 | `get_pledge(pledge_id)` | `pledge_id: str` | `Pledge` | Get pledge |
 | `list_pledges(opts)` | `opts: ListPledgesOptions` | `Tuple[List[Pledge], CursorPage]` | List pledges |
-| `create_pledge(req)` | `req: CreatePledgeRequest` | `Tuple[Pledge, PledgeAction]` | Create pledge |
+| `create_pledge(req)` | `req: CreatePledgeRequest` | `CreatePledgeResult` (`pledge`, `pledge_action_id`) | Create pledge |
 | `update_pledge(pledge_id, req)` | `pledge_id: str`, `req: UpdatePledgeRequest` | `Pledge` | Update pledge |
-| `add_pledge_collateral(pledge_id, req)` | `pledge_id: str`, `req: AddPledgeCollateralRequest` | `Tuple[Pledge, PledgeAction]` | Add collateral |
-| `withdraw_pledge(pledge_id, req)` | `pledge_id: str`, `req: WithdrawPledgeRequest` | `Tuple[PledgeWithdrawal, PledgeAction]` | Withdraw (pledgee) |
-| `initiate_withdraw_pledge(pledge_id, req)` | `pledge_id: str`, `req: InitiateWithdrawPledgeRequest` | `Tuple[PledgeWithdrawal, PledgeAction]` | Initiate withdrawal (pledgor) |
-| `unpledge(pledge_id)` | `pledge_id: str` | `Tuple[Pledge, PledgeAction]` | Unpledge all funds |
+| `add_pledge_collateral(pledge_id, req)` | `pledge_id: str`, `req: AddPledgeCollateralRequest` | `AddPledgeCollateralResult` (`pledge_action_id`) | Add collateral |
+| `withdraw_pledge(pledge_id, req)` | `pledge_id: str`, `req: WithdrawPledgeRequest` | `WithdrawPledgeResult` (`pledge_withdrawal_id`, `pledge_action_id`) | Withdraw (pledgee) |
+| `initiate_withdraw_pledge(pledge_id, req)` | `pledge_id: str`, `req: InitiateWithdrawPledgeRequest` | `WithdrawPledgeResult` | Initiate withdrawal (pledgor) |
+| `unpledge(pledge_id)` | `pledge_id: str` | `UnpledgeResult` (`pledge_action_id`) | Unpledge all funds |
 | `reject_pledge(pledge_id, req)` | `pledge_id: str`, `req: RejectPledgeRequest` | `Pledge` | Reject pledge |
 | `list_pledge_actions(opts)` | `opts: ListPledgeActionsOptions` | `Tuple[List[PledgeAction], CursorPage]` | List actions (hash verified) |
 | `list_pledge_actions_for_approval(opts)` | `opts: ListPledgeActionsOptions` | `Tuple[List[PledgeAction], CursorPage]` | Get pending actions (hash verified) |
@@ -1423,8 +1424,8 @@ request = CreatePledgeRequest(
     amount="1000000000000000000",
     pledge_type="PLEDGEE_WITHDRAWALS_RIGHTS",
 )
-pledge, action = client.taurus_network.pledges.create_pledge(request)
-print(f"Created pledge {pledge.id}, action {action.id} pending approval")
+result = client.taurus_network.pledges.create_pledge(request)
+print(f"Created pledge {result.pledge.id}, action {result.pledge_action_id} pending approval")
 
 # Approve pledge actions
 actions, _ = client.taurus_network.pledges.list_pledge_actions_for_approval()
@@ -1449,12 +1450,12 @@ Provides lending offer and agreement management.
 |--------|------------|---------|-------------|
 | `get_lending_offer(offer_id)` | `offer_id: str` | `LendingOffer` | Get offer |
 | `list_lending_offers(opts)` | `opts: ListLendingOffersOptions` | `Tuple[List[LendingOffer], CursorPage]` | List offers |
-| `create_lending_offer(req)` | `req: CreateLendingOfferRequest` | `LendingOffer` | Create offer |
-| `cancel_lending_offer(offer_id)` | `offer_id: str` | `LendingOffer` | Cancel offer |
+| `create_lending_offer(request)` | `request: CreateLendingOfferRequest` | `str` (the new offer id) | Create offer |
+| `delete_lending_offer(offer_id)` | `offer_id: str` | `None` | Delete offer |
 | `get_lending_agreement(agreement_id)` | `agreement_id: str` | `LendingAgreement` | Get agreement |
 | `list_lending_agreements(opts)` | `opts: ListLendingAgreementsOptions` | `Tuple[List[LendingAgreement], CursorPage]` | List agreements |
 | `list_lending_agreements_for_approval(opts)` | `opts: ListLendingAgreementsOptions` | `Tuple[List[LendingAgreement], CursorPage]` | List agreements pending approval (`ids` filter) |
-| `accept_lending_offer(offer_id, req)` | `offer_id: str`, `req: AcceptLendingOfferRequest` | `LendingAgreement` | Accept offer |
+| `create_lending_agreement(request)` | `request: CreateLendingAgreementRequest` | `str` (the new agreement id) | Take up an offer |
 | `repay_lending_agreement(agreement_id, req)` | `agreement_id: str`, `req: RepayLendingAgreementRequest` | `LendingAgreement` | Repay loan |
 
 #### Example
@@ -1465,13 +1466,12 @@ offers, _ = client.taurus_network.lending.list_lending_offers()
 for offer in offers:
     print(f"Offer {offer.id}: {offer.amount} {offer.currency_id} at {offer.interest_rate}%")
 
-# Accept an offer
-agreement = client.taurus_network.lending.accept_lending_offer(
-    offer_id="offer-123",
-    req=AcceptLendingOfferRequest(
-        collateral_shared_address_id="addr-456",
-        collateral_amount="2000000000000000000",
-    ),
+# Take up an offer
+agreement_id = client.taurus_network.lending.create_lending_agreement(
+    CreateLendingAgreementRequest(
+        borrower_shared_address_id="addr-456",
+        lending_offer_id="offer-123",
+    )
 )
 ```
 
@@ -1516,11 +1516,11 @@ Provides address and asset sharing operations.
 | Method | Parameters | Returns | Description |
 |--------|------------|---------|-------------|
 | `list_shared_addresses(opts)` | `opts: ListSharedAddressesOptions` | `Tuple[List[SharedAddress], CursorPage]` | List shared addresses |
-| `create_shared_address(req)` | `req: CreateSharedAddressRequest` | `SharedAddress` | Share an address |
-| `revoke_shared_address(address_id)` | `address_id: str` | `None` | Revoke sharing |
+| `share_address(request)` | `request: ShareAddressRequest` | `None` | Share an address |
+| `unshare_address(shared_address_id)` | `shared_address_id: str` | `None` | Stop sharing an address |
 | `list_shared_assets(opts)` | `opts: ListSharedAssetsOptions` | `Tuple[List[SharedAsset], CursorPage]` | List shared assets |
-| `create_shared_asset(req)` | `req: CreateSharedAssetRequest` | `SharedAsset` | Share an asset |
-| `revoke_shared_asset(asset_id)` | `asset_id: str` | `None` | Revoke sharing |
+| `share_whitelisted_asset(request)` | `request: ShareWhitelistedAssetRequest` | `None` | Share a whitelisted asset |
+| `unshare_whitelisted_asset(shared_asset_id)` | `shared_asset_id: str` | `None` | Stop sharing an asset |
 
 #### Example
 
@@ -1531,12 +1531,8 @@ for addr in addresses:
     print(f"Shared: {addr.address} with {addr.target_participant_name}")
 
 # Share an address
-shared = client.taurus_network.sharing.create_shared_address(
-    CreateSharedAddressRequest(
-        internal_address_id="123",
-        target_participant_id="participant-456",
-        permissions=["VIEW", "RECEIVE"],
-    )
+client.taurus_network.sharing.share_address(
+    ShareAddressRequest(to_participant_id="participant-456", address_id="123")
 )
 ```
 
@@ -1650,7 +1646,7 @@ Generated from the python source by `scripts/api-surface/docs.py`; regenerate wi
 `./build.sh docs`. Every method below exists in the SDK, and `./build.sh docs --check`
 fails if this list drifts or if the prose above documents a method that does not.
 
-44 services, 210 public methods.
+44 services, 207 public methods.
 
 ### ActionService
 
@@ -1733,7 +1729,7 @@ fails if this list drifts or if the prose above documents a method that does not
 ### CurrencyService
 
 - `get(currency_id: 'str') -> 'Currency'` — Get a currency by ID.
-- `get_base_currency() -> 'Currency'` — Get the base currency configured for the tenant.
+- `get_base_currency() -> 'Currency'` — Get the base currency configured for the tenant (CHF, EUR, USD, ...).
 - `get_by_blockchain(blockchain: 'str', network: 'str', contract_address: 'Optional[str]' = None, token_id: 'Optional[str]' = None) -> 'Currency'` — Get a currency by blockchain and network.
 - `list(show_disabled: 'bool' = False, include_logo: 'bool' = False) -> 'List[Currency]'` — Get all currencies.
 
@@ -1755,8 +1751,7 @@ fails if this list drifts or if the prose above documents a method that does not
 
 ### FeeService
 
-- `estimate(currency: 'str', amount: 'Optional[str]' = None, destination: 'Optional[str]' = None) -> 'FeeEstimate'` — Estimate transaction fee.
-- `list() -> 'List[FeeEstimate]'` — List fee estimates for all supported currencies.
+- `list() -> 'List[Fee]'` — List the current fee of every currency.
 
 ### FiatService
 
@@ -1833,20 +1828,20 @@ fails if this list drifts or if the prose above documents a method that does not
 
 ### PledgeService
 
-- `add_pledge_collateral(pledge_id: 'str', req: 'AddPledgeCollateralRequest') -> 'Tuple[Pledge, PledgeAction]'` — Add collateral to an existing pledge.
+- `add_pledge_collateral(pledge_id: 'str', req: 'AddPledgeCollateralRequest') -> 'AddPledgeCollateralResult'` — Add collateral to an existing pledge.
 - `approve_pledge_actions(actions: 'List[PledgeAction]', private_key: 'EllipticCurvePrivateKey', comment: 'str' = 'approving via taurus-protect-sdk-python') -> 'int'` — Approve multiple pledge actions with ECDSA signature.
-- `create_pledge(req: 'CreatePledgeRequest') -> 'Tuple[Pledge, PledgeAction]'` — Create a new pledge.
+- `create_pledge(req: 'CreatePledgeRequest') -> 'CreatePledgeResult'` — Create a new pledge.
 - `get_pledge(pledge_id: 'str') -> 'Pledge'` — Get a pledge by ID.
-- `initiate_withdraw_pledge(pledge_id: 'str', req: 'InitiateWithdrawPledgeRequest') -> 'Tuple[PledgeWithdrawal, PledgeAction]'` — Initiate withdrawal from a pledge (pledgor operation).
+- `initiate_withdraw_pledge(pledge_id: 'str', req: 'InitiateWithdrawPledgeRequest') -> 'WithdrawPledgeResult'` — Initiate withdrawal from a pledge (pledgor operation).
 - `list_pledge_actions(opts: 'Optional[ListPledgeActionsOptions]' = None) -> 'Tuple[List[PledgeAction], CursorPage]'` — List pledge actions, one page at a time, each hash verified against its payload.
 - `list_pledge_actions_for_approval(opts: 'Optional[ListPledgeActionsOptions]' = None) -> 'Tuple[List[PledgeAction], CursorPage]'` — List pledge actions pending approval, one page at a time.
 - `list_pledge_withdrawals(opts: 'Optional[ListPledgeWithdrawalsOptions]' = None) -> 'Tuple[List[PledgeWithdrawal], CursorPage]'` — List pledge withdrawals, one page at a time.
 - `list_pledges(opts: 'Optional[ListPledgesOptions]' = None) -> 'Tuple[List[Pledge], CursorPage]'` — List pledges, one page at a time.
 - `reject_pledge(pledge_id: 'str', req: 'RejectPledgeRequest') -> 'Pledge'` — Reject a pledge.
 - `reject_pledge_actions(req: 'RejectPledgeActionsRequest') -> 'int'` — Reject multiple pledge actions.
-- `unpledge(pledge_id: 'str') -> 'Tuple[Pledge, PledgeAction]'` — Unpledge all funds from a pledge.
+- `unpledge(pledge_id: 'str') -> 'UnpledgeResult'` — Unpledge all funds from a pledge.
 - `update_pledge(pledge_id: 'str', req: 'UpdatePledgeRequest') -> 'Pledge'` — Update a pledge's default destination.
-- `withdraw_pledge(pledge_id: 'str', req: 'WithdrawPledgeRequest') -> 'Tuple[PledgeWithdrawal, PledgeAction]'` — Withdraw from a pledge (pledgee operation).
+- `withdraw_pledge(pledge_id: 'str', req: 'WithdrawPledgeRequest') -> 'WithdrawPledgeResult'` — Withdraw from a pledge (pledgee operation).
 
 ### PriceService
 
@@ -1864,8 +1859,8 @@ fails if this list drifts or if the prose above documents a method that does not
 - `create_internal_transfer(from_address_id: 'int', to_address_id: 'int', amount: 'str') -> 'Request'` — Create an internal transfer request between addresses.
 - `create_internal_transfer_from_wallet(from_wallet_id: 'int', to_address_id: 'int', amount: 'str') -> 'Request'` — Create an internal transfer from an omnibus wallet.
 - `get(request_id: 'int') -> 'Request'` — Get a request by ID with mandatory hash verification.
-- `get_for_approval(page_size: 'Optional[int]' = None, cursor: 'Optional[str]' = None, *, currency_id: 'Optional[str]' = None, types: 'Optional[List[str]]' = None, exclude_types: 'Optional[List[str]]' = None, ids: 'Optional[List[str]]' = None, sort_order: 'Optional[str]' = None, current_page: 'Optional[str]' = None, page_request: 'Optional[str]' = None) -> 'Tuple[List[Request], CursorPage]'` — List requests pending the caller's approval, one page at a time.
-- `list(page_size: 'Optional[int]' = None, cursor: 'Optional[str]' = None, from_date: 'Optional[datetime]' = None, to_date: 'Optional[datetime]' = None, currency_id: 'Optional[str]' = None, statuses: 'Optional[List[RequestStatus]]' = None, *, types: 'Optional[List[str]]' = None, ids: 'Optional[List[str]]' = None, external_request_ids: 'Optional[List[str]]' = None, sort_order: 'Optional[str]' = None, current_page: 'Optional[str]' = None, page_request: 'Optional[str]' = None) -> 'Tuple[List[Request], CursorPage]'` — List requests with filtering, one page at a time.
+- `get_for_approval(page_size: 'Optional[int]' = None, cursor: 'Optional[str]' = None, *, currency_id: 'Optional[str]' = None, types: 'Optional[List[str]]' = None, exclude_types: 'Optional[List[str]]' = None, ids: 'Optional[List[str]]' = None, sort_order: 'Optional[str]' = None, current_page: 'Optional[str]' = None, page_request: 'Optional[str]' = None) -> 'RequestListResult'` — List requests pending the caller's approval, one page at a time.
+- `list(page_size: 'Optional[int]' = None, cursor: 'Optional[str]' = None, from_date: 'Optional[datetime]' = None, to_date: 'Optional[datetime]' = None, currency_id: 'Optional[str]' = None, statuses: 'Optional[List[RequestStatus]]' = None, *, types: 'Optional[List[str]]' = None, ids: 'Optional[List[str]]' = None, external_request_ids: 'Optional[List[str]]' = None, sort_order: 'Optional[str]' = None, current_page: 'Optional[str]' = None, page_request: 'Optional[str]' = None) -> 'RequestListResult'` — List requests with filtering, one page at a time.
 - `reject_request(request_id: 'int', comment: 'str') -> 'None'` — Reject a single request.
 - `reject_requests(request_ids: 'List[int]', comment: 'str') -> 'None'` — Reject multiple requests.
 
@@ -1900,8 +1895,8 @@ fails if this list drifts or if the prose above documents a method that does not
 
 ### StakingService
 
-- `get_staking_info(address_id: 'int') -> 'StakingInfo'` — Get staking information for an address.
-- `list_validators(blockchain: 'str', network: 'str' = 'mainnet', *, ids: 'Optional[List[str]]' = None) -> 'List[Validator]'` — List validators for a blockchain: every validator the endpoint returns.
+- `get_staking_info(address_id: 'int') -> 'Optional[StakeAccount]'` — Get the stake account of an address (Solana).
+- `list_validators(blockchain: 'str', network: 'str' = 'mainnet', *, ids: 'Optional[List[str]]' = None) -> 'List[ETHValidatorInfo]'` — List validators for a blockchain: every validator the endpoint returns.
 
 ### StatisticsService
 
@@ -1935,9 +1930,7 @@ fails if this list drifts or if the prose above documents a method that does not
 
 - `approve_pairing(pairing_id: 'str', nonce: 'str') -> 'None'` — Approve a user device pairing request (Step 3).
 - `create_pairing() -> 'UserDevicePairing'` — Create a new user device pairing request (Step 1).
-- `get(device_id: 'str') -> 'UserDevicePairingInfo'` — Get user device pairing by ID.
 - `get_pairing_status(pairing_id: 'str', nonce: 'str') -> 'UserDevicePairingInfo'` — Get the status of a user device pairing request.
-- `list(limit: 'Optional[int]' = None, offset: 'Optional[int]' = None) -> 'Tuple[List[UserDevicePairing], Pagination]'` — List user device pairings.
 - `start_pairing(pairing_id: 'str', nonce: 'str', encryption_key: 'str') -> 'None'` — Start a user device pairing request (Step 2).
 
 ### UserService

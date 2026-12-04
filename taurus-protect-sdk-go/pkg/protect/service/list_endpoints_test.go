@@ -484,3 +484,49 @@ func emptyRulesCache() *cache.RulesContainerCache {
 		return &model.DecodedRulesContainer{}, nil
 	})
 }
+
+// Every ListWallets filter reaches the wire, under the name the generated client gives it, and
+// alone: the request carries that parameter and the page size, nothing else. The shared
+// list-request vectors cover the paging options, excludeDisabled, blockchain and network for this
+// operation (all four SDKs); this test also covers the filters the vectors do not, so a filter
+// dropped from ListWallets, or sent under another filter's name, fails here.
+func TestListWalletsSendsEveryFilter(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		opts  model.ListWalletsOptions
+		param string
+		want  []string
+	}{
+		{"Currency", model.ListWalletsOptions{Currency: "ETH"}, "currencies", []string{"ETH"}},
+		{"Query", model.ListWalletsOptions{Query: "treasury"}, "query", []string{"treasury"}},
+		{"Name", model.ListWalletsOptions{Name: "hot-1"}, "name", []string{"hot-1"}},
+		{"ExcludeDisabled", model.ListWalletsOptions{ExcludeDisabled: true}, "excludeDisabled", []string{"true"}},
+		{"IDs", model.ListWalletsOptions{IDs: []string{"1", "2"}}, "ids", []string{"1", "2"}},
+		{"Blockchain", model.ListWalletsOptions{Blockchain: "ETH"}, "blockchain", []string{"ETH"}},
+		{"Network", model.ListWalletsOptions{Network: "mainnet"}, "network", []string{"mainnet"}},
+		{"TagIDs", model.ListWalletsOptions{TagIDs: []string{"t1", "t2"}}, "tagIDs", []string{"t1", "t2"}},
+		{"OnlyPositiveBalance", model.ListWalletsOptions{OnlyPositiveBalance: true}, "onlyPositiveBalance", []string{"true"}},
+		{"SortOrder", model.ListWalletsOptions{SortOrder: "ASC"}, "sortOrder", []string{"ASC"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var srv captureServer
+			opts := tc.opts
+			if _, _, err := NewWalletService(srv.client(t, emptyReply)).ListWallets(context.Background(), &opts); err != nil {
+				t.Fatal(err)
+			}
+			reqs := srv.all()
+			if len(reqs) != 1 {
+				t.Fatalf("sent %d requests, want 1", len(reqs))
+			}
+			q := decodedQuery(t, reqs[0])
+			if got := q[tc.param]; strings.Join(got, ",") != strings.Join(tc.want, ",") {
+				t.Errorf("%s = %q, want %q (query %q)", tc.param, got, tc.want, reqs[0].query)
+			}
+			for key := range q {
+				if key != tc.param && key != "limit" {
+					t.Errorf("unexpected parameter %q (query %q)", key, reqs[0].query)
+				}
+			}
+		})
+	}
+}

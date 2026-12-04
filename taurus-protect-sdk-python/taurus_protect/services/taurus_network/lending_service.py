@@ -6,6 +6,17 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
+from taurus_protect._internal.openapi.models.tgvalidatord_lending_agreement_transaction import (
+    TgvalidatordLendingAgreementTransaction,
+)
+from taurus_protect._internal.openapi.models.tgvalidatord_lending_collateral_requirement import (
+    TgvalidatordLendingCollateralRequirement,
+)
+from taurus_protect.errors import (
+    NotFoundError,
+)
+from taurus_protect.mappers.currency import currency_from_dto
+from taurus_protect.models.currency import Currency
 from taurus_protect.models.pagination import CursorPage, cursor_page
 from taurus_protect.models.taurus_network.lending import (
     ListLendingAgreementsOptions,
@@ -27,13 +38,22 @@ class CurrencyCollateralRequirement:
     """
     Currency collateral requirement for a lending offer.
 
-    Attributes:
-        currency_id: Currency ID for the collateral.
-        percentage: Required collateral percentage.
+    In a create request, set ``currency_id`` and ``ratio`` (the wire's ``currencyID`` and
+    ``ratio``). A reply carries ``ratio`` with the currency as ``blockchain``, ``network``,
+    ``arg1``, ``arg2`` and ``currency_info`` (Go ``CurrencyCollateralRequirement``), and
+    ``currency_id`` is taken from ``currency_info``.
+
+    Until 1.1.0 this was ``(currency_id, percentage)``: a create sent ``percentage``, which the
+    API does not have, so the ratio never reached it, and a reply always read empty.
     """
 
     currency_id: str = ""
-    percentage: str = ""
+    ratio: str = ""
+    blockchain: str = ""
+    network: str = ""
+    arg1: str = ""
+    arg2: str = ""
+    currency_info: Optional[Currency] = None
 
 
 @dataclass
@@ -149,21 +169,39 @@ class LendingAgreementCollateral:
 @dataclass
 class LendingAgreementTransaction:
     """
-    Transaction associated with a lending agreement.
+    Transaction of a lending agreement. Same fields as the Go ``LendingAgreementTransaction``.
+
+    Until 1.1.0 it had a ``status``, which the API does not send (always empty); it is removed.
 
     Attributes:
         id: Transaction identifier.
+        lending_agreement_id: The agreement this transaction belongs to.
         type: Transaction type (e.g., "DISBURSEMENT", "REPAYMENT").
-        amount: Transaction amount.
-        status: Transaction status.
+        amount: Amount, in the smallest unit.
+        amount_main_unit: Amount, in the main unit.
+        currency_id: Currency of the amount.
+        currency_info: That currency's details.
+        request_id: The request that produced the transaction.
+        transaction_id: The on-chain transaction's Taurus-PROTECT id.
+        transaction_hash: The on-chain transaction hash.
+        transaction_block_number: The block that includes it.
         created_at: Creation timestamp.
+        updated_at: Last update timestamp.
     """
 
     id: str = ""
+    lending_agreement_id: str = ""
     type: str = ""
     amount: str = ""
-    status: str = ""
+    amount_main_unit: str = ""
+    currency_id: str = ""
+    currency_info: Optional[CurrencyInfo] = None
+    request_id: str = ""
+    transaction_id: str = ""
+    transaction_hash: str = ""
+    transaction_block_number: str = ""
     created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
 
 
 @dataclass
@@ -377,22 +415,26 @@ def _currency_info_from_dto(dto: Any) -> Optional[CurrencyInfo]:
     )
 
 
-def _collateral_requirement_from_dto(dto: Any) -> Optional[LendingCollateralRequirement]:
-    """Convert OpenAPI collateral requirement DTO to domain model."""
+def _collateral_requirement_from_dto(
+    dto: Optional[TgvalidatordLendingCollateralRequirement],
+) -> Optional[LendingCollateralRequirement]:
+    """Convert a generated collateral requirement, reading only the fields it has."""
     if dto is None:
         return None
-
     accepted_currencies = []
-    for currency in getattr(dto, "accepted_currencies", None) or []:
+    for c in dto.accepted_currencies or []:
+        info = currency_from_dto(c.currency_info)
         accepted_currencies.append(
             CurrencyCollateralRequirement(
-                currency_id=getattr(currency, "currency_id", "") or "",
-                percentage=getattr(currency, "percentage", "")
-                or getattr(currency, "ratio", "")
-                or "",
+                currency_id=(info.id if info is not None else "") or "",
+                ratio=c.ratio or "",
+                blockchain=c.blockchain or "",
+                network=c.network or "",
+                arg1=c.arg1 or "",
+                arg2=c.arg2 or "",
+                currency_info=info,
             )
         )
-
     return LendingCollateralRequirement(accepted_currencies=accepted_currencies)
 
 
@@ -404,7 +446,8 @@ def _lending_offer_from_dto(dto: Any) -> Optional[LendingOffer]:
     return LendingOffer(
         id=getattr(dto, "id", "") or "",
         participant_id=getattr(dto, "participant_id", "") or "",
-        currency_id=getattr(dto, "currency_id", "") or "",
+        # The offer carries its currency only as currencyInfo.
+        currency_id=getattr(getattr(dto, "currency_info", None), "id", "") or "",
         currency_info=_currency_info_from_dto(getattr(dto, "currency_info", None)),
         amount=getattr(dto, "amount", "") or "",
         amount_main_unit=getattr(dto, "amount_main_unit", "") or "",
@@ -446,17 +489,26 @@ def _lending_agreement_collateral_from_dto(dto: Any) -> Optional[LendingAgreemen
     )
 
 
-def _lending_agreement_transaction_from_dto(dto: Any) -> Optional[LendingAgreementTransaction]:
-    """Convert OpenAPI transaction DTO to domain model."""
+def _lending_agreement_transaction_from_dto(
+    dto: Optional[TgvalidatordLendingAgreementTransaction],
+) -> Optional[LendingAgreementTransaction]:
+    """Map a generated lending-agreement transaction, reading only the fields it has."""
     if dto is None:
         return None
-
     return LendingAgreementTransaction(
-        id=getattr(dto, "id", "") or "",
-        type=getattr(dto, "type", "") or getattr(dto, "transaction_type", "") or "",
-        amount=getattr(dto, "amount", "") or "",
-        status=getattr(dto, "status", "") or "",
-        created_at=getattr(dto, "created_at", None),
+        id=dto.id or "",
+        lending_agreement_id=dto.lending_agreement_id or "",
+        type=dto.type or "",
+        amount=dto.amount or "",
+        amount_main_unit=dto.amount_main_unit or "",
+        currency_id=dto.currency_id or "",
+        currency_info=_currency_info_from_dto(dto.currency_info),
+        request_id=dto.request_id or "",
+        transaction_id=dto.transaction_id or "",
+        transaction_hash=dto.transaction_hash or "",
+        transaction_block_number=dto.transaction_block_number or "",
+        created_at=dto.created_at,
+        updated_at=dto.updated_at,
     )
 
 
@@ -583,24 +635,14 @@ class LendingService(BaseService):
 
             result = getattr(resp, "result", None)
             if result is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Lending agreement {lending_agreement_id} not found")
 
             agreement = _lending_agreement_from_dto(result)
             if agreement is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Lending agreement {lending_agreement_id} not found")
 
             return agreement
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_lending_agreements(
@@ -639,12 +681,6 @@ class LendingService(BaseService):
             ]
             return agreements, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_lending_agreements_for_approval(
@@ -681,12 +717,6 @@ class LendingService(BaseService):
             ]
             return agreements, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def create_lending_agreement(self, request: CreateLendingAgreementRequest) -> str:
@@ -743,19 +773,10 @@ class LendingService(BaseService):
 
             resp = self._lending_api.taurus_network_service_create_lending_agreement(body=body)
 
-            result = getattr(resp, "result", None)
-            if result:
-                return getattr(result, "id", "") or ""
-
-            # Check for id directly on response
-            return getattr(resp, "id", "") or ""
+            # The reply carries `lending_agreement_id`. This read `result` / `id`, which it does not have,
+            # so every successful create returned "" instead of the new agreement's id.
+            return resp.lending_agreement_id or ""
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def update_lending_agreement(
@@ -791,12 +812,6 @@ class LendingService(BaseService):
                 lending_agreement_id, body=body
             )
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def repay_lending_agreement(
@@ -831,12 +846,6 @@ class LendingService(BaseService):
                 lending_agreement_id, body=body
             )
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def cancel_lending_agreement(self, lending_agreement_id: str) -> None:
@@ -859,12 +868,6 @@ class LendingService(BaseService):
                 lending_agreement_id, body={}
             )
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     # =========================================================================
@@ -916,12 +919,6 @@ class LendingService(BaseService):
             # Check for id directly on response
             return getattr(resp, "id", "") or ""
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_lending_agreement_attachments(
@@ -957,12 +954,6 @@ class LendingService(BaseService):
 
             return attachments
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, APIError):
-                raise
             raise self._handle_error(e) from e
 
     # =========================================================================
@@ -992,24 +983,14 @@ class LendingService(BaseService):
             # Offer is directly in lending_offer field
             result = getattr(resp, "lending_offer", None)
             if result is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Lending offer {offer_id} not found")
 
             offer = _lending_offer_from_dto(result)
             if offer is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Lending offer {offer_id} not found")
 
             return offer
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_lending_offers(
@@ -1048,12 +1029,6 @@ class LendingService(BaseService):
             ]
             return offers, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def create_lending_offer(self, request: CreateLendingOfferRequest) -> str:
@@ -1092,7 +1067,7 @@ class LendingService(BaseService):
                 collateral_requirements = [
                     {
                         "currencyID": c.currency_id,
-                        "percentage": c.percentage,
+                        "ratio": c.ratio,
                     }
                     for c in request.collateral_requirements
                 ]
@@ -1100,19 +1075,10 @@ class LendingService(BaseService):
 
             resp = self._lending_api.taurus_network_service_create_lending_offer(body=body)
 
-            result = getattr(resp, "result", None)
-            if result:
-                return getattr(result, "id", "") or ""
-
-            # Check for id directly on response
-            return getattr(resp, "id", "") or ""
+            # The reply carries `offer_id`. This read `result` / `id`, which it does not have,
+            # so every successful create returned "" instead of the new offer's id.
+            return resp.offer_id or ""
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def delete_lending_offer(self, offer_id: str) -> None:
@@ -1131,12 +1097,6 @@ class LendingService(BaseService):
         try:
             self._lending_api.taurus_network_service_delete_lending_offer(offer_id)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def delete_lending_offers(self) -> None:
@@ -1149,12 +1109,6 @@ class LendingService(BaseService):
         try:
             self._lending_api.taurus_network_service_delete_lending_offers()
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, APIError):
-                raise
             raise self._handle_error(e) from e
 
     # =========================================================================

@@ -10,6 +10,8 @@
  */
 
 import * as crypto from "crypto";
+import { existsSync, readFileSync } from "fs";
+import * as path from "path";
 
 import type { RulesContainerCache } from "../../../src/cache";
 import { calculateHexHash, encodePublicKeyPem, signData } from "../../../src/crypto";
@@ -556,5 +558,71 @@ describe("queryAssetAddresses: the page", () => {
 
     expect(page.excludedUnverified).toHaveLength(1);
     expect(page.pagination).toEqual({ pageSize: 2, nextCursor: token, hasMore: true });
+  });
+});
+
+// --- the shared vectors (scripts/resources/asset-holder-vectors.json) ------------------
+
+interface RepeatedRereadCase {
+  description: string;
+  kind: "internal" | "whitelisted";
+  holders: Array<{ address: string; id: string }>;
+  reread: Array<{ id: string; address?: string; valid: boolean }>;
+  expect: { kept: string[]; excluded: Array<{ id: string; reason_contains: string }> };
+}
+
+const ASSET_HOLDER_VECTORS = path.resolve(__dirname, "../../../../scripts/resources/asset-holder-vectors.json");
+
+// Read inside it(): a throw while collecting becomes "Test suite failed to run" and drops the count.
+function loadRepeatedReread(): RepeatedRereadCase[] {
+  if (!existsSync(ASSET_HOLDER_VECTORS)) {
+    throw new Error(`shared asset-holder vectors missing: ${ASSET_HOLDER_VECTORS}`);
+  }
+  const doc = JSON.parse(readFileSync(ASSET_HOLDER_VECTORS, "utf-8")) as {
+    counts: { repeated_reread: number };
+    repeated_reread: RepeatedRereadCase[];
+  };
+  expect(doc.counts).toEqual({ repeated_reread: 4 });
+  expect(doc.repeated_reread).toHaveLength(4);
+  return doc.repeated_reread;
+}
+
+describe("asset-holder vectors", () => {
+  it("excludes an id the verified re-read returns more than once, in every shared case", async () => {
+    for (const c of loadRepeatedReread()) {
+      const internal = c.kind === "internal";
+      expect([c.description, internal || c.kind === "whitelisted"]).toEqual([c.description, true]);
+      const holders = c.holders.map((h) =>
+        internal
+          ? { address: h.address, addressType: INTERNAL, addressID: h.id, balance: "5" }
+          : { address: h.address, addressType: WHITELISTED, whitelistedAddressID: h.id, balance: "5" }
+      );
+      const reread = c.reread.map((r) =>
+        internal
+          ? managedAddress(r.id, r.address ?? "", r.valid ? hsm.privateKey : otherKey.privateKey)
+          : whitelistedEnvelope(r.id, `ADDR${r.id}`, !r.valid)
+      );
+      const transport = new RoutedTransport({
+        [HOLDERS_PATH]: holdersReply(holders),
+        [internal ? ADDRESSES_PATH : WHITELIST_PATH]: internal
+          ? addressesReply(...reread)
+          : whitelistReply(...reread),
+      });
+
+      const page = await assetService(transport).queryAssetAddresses("asset-1");
+
+      expect([c.description, page.items.map((h) => [h.address, h.verified])]).toEqual([
+        c.description,
+        c.expect.kept.map((address) => [address, true]),
+      ]);
+      expect([c.description, page.excludedUnverified.map((e) => e.id)]).toEqual([
+        c.description,
+        c.expect.excluded.map((e) => e.id),
+      ]);
+      c.expect.excluded.forEach((want, i) => {
+        const reason = page.excludedUnverified[i].reason;
+        expect([c.description, reason.includes(want.reason_contains)]).toEqual([c.description, true]);
+      });
+    }
   });
 });

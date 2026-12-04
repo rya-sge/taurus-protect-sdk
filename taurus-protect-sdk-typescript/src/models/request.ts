@@ -132,6 +132,18 @@ export interface RequestMetadata {
   // Use JSON.parse(payloadAsString) for secure data extraction.
 }
 
+/** A custom attribute on a signed request, e.g. the on-chain hash as `transaction_hash` (Canton, ICP). */
+export interface SignedRequestAttribute {
+  /** Attribute identifier */
+  readonly id: string | undefined;
+  /** Attribute key */
+  readonly key: string | undefined;
+  /** Attribute value */
+  readonly value: string | undefined;
+  /** Content type, for file attributes */
+  readonly contentType: string | undefined;
+}
+
 /** A signed blockchain transaction associated with a request. */
 export interface SignedRequest {
   readonly id: string;
@@ -144,6 +156,8 @@ export interface SignedRequest {
   readonly updateDate: Date | undefined;
   readonly broadcastDate: Date | undefined;
   readonly confirmationDate: Date | undefined;
+  /** Custom attributes, empty when the server sends none */
+  readonly attributes: SignedRequestAttribute[];
 }
 
 /** Amount information extracted from request metadata payload. */
@@ -385,4 +399,15 @@ export interface CreateIncomingRequestOptions {
   comment?: string;
   /** Optional external request ID for idempotency */
   externalRequestId?: string;
+}
+
+/**
+ * A request a list dropped because its metadata failed integrity verification, and why.
+ * Same `{id, reason}` shape as the whitelist exclusions, in all four SDKs.
+ */
+export interface ExcludedRequest {
+  /** The request ID, or undefined when the row carried none */
+  readonly id?: string;
+  /** Why verification failed; a hash mismatch names the computed and provided hashes */
+  readonly reason: string;
 }

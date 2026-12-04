@@ -6,6 +6,18 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
+from taurus_protect._internal.openapi.models.tgvalidatord_tn_settlement import (
+    TgvalidatordTnSettlement,
+)
+from taurus_protect._internal.openapi.models.tgvalidatord_tn_settlement_asset_transfer import (
+    TgvalidatordTnSettlementAssetTransfer,
+)
+from taurus_protect._internal.openapi.models.tgvalidatord_tn_settlement_clip_transaction import (
+    TgvalidatordTnSettlementClipTransaction,
+)
+from taurus_protect.errors import (
+    NotFoundError,
+)
 from taurus_protect.models.pagination import CursorPage, cursor_page
 from taurus_protect.models.taurus_network.settlement import (
     ListSettlementsForApprovalOptions,
@@ -20,47 +32,55 @@ if TYPE_CHECKING:
 @dataclass
 class SettlementAssetTransfer:
     """
-    Asset transfer within a settlement leg.
+    Asset transfer within a settlement leg: the wire's ``TnSettlementAssetTransfer``, in both the
+    create request and the reply. Same shape as the Go ``SettlementAssetTransfer``.
+
+    Until 1.1.0 this was ``(shared_address_id, currency, amount)``, which the API does not have:
+    ``create_settlement`` sent neither the currency nor the source or destination.
 
     Attributes:
-        shared_address_id: The shared address ID for the transfer.
-        currency: The currency/asset being transferred.
-        amount: The amount to transfer.
+        currency_id: The currency being transferred.
+        amount: The amount, in the smallest unit.
+        source_shared_address_id: The source shared address.
+        destination_shared_address_id: The destination shared address.
     """
 
-    shared_address_id: str = ""
-    currency: str = ""
+    currency_id: str = ""
     amount: str = ""
+    source_shared_address_id: str = ""
+    destination_shared_address_id: str = ""
 
 
 @dataclass
 class SettlementClipTransaction:
-    """
-    A transaction within a settlement clip.
-
-    Attributes:
-        id: Transaction ID.
-        status: Transaction status.
-    """
+    """A transaction within a settlement clip. Same shape as the Go ``SettlementClipTransaction``."""
 
     id: str = ""
+    asset_transfer: Optional[SettlementAssetTransfer] = None
+    request_id: str = ""
+    tx_hash: str = ""
+    tx_id: str = ""
+    tx_block_number: str = ""
     status: str = ""
+    workflow_id: str = ""
+    created_at: Optional[datetime] = None
 
 
 @dataclass
 class SettlementClip:
     """
-    A clip (execution batch) within a settlement.
+    A clip (execution batch) within a settlement. Same shape as the Go ``SettlementClip``.
 
-    Attributes:
-        id: Clip ID.
-        status: Clip status.
-        transactions: List of transactions in this clip.
+    Until 1.1.0 this read a ``transactions`` list the API does not have; the transactions are
+    per leg.
     """
 
     id: str = ""
+    index: str = ""
+    first_leg_transactions: List[SettlementClipTransaction] = field(default_factory=list)
+    second_leg_transactions: List[SettlementClipTransaction] = field(default_factory=list)
     status: str = ""
-    transactions: List[SettlementClipTransaction] = field(default_factory=list)
+    workflow_id: str = ""
 
 
 @dataclass
@@ -121,62 +141,63 @@ class CreateSettlementRequest:
     start_execution_date: Optional[datetime] = None
 
 
-def _settlement_from_dto(dto: Any) -> Optional[Settlement]:
-    """Convert OpenAPI settlement DTO to domain model."""
+def _asset_transfer_from_dto(dto: Optional[TgvalidatordTnSettlementAssetTransfer]) -> Optional[SettlementAssetTransfer]:
+    if dto is None:
+        return None
+    return SettlementAssetTransfer(
+        currency_id=dto.currency_id or "",
+        amount=dto.amount or "",
+        source_shared_address_id=dto.source_shared_address_id or "",
+        destination_shared_address_id=dto.destination_shared_address_id or "",
+    )
+
+
+def _clip_transaction_from_dto(dto: TgvalidatordTnSettlementClipTransaction) -> SettlementClipTransaction:
+    return SettlementClipTransaction(
+        id=dto.id or "",
+        asset_transfer=_asset_transfer_from_dto(dto.asset_transfer),
+        request_id=dto.request_id or "",
+        tx_hash=dto.tx_hash or "",
+        tx_id=dto.tx_id or "",
+        tx_block_number=dto.tx_block_number or "",
+        status=dto.status or "",
+        workflow_id=dto.workflow_id or "",
+        created_at=dto.created_at,
+    )
+
+
+def _settlement_from_dto(dto: Optional[TgvalidatordTnSettlement]) -> Optional[Settlement]:
+    """Convert a generated settlement to the domain model, reading only the fields it has."""
     if dto is None:
         return None
 
-    first_leg_assets = []
-    for asset in getattr(dto, "first_leg_assets", None) or []:
-        first_leg_assets.append(
-            SettlementAssetTransfer(
-                shared_address_id=getattr(asset, "shared_address_id", "") or "",
-                currency=getattr(asset, "currency", "") or "",
-                amount=getattr(asset, "amount", "") or "",
-            )
+    first_leg_assets = [t for a in dto.first_leg_assets or [] if (t := _asset_transfer_from_dto(a)) is not None]
+    second_leg_assets = [t for a in dto.second_leg_assets or [] if (t := _asset_transfer_from_dto(a)) is not None]
+    clips = [
+        SettlementClip(
+            id=clip.id or "",
+            index=clip.index or "",
+            first_leg_transactions=[_clip_transaction_from_dto(t) for t in clip.first_leg_transactions or []],
+            second_leg_transactions=[_clip_transaction_from_dto(t) for t in clip.second_leg_transactions or []],
+            status=clip.status or "",
+            workflow_id=clip.workflow_id or "",
         )
-
-    second_leg_assets = []
-    for asset in getattr(dto, "second_leg_assets", None) or []:
-        second_leg_assets.append(
-            SettlementAssetTransfer(
-                shared_address_id=getattr(asset, "shared_address_id", "") or "",
-                currency=getattr(asset, "currency", "") or "",
-                amount=getattr(asset, "amount", "") or "",
-            )
-        )
-
-    clips = []
-    for clip in getattr(dto, "clips", None) or []:
-        transactions = []
-        for tx in getattr(clip, "transactions", None) or []:
-            transactions.append(
-                SettlementClipTransaction(
-                    id=getattr(tx, "id", "") or "",
-                    status=getattr(tx, "status", "") or "",
-                )
-            )
-        clips.append(
-            SettlementClip(
-                id=getattr(clip, "id", "") or "",
-                status=getattr(clip, "status", "") or "",
-                transactions=transactions,
-            )
-        )
+        for clip in dto.clips or []
+    ]
 
     return Settlement(
-        id=getattr(dto, "id", "") or "",
-        creator_participant_id=getattr(dto, "creator_participant_id", "") or "",
-        target_participant_id=getattr(dto, "target_participant_id", "") or "",
-        first_leg_participant_id=getattr(dto, "first_leg_participant_id", "") or "",
+        id=dto.id or "",
+        creator_participant_id=dto.creator_participant_id or "",
+        target_participant_id=dto.target_participant_id or "",
+        first_leg_participant_id=dto.first_leg_participant_id or "",
         first_leg_assets=first_leg_assets,
         second_leg_assets=second_leg_assets,
         clips=clips,
-        start_execution_date=getattr(dto, "start_execution_date", None),
-        status=getattr(dto, "status", "") or "",
-        workflow_id=getattr(dto, "workflow_id", "") or "",
-        created_at=getattr(dto, "created_at", None),
-        updated_at=getattr(dto, "updated_at", None),
+        start_execution_date=dto.start_execution_date,
+        status=dto.status or "",
+        workflow_id=dto.workflow_id or "",
+        created_at=dto.created_at,
+        updated_at=dto.updated_at,
     )
 
 
@@ -231,24 +252,14 @@ class SettlementService(BaseService):
 
             result = getattr(resp, "result", None)
             if result is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Settlement {settlement_id} not found")
 
             settlement = _settlement_from_dto(result)
             if settlement is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Settlement {settlement_id} not found")
 
             return settlement
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_settlements(
@@ -284,12 +295,6 @@ class SettlementService(BaseService):
             ]
             return settlements, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_settlements_for_approval(
@@ -324,12 +329,6 @@ class SettlementService(BaseService):
             ]
             return settlements, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def create_settlement(self, request: CreateSettlementRequest) -> str:
@@ -359,18 +358,20 @@ class SettlementService(BaseService):
             # Build the request body
             first_leg_assets = [
                 {
-                    "sharedAddressID": asset.shared_address_id,
-                    "currency": asset.currency,
+                    "currencyID": asset.currency_id,
                     "amount": asset.amount,
+                    "sourceSharedAddressID": asset.source_shared_address_id or None,
+                    "destinationSharedAddressID": asset.destination_shared_address_id or None,
                 }
                 for asset in request.first_leg_assets
             ]
 
             second_leg_assets = [
                 {
-                    "sharedAddressID": asset.shared_address_id,
-                    "currency": asset.currency,
+                    "currencyID": asset.currency_id,
                     "amount": asset.amount,
+                    "sourceSharedAddressID": asset.source_shared_address_id or None,
+                    "destinationSharedAddressID": asset.destination_shared_address_id or None,
                 }
                 for asset in request.second_leg_assets
             ]
@@ -389,19 +390,10 @@ class SettlementService(BaseService):
 
             resp = self._settlement_api.taurus_network_service_create_settlement(body=body)
 
-            result = getattr(resp, "result", None)
-            if result:
-                return getattr(result, "id", "") or ""
-
-            # Check for id directly on response
-            return getattr(resp, "id", "") or ""
+            # The reply carries `settlement_id`. This read `result` / `id`, which it does not have,
+            # so every successful create returned "" instead of the new settlement's id.
+            return resp.settlement_id or ""
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def cancel_settlement(self, settlement_id: str) -> None:
@@ -420,12 +412,6 @@ class SettlementService(BaseService):
         try:
             self._settlement_api.taurus_network_service_cancel_settlement(settlement_id, body={})
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def replace_settlement(self, settlement_id: str, request: CreateSettlementRequest) -> None:
@@ -457,18 +443,20 @@ class SettlementService(BaseService):
             # Build the request body
             first_leg_assets = [
                 {
-                    "sharedAddressID": asset.shared_address_id,
-                    "currency": asset.currency,
+                    "currencyID": asset.currency_id,
                     "amount": asset.amount,
+                    "sourceSharedAddressID": asset.source_shared_address_id or None,
+                    "destinationSharedAddressID": asset.destination_shared_address_id or None,
                 }
                 for asset in request.first_leg_assets
             ]
 
             second_leg_assets = [
                 {
-                    "sharedAddressID": asset.shared_address_id,
-                    "currency": asset.currency,
+                    "currencyID": asset.currency_id,
                     "amount": asset.amount,
+                    "sourceSharedAddressID": asset.source_shared_address_id or None,
+                    "destinationSharedAddressID": asset.destination_shared_address_id or None,
                 }
                 for asset in request.second_leg_assets
             ]
@@ -491,10 +479,4 @@ class SettlementService(BaseService):
 
             self._settlement_api.taurus_network_service_replace_settlement(settlement_id, body=body)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e

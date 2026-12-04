@@ -68,7 +68,7 @@ func (s *WhitelistedAssetService) GetWhitelistedAsset(ctx context.Context, id st
 	}
 
 	if resp.Result == nil {
-		return nil, nil
+		return nil, notFound("whitelisted asset")
 	}
 
 	asset := mapper.WhitelistedAssetFromDTO(resp.Result)
@@ -209,7 +209,7 @@ func (s *WhitelistedAssetService) GetWhitelistedAssetEnvelope(
 	}
 
 	if resp.Result == nil {
-		return nil, nil
+		return nil, notFound("whitelisted asset")
 	}
 
 	// Create envelope from DTO

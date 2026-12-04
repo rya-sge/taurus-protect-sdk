@@ -16,21 +16,27 @@ from taurus_protect.models.asset import (
 )
 from taurus_protect.models.audit import (
     Audit,
+    AuditUser,
     Change,
     ChangeResult,
     CreateChangeRequest,
     Job,
+    JobStatistics,
+    JobStatus,
     ListChangesOptions,
 )
 from taurus_protect.models.balance import Balance
 from taurus_protect.models.blockchain import (
     Asset,
     Blockchain,
+    DOTBlockchainInfo,
+    EVMBlockchainInfo,
     Exchange,
     ExchangeRate,
     FiatCurrency,
     FiatProviderAccount,
     FiatProviderEntity,
+    XTZBlockchainInfo,
 )
 from taurus_protect.models.business_rule import (
     BusinessRule,
@@ -87,9 +93,11 @@ from taurus_protect.models.request import (
     Attribute,
     CreateExternalTransferRequest,
     CreateInternalTransferRequest,
+    ExcludedRequest,
     Request,
     RequestApprovers,
     RequestApproversGroup,
+    RequestListResult,
     RequestMetadata,
     RequestMetadataAmount,
     RequestParallelApproversGroups,
@@ -99,11 +107,16 @@ from taurus_protect.models.request import (
 )
 from taurus_protect.models.rule_cell import RuleCell
 from taurus_protect.models.staking import (
-    FeeEstimate,
+    ETHValidatorInfo,
+    Fee,
     FeePayer,
-    StakingInfo,
+    FeePayerEth,
+    FeePayerEthLocal,
+    FeePayerEthRemote,
+    FeePayerInfo,
+    SolanaStakeAccount,
+    StakeAccount,
     UnsignedPayload,
-    Validator,
 )
 from taurus_protect.models.statistics import (
     PortfolioStatistics,
@@ -117,12 +130,14 @@ from taurus_protect.models.taurus_network import (  # Participant models; Pledge
     AcceptSharedAddressRequest,
     AcceptSharedAssetRequest,
     AddPledgeCollateralRequest,
+    AddPledgeCollateralResult,
     ApprovePledgeActionsRequest,
     CreateLendingAgreementAttachmentRequest,
     CreateLendingAgreementRequest,
     CreateLendingOfferRequest,
     CreateParticipantAttributeRequest,
     CreatePledgeRequest,
+    CreatePledgeResult,
     CreateSettlementRequest,
     CreateSharedAddressRequest,
     CreateSharedAssetRequest,
@@ -182,9 +197,11 @@ from taurus_protect.models.taurus_network import (  # Participant models; Pledge
     SharedAsset,
     SharedAssetStatus,
     SharedAssetTrail,
+    UnpledgeResult,
     UpdateLendingOfferRequest,
     UpdatePledgeRequest,
     WithdrawPledgeRequest,
+    WithdrawPledgeResult,
 )
 from taurus_protect.models.token_metadata import (
     CryptoPunkMetadata,
@@ -253,11 +270,14 @@ __all__ = [
     "CreateAddressRequest",
     # Audit, Change, Job
     "Audit",
+    "AuditUser",
     "Change",
     "ChangeResult",
     "CreateChangeRequest",
     "ListChangesOptions",
     "Job",
+    "JobStatistics",
+    "JobStatus",
     # Business Rule
     "BusinessRule",
     "BusinessRuleResult",
@@ -266,6 +286,9 @@ __all__ = [
     # Blockchain, Asset, Exchange, Fiat
     "Asset",
     "Blockchain",
+    "DOTBlockchainInfo",
+    "EVMBlockchainInfo",
+    "XTZBlockchainInfo",
     "Exchange",
     "ExchangeRate",
     "FiatCurrency",
@@ -280,7 +303,9 @@ __all__ = [
     "EarnReward",
     # Request
     "Attribute",
+    "ExcludedRequest",
     "Request",
+    "RequestListResult",
     "RequestApprovers",
     "RequestApproversGroup",
     "RequestMetadata",
@@ -343,10 +368,15 @@ __all__ = [
     "MAX_PAGE_SIZE",
     "Pagination",
     # Staking and Fees
-    "Validator",
-    "StakingInfo",
-    "FeeEstimate",
+    "ETHValidatorInfo",
+    "Fee",
+    "SolanaStakeAccount",
+    "StakeAccount",
     "FeePayer",
+    "FeePayerEth",
+    "FeePayerEthLocal",
+    "FeePayerEthRemote",
+    "FeePayerInfo",
     "UnsignedPayload",
     # Token Metadata
     "TokenMetadata",
@@ -402,6 +432,10 @@ __all__ = [
     "AddPledgeCollateralRequest",
     "ApprovePledgeActionsRequest",
     "CreatePledgeRequest",
+    "AddPledgeCollateralResult",
+    "CreatePledgeResult",
+    "UnpledgeResult",
+    "WithdrawPledgeResult",
     "InitiateWithdrawPledgeRequest",
     "ListPledgeActionsOptions",
     "ListPledgesOptions",

@@ -12,9 +12,9 @@
  *   superAdminKeysPem: ['-----BEGIN PUBLIC KEY-----...'],
  * });
  *
- * // Access low-level APIs
- * const wallets = await client.walletsApi.walletServiceGetWalletsV2();
- * const addresses = await client.addressesApi.addressServiceGetAddresses();
+ * // Use the services; they map, and verify where the data is signed
+ * const wallets = await client.wallets.list();
+ * const addresses = await client.addresses.list(walletId);
  *
  * // Clean up when done
  * client.close();
@@ -89,6 +89,9 @@ import {
 } from "./internal/openapi/apis";
 import { ConfigurationError } from "./errors";
 import { Credentials } from "./credentials";
+
+/** A generated API class: constructed from the client's configuration. */
+type ApiClass<T> = new (configuration: Configuration) => T;
 
 // Import service classes
 import { AddressService } from "./services/address-service";
@@ -219,12 +222,10 @@ export class TaurusNetworkNamespace {
   private readonly apiConfiguration: Configuration;
   private readonly ensureOpen: () => void;
 
+  /** Generated API instances, created on first use. Not public: see `ProtectClient.raw`. */
+  private readonly apis = new Map<ApiClass<unknown>, unknown>();
+
   // Lazy-initialized API instances
-  private _lendingApi?: TaurusNetworkLendingApi;
-  private _participantApi?: TaurusNetworkParticipantApi;
-  private _pledgeApi?: TaurusNetworkPledgeApi;
-  private _settlementApi?: TaurusNetworkSettlementApi;
-  private _sharedAddressAssetApi?: TaurusNetworkSharedAddressAssetApi;
 
   // High-level service instances
   private _participantService?: ParticipantService;
@@ -238,65 +239,15 @@ export class TaurusNetworkNamespace {
     this.ensureOpen = ensureOpen;
   }
 
-  /**
-   * Low-level Taurus Network Lending API access.
-   */
-  get lendingApi(): TaurusNetworkLendingApi {
+  /** The generated API, created on first use. Private for the reason given on `ProtectClient.raw`. */
+  private raw<T>(api: ApiClass<T>): T {
     this.ensureOpen();
-    if (!this._lendingApi) {
-      this._lendingApi = new TaurusNetworkLendingApi(this.apiConfiguration);
+    let instance = this.apis.get(api) as T | undefined;
+    if (instance === undefined) {
+      instance = new api(this.apiConfiguration);
+      this.apis.set(api, instance);
     }
-    return this._lendingApi;
-  }
-
-  /**
-   * Low-level Taurus Network Participant API access.
-   */
-  get participantApi(): TaurusNetworkParticipantApi {
-    this.ensureOpen();
-    if (!this._participantApi) {
-      this._participantApi = new TaurusNetworkParticipantApi(
-        this.apiConfiguration
-      );
-    }
-    return this._participantApi;
-  }
-
-  /**
-   * Low-level Taurus Network Pledge API access.
-   */
-  get pledgeApi(): TaurusNetworkPledgeApi {
-    this.ensureOpen();
-    if (!this._pledgeApi) {
-      this._pledgeApi = new TaurusNetworkPledgeApi(this.apiConfiguration);
-    }
-    return this._pledgeApi;
-  }
-
-  /**
-   * Low-level Taurus Network Settlement API access.
-   */
-  get settlementApi(): TaurusNetworkSettlementApi {
-    this.ensureOpen();
-    if (!this._settlementApi) {
-      this._settlementApi = new TaurusNetworkSettlementApi(
-        this.apiConfiguration
-      );
-    }
-    return this._settlementApi;
-  }
-
-  /**
-   * Low-level Taurus Network Shared Address Asset API access.
-   */
-  get sharedAddressAssetApi(): TaurusNetworkSharedAddressAssetApi {
-    this.ensureOpen();
-    if (!this._sharedAddressAssetApi) {
-      this._sharedAddressAssetApi = new TaurusNetworkSharedAddressAssetApi(
-        this.apiConfiguration
-      );
-    }
-    return this._sharedAddressAssetApi;
+    return instance;
   }
 
   // ===== High-Level TaurusNetwork Service Accessors =====
@@ -307,7 +258,7 @@ export class TaurusNetworkNamespace {
   get participants(): ParticipantService {
     this.ensureOpen();
     if (!this._participantService) {
-      this._participantService = new ParticipantService(this.participantApi);
+      this._participantService = new ParticipantService(this.raw(TaurusNetworkParticipantApi));
     }
     return this._participantService;
   }
@@ -318,7 +269,7 @@ export class TaurusNetworkNamespace {
   get pledges(): PledgeService {
     this.ensureOpen();
     if (!this._pledgeService) {
-      this._pledgeService = new PledgeService(this.pledgeApi);
+      this._pledgeService = new PledgeService(this.raw(TaurusNetworkPledgeApi));
     }
     return this._pledgeService;
   }
@@ -329,7 +280,7 @@ export class TaurusNetworkNamespace {
   get lending(): LendingService {
     this.ensureOpen();
     if (!this._lendingService) {
-      this._lendingService = new LendingService(this.lendingApi);
+      this._lendingService = new LendingService(this.raw(TaurusNetworkLendingApi));
     }
     return this._lendingService;
   }
@@ -340,7 +291,7 @@ export class TaurusNetworkNamespace {
   get settlements(): SettlementService {
     this.ensureOpen();
     if (!this._settlementService) {
-      this._settlementService = new SettlementService(this.settlementApi);
+      this._settlementService = new SettlementService(this.raw(TaurusNetworkSettlementApi));
     }
     return this._settlementService;
   }
@@ -351,7 +302,7 @@ export class TaurusNetworkNamespace {
   get sharing(): SharingService {
     this.ensureOpen();
     if (!this._sharingService) {
-      this._sharingService = new SharingService(this.sharedAddressAssetApi);
+      this._sharingService = new SharingService(this.raw(TaurusNetworkSharedAddressAssetApi));
     }
     return this._sharingService;
   }
@@ -361,11 +312,7 @@ export class TaurusNetworkNamespace {
    * @internal
    */
   clear(): void {
-    this._lendingApi = undefined;
-    this._participantApi = undefined;
-    this._pledgeApi = undefined;
-    this._settlementApi = undefined;
-    this._sharedAddressAssetApi = undefined;
+    this.apis.clear();
     this._participantService = undefined;
     this._pledgeService = undefined;
     this._lendingService = undefined;
@@ -387,65 +334,10 @@ export class ProtectClient {
   private readonly apiConfiguration: Configuration;
   private closed = false;
 
+  /** Generated API instances, created on first use. Not public: see {@link raw}. */
+  private readonly apis = new Map<ApiClass<unknown>, unknown>();
+
   // Lazy-initialized API instances
-  private _actionsApi?: ActionsApi;
-  private _addressWhitelistingApi?: AddressWhitelistingApi;
-  private _addressesApi?: AddressesApi;
-  private _airGapApi?: AirGapApi;
-  private _assetsApi?: AssetsApi;
-  private _assetV2Api?: AssetV2Api;
-  private _auditApi?: AuditApi;
-  private _authenticationApi?: AuthenticationApi;
-  private _authenticationHMACApi?: AuthenticationHMACApi;
-  private _authenticationOIDCApi?: AuthenticationOIDCApi;
-  private _authenticationSAMLApi?: AuthenticationSAMLApi;
-  private _balancesApi?: BalancesApi;
-  private _blockchainApi?: BlockchainApi;
-  private _businessRulesApi?: BusinessRulesApi;
-  private _changesApi?: ChangesApi;
-  private _configApi?: ConfigApi;
-  private _contractWhitelistingApi?: ContractWhitelistingApi;
-  private _currenciesApi?: CurrenciesApi;
-  private _earnApi?: EarnApi;
-  private _exchangeApi?: ExchangeApi;
-  private _feeApi?: FeeApi;
-  private _feePayersApi?: FeePayersApi;
-  private _fiatApi?: FiatApi;
-  private _governanceRulesApi?: GovernanceRulesApi;
-  private _groupsApi?: GroupsApi;
-  private _healthApi?: HealthApi;
-  private _jobsApi?: JobsApi;
-  private _multiFactorSignatureApi?: MultiFactorSignatureApi;
-  private _pricesApi?: PricesApi;
-  private _requestsApi?: RequestsApi;
-  private _requestsADAApi?: RequestsADAApi;
-  private _requestsALGOApi?: RequestsALGOApi;
-  private _requestsContractsApi?: RequestsContractsApi;
-  private _requestsCosmosApi?: RequestsCosmosApi;
-  private _requestsDOTApi?: RequestsDOTApi;
-  private _requestsFTMApi?: RequestsFTMApi;
-  private _requestsHederaApi?: RequestsHederaApi;
-  private _requestsICPApi?: RequestsICPApi;
-  private _requestsMinaApi?: RequestsMinaApi;
-  private _requestsNEARApi?: RequestsNEARApi;
-  private _requestsSOLApi?: RequestsSOLApi;
-  private _requestsXLMApi?: RequestsXLMApi;
-  private _requestsXTZApi?: RequestsXTZApi;
-  private _reservationsApi?: ReservationsApi;
-  private _restrictedVisibilityGroupsApi?: RestrictedVisibilityGroupsApi;
-  private _scimApi?: SCIMApi;
-  private _scoresApi?: ScoresApi;
-  private _stakingApi?: StakingApi;
-  private _statisticsApi?: StatisticsApi;
-  private _stewardApi?: StewardApi;
-  private _tagsApi?: TagsApi;
-  private _tokenMetadataApi?: TokenMetadataApi;
-  private _transactionsApi?: TransactionsApi;
-  private _userDeviceApi?: UserDeviceApi;
-  private _usersApi?: UsersApi;
-  private _walletsApi?: WalletsApi;
-  private _webhookCallsApi?: WebhookCallsApi;
-  private _webhooksApi?: WebhooksApi;
 
   // TaurusNetwork namespace
   private _taurusNetwork?: TaurusNetworkNamespace;
@@ -632,70 +524,8 @@ export class ProtectClient {
       // Ignore - secret wiping is best-effort in JavaScript
     }
 
-    // Clear cached API instances using array iteration for maintainability
-    const apiFields = [
-      '_actionsApi',
-      '_addressWhitelistingApi',
-      '_addressesApi',
-      '_airGapApi',
-      '_assetsApi',
-      '_assetV2Api',
-      '_auditApi',
-      '_authenticationApi',
-      '_authenticationHMACApi',
-      '_authenticationOIDCApi',
-      '_authenticationSAMLApi',
-      '_balancesApi',
-      '_blockchainApi',
-      '_businessRulesApi',
-      '_changesApi',
-      '_configApi',
-      '_contractWhitelistingApi',
-      '_currenciesApi',
-      '_earnApi',
-      '_exchangeApi',
-      '_feeApi',
-      '_feePayersApi',
-      '_fiatApi',
-      '_governanceRulesApi',
-      '_groupsApi',
-      '_healthApi',
-      '_jobsApi',
-      '_multiFactorSignatureApi',
-      '_pricesApi',
-      '_requestsApi',
-      '_requestsADAApi',
-      '_requestsALGOApi',
-      '_requestsContractsApi',
-      '_requestsCosmosApi',
-      '_requestsDOTApi',
-      '_requestsFTMApi',
-      '_requestsHederaApi',
-      '_requestsICPApi',
-      '_requestsMinaApi',
-      '_requestsNEARApi',
-      '_requestsSOLApi',
-      '_requestsXLMApi',
-      '_requestsXTZApi',
-      '_reservationsApi',
-      '_restrictedVisibilityGroupsApi',
-      '_scimApi',
-      '_scoresApi',
-      '_stakingApi',
-      '_statisticsApi',
-      '_stewardApi',
-      '_tagsApi',
-      '_tokenMetadataApi',
-      '_transactionsApi',
-      '_userDeviceApi',
-      '_usersApi',
-      '_walletsApi',
-      '_webhookCallsApi',
-      '_webhooksApi',
-    ] as const;
-    for (const field of apiFields) {
-      (this as Record<string, unknown>)[field] = undefined;
-    }
+    // Drop every cached generated API instance.
+    this.apis.clear();
 
     // Clear TaurusNetwork namespace
     this._taurusNetwork?.clear();
@@ -759,6 +589,37 @@ export class ProtectClient {
     return this.closed;
   }
 
+  /**
+   * The generated API, created on first use. Deliberately NOT public.
+   *
+   * SECURITY: every generated API that a service wraps skips what the service does — the DTO
+   * mapping and, on the security paths, the verification. Reached directly,
+   * `GovernanceRulesApi.ruleServiceGetRules` returns an unverified rules container and
+   * `ruleServiceUpdateRulesProposal` takes an arbitrary base64 blob;
+   * `AddressWhitelistingApi.whitelistServiceGetWhitelistedAddress` returns an unverified
+   * destination; `AddressesApi`, `RequestsApi`, `PricesApi` and `AssetsApi` return addresses,
+   * request metadata and prices nothing checked. Go keeps the generated client under
+   * `internal/`, Python under `_internal`, and Java removed `getOpenApiClient()`. Use the
+   * services (`client.wallets`, `client.whitelistedAddresses`, `client.governanceRules`, …).
+   *
+   * The public `*Api` getters that remain (authentication, SCIM, Steward and the
+   * chain-specific request APIs) reach endpoints no service wraps, so there is no verified
+   * path beside them to bypass. The sealed getters were REMOVED rather than made `private`:
+   * `private` is erased at runtime, and `"walletsApi" in client` must stay false for the
+   * reachability test to mean anything.
+   *
+   * @internal
+   */
+  private raw<T>(api: ApiClass<T>): T {
+    this.ensureOpen();
+    let instance = this.apis.get(api) as T | undefined;
+    if (instance === undefined) {
+      instance = new api(this.apiConfiguration);
+      this.apis.set(api, instance);
+    }
+    return instance;
+  }
+
   private ensureOpen(): void {
     if (this.closed) {
       throw new ConfigurationError("Client has been closed");
@@ -798,12 +659,12 @@ export class ProtectClient {
   // ===== TaurusNetwork Namespace =====
 
   /**
-   * TaurusNetwork namespace for accessing Taurus Network APIs.
+   * TaurusNetwork namespace for the Taurus-NETWORK services.
    *
    * @example
    * ```typescript
-   * const participants = await client.taurusNetwork.participantApi.getAllParticipants();
-   * const pledges = await client.taurusNetwork.pledgeApi.getAllPledges();
+   * const participants = await client.taurusNetwork.participants.list();
+   * const pledges = await client.taurusNetwork.pledges.list();
    * ```
    */
   get taurusNetwork(): TaurusNetworkNamespace {
@@ -817,691 +678,143 @@ export class ProtectClient {
     return this._taurusNetwork;
   }
 
-  // ===== Core API Accessors =====
-
-  /**
-   * Low-level Actions API access.
-   */
-  get actionsApi(): ActionsApi {
-    this.ensureOpen();
-    if (!this._actionsApi) {
-      this._actionsApi = new ActionsApi(this.apiConfiguration);
-    }
-    return this._actionsApi;
-  }
-
-  /**
-   * Address Whitelisting API — deliberately NOT public.
-   *
-   * SECURITY: a whitelisted address is the destination a transfer is allowed to reach, so
-   * every read must run the 6-step verification against the SuperAdmin-signed rules
-   * container. This raw API offers none of it: `whitelistServiceGetWhitelistedAddress`
-   * and its list siblings return the unverified envelope straight off the wire, so a
-   * caller reaching it gets attacker-controllable `address`/`label`/`memo` values with no
-   * signature check — the same opt-out shape that made `governanceRulesApi` a hole in this
-   * SDK alone. Go keeps the generated client under `internal/`, Python under `_internal`,
-   * and Java never exposes it.
-   *
-   * Use `client.whitelistedAddresses` (WhitelistedAddressService), the one verified reader.
-   *
-   * Named differently from the removed public `addressWhitelistingApi` getter on purpose:
-   * `private` is erased at runtime, so keeping the old name would leave
-   * `"addressWhitelistingApi" in client` true and make the reachability test vacuous.
-   * `governanceApi()` was renamed from `governanceRulesApi` for the same reason.
-   *
-   * @internal
-   */
-  private rawAddressWhitelistingApi(): AddressWhitelistingApi {
-    this.ensureOpen();
-    if (!this._addressWhitelistingApi) {
-      this._addressWhitelistingApi = new AddressWhitelistingApi(
-        this.apiConfiguration
-      );
-    }
-    return this._addressWhitelistingApi;
-  }
-
-  /**
-   * Low-level Addresses API access.
-   */
-  get addressesApi(): AddressesApi {
-    this.ensureOpen();
-    if (!this._addressesApi) {
-      this._addressesApi = new AddressesApi(this.apiConfiguration);
-    }
-    return this._addressesApi;
-  }
-
-  /**
-   * Low-level Air Gap API access.
-   */
-  get airGapApi(): AirGapApi {
-    this.ensureOpen();
-    if (!this._airGapApi) {
-      this._airGapApi = new AirGapApi(this.apiConfiguration);
-    }
-    return this._airGapApi;
-  }
-
-  /**
-   * Low-level Assets API access.
-   */
-  get assetsApi(): AssetsApi {
-    this.ensureOpen();
-    if (!this._assetsApi) {
-      this._assetsApi = new AssetsApi(this.apiConfiguration);
-    }
-    return this._assetsApi;
-  }
-
-  /**
-   * Low-level Asset V2 API access (the v2 asset registry).
-   */
-  get assetV2Api(): AssetV2Api {
-    this.ensureOpen();
-    if (!this._assetV2Api) {
-      this._assetV2Api = new AssetV2Api(this.apiConfiguration);
-    }
-    return this._assetV2Api;
-  }
-
-  /**
-   * Low-level Audit API access.
-   */
-  get auditApi(): AuditApi {
-    this.ensureOpen();
-    if (!this._auditApi) {
-      this._auditApi = new AuditApi(this.apiConfiguration);
-    }
-    return this._auditApi;
-  }
+  // ===== Raw API Accessors =====
+  //
+  // Only for endpoints no service wraps, so there is no verified path beside them to
+  // bypass. Every other generated API is private: see `raw`. These return the generated
+  // DTOs as received.
 
   /**
    * Low-level Authentication API access.
    */
   get authenticationApi(): AuthenticationApi {
-    this.ensureOpen();
-    if (!this._authenticationApi) {
-      this._authenticationApi = new AuthenticationApi(this.apiConfiguration);
-    }
-    return this._authenticationApi;
+    return this.raw(AuthenticationApi);
   }
 
   /**
    * Low-level Authentication HMAC API access.
    */
   get authenticationHMACApi(): AuthenticationHMACApi {
-    this.ensureOpen();
-    if (!this._authenticationHMACApi) {
-      this._authenticationHMACApi = new AuthenticationHMACApi(
-        this.apiConfiguration
-      );
-    }
-    return this._authenticationHMACApi;
+    return this.raw(AuthenticationHMACApi);
   }
 
   /**
    * Low-level Authentication OIDC API access.
    */
   get authenticationOIDCApi(): AuthenticationOIDCApi {
-    this.ensureOpen();
-    if (!this._authenticationOIDCApi) {
-      this._authenticationOIDCApi = new AuthenticationOIDCApi(
-        this.apiConfiguration
-      );
-    }
-    return this._authenticationOIDCApi;
+    return this.raw(AuthenticationOIDCApi);
   }
 
   /**
    * Low-level Authentication SAML API access.
    */
   get authenticationSAMLApi(): AuthenticationSAMLApi {
-    this.ensureOpen();
-    if (!this._authenticationSAMLApi) {
-      this._authenticationSAMLApi = new AuthenticationSAMLApi(
-        this.apiConfiguration
-      );
-    }
-    return this._authenticationSAMLApi;
-  }
-
-  /**
-   * Low-level Balances API access.
-   */
-  get balancesApi(): BalancesApi {
-    this.ensureOpen();
-    if (!this._balancesApi) {
-      this._balancesApi = new BalancesApi(this.apiConfiguration);
-    }
-    return this._balancesApi;
-  }
-
-  /**
-   * Low-level Blockchain API access.
-   */
-  get blockchainApi(): BlockchainApi {
-    this.ensureOpen();
-    if (!this._blockchainApi) {
-      this._blockchainApi = new BlockchainApi(this.apiConfiguration);
-    }
-    return this._blockchainApi;
-  }
-
-  /**
-   * Low-level Business Rules API access.
-   */
-  get businessRulesApi(): BusinessRulesApi {
-    this.ensureOpen();
-    if (!this._businessRulesApi) {
-      this._businessRulesApi = new BusinessRulesApi(this.apiConfiguration);
-    }
-    return this._businessRulesApi;
-  }
-
-  /**
-   * Low-level Changes API access.
-   */
-  get changesApi(): ChangesApi {
-    this.ensureOpen();
-    if (!this._changesApi) {
-      this._changesApi = new ChangesApi(this.apiConfiguration);
-    }
-    return this._changesApi;
-  }
-
-  /**
-   * Low-level Config API access.
-   */
-  get configApi(): ConfigApi {
-    this.ensureOpen();
-    if (!this._configApi) {
-      this._configApi = new ConfigApi(this.apiConfiguration);
-    }
-    return this._configApi;
-  }
-
-  /**
-   * Low-level Contract Whitelisting API access.
-   */
-  get contractWhitelistingApi(): ContractWhitelistingApi {
-    this.ensureOpen();
-    if (!this._contractWhitelistingApi) {
-      this._contractWhitelistingApi = new ContractWhitelistingApi(
-        this.apiConfiguration
-      );
-    }
-    return this._contractWhitelistingApi;
-  }
-
-  /**
-   * Low-level Currencies API access.
-   */
-  get currenciesApi(): CurrenciesApi {
-    this.ensureOpen();
-    if (!this._currenciesApi) {
-      this._currenciesApi = new CurrenciesApi(this.apiConfiguration);
-    }
-    return this._currenciesApi;
-  }
-
-  /**
-   * Low-level Earn API access.
-   */
-  get earnApi(): EarnApi {
-    this.ensureOpen();
-    if (!this._earnApi) {
-      this._earnApi = new EarnApi(this.apiConfiguration);
-    }
-    return this._earnApi;
-  }
-
-  /**
-   * Low-level Exchange API access.
-   */
-  get exchangeApi(): ExchangeApi {
-    this.ensureOpen();
-    if (!this._exchangeApi) {
-      this._exchangeApi = new ExchangeApi(this.apiConfiguration);
-    }
-    return this._exchangeApi;
-  }
-
-  /**
-   * Low-level Fee API access.
-   */
-  get feeApi(): FeeApi {
-    this.ensureOpen();
-    if (!this._feeApi) {
-      this._feeApi = new FeeApi(this.apiConfiguration);
-    }
-    return this._feeApi;
-  }
-
-  /**
-   * Low-level Fee Payers API access.
-   */
-  get feePayersApi(): FeePayersApi {
-    this.ensureOpen();
-    if (!this._feePayersApi) {
-      this._feePayersApi = new FeePayersApi(this.apiConfiguration);
-    }
-    return this._feePayersApi;
-  }
-
-  /**
-   * Low-level Fiat API access.
-   */
-  get fiatApi(): FiatApi {
-    this.ensureOpen();
-    if (!this._fiatApi) {
-      this._fiatApi = new FiatApi(this.apiConfiguration);
-    }
-    return this._fiatApi;
-  }
-
-  /**
-   * Governance Rules API — deliberately NOT public.
-   *
-   * SECURITY: governance rules are the tenant's security policy, so every read must be
-   * signature-verified against the SuperAdmin keys and every write must go through the
-   * typed container. This raw API offers neither: `ruleServiceGetRules` returns an
-   * unverified DTO, and `ruleServiceUpdateRulesProposal` accepts an arbitrary base64
-   * blob, bypassing the lossless encoder. Exposing it publicly made the
-   * verification-mandatory invariant opt-out in this SDK alone — Go keeps the generated
-   * client under `internal/`, where callers cannot reach it at all.
-   *
-   * Use `client.governanceRules` (GovernanceRuleService), which verifies on read and
-   * encodes the typed DecodedRulesContainer on write.
-   *
-   * @internal
-   */
-  private governanceApi(): GovernanceRulesApi {
-    this.ensureOpen();
-    if (!this._governanceRulesApi) {
-      this._governanceRulesApi = new GovernanceRulesApi(this.apiConfiguration);
-    }
-    return this._governanceRulesApi;
-  }
-
-  /**
-   * Low-level Groups API access.
-   */
-  get groupsApi(): GroupsApi {
-    this.ensureOpen();
-    if (!this._groupsApi) {
-      this._groupsApi = new GroupsApi(this.apiConfiguration);
-    }
-    return this._groupsApi;
-  }
-
-  /**
-   * Low-level Health API access.
-   */
-  get healthApi(): HealthApi {
-    this.ensureOpen();
-    if (!this._healthApi) {
-      this._healthApi = new HealthApi(this.apiConfiguration);
-    }
-    return this._healthApi;
-  }
-
-  /**
-   * Low-level Jobs API access.
-   */
-  get jobsApi(): JobsApi {
-    this.ensureOpen();
-    if (!this._jobsApi) {
-      this._jobsApi = new JobsApi(this.apiConfiguration);
-    }
-    return this._jobsApi;
-  }
-
-  /**
-   * Low-level Multi Factor Signature API access.
-   */
-  get multiFactorSignatureApi(): MultiFactorSignatureApi {
-    this.ensureOpen();
-    if (!this._multiFactorSignatureApi) {
-      this._multiFactorSignatureApi = new MultiFactorSignatureApi(
-        this.apiConfiguration
-      );
-    }
-    return this._multiFactorSignatureApi;
-  }
-
-  /**
-   * Low-level Prices API access.
-   */
-  get pricesApi(): PricesApi {
-    this.ensureOpen();
-    if (!this._pricesApi) {
-      this._pricesApi = new PricesApi(this.apiConfiguration);
-    }
-    return this._pricesApi;
-  }
-
-  /**
-   * Low-level Requests API access.
-   */
-  get requestsApi(): RequestsApi {
-    this.ensureOpen();
-    if (!this._requestsApi) {
-      this._requestsApi = new RequestsApi(this.apiConfiguration);
-    }
-    return this._requestsApi;
+    return this.raw(AuthenticationSAMLApi);
   }
 
   /**
    * Low-level Requests ADA API access.
    */
   get requestsADAApi(): RequestsADAApi {
-    this.ensureOpen();
-    if (!this._requestsADAApi) {
-      this._requestsADAApi = new RequestsADAApi(this.apiConfiguration);
-    }
-    return this._requestsADAApi;
+    return this.raw(RequestsADAApi);
   }
 
   /**
    * Low-level Requests ALGO API access.
    */
   get requestsALGOApi(): RequestsALGOApi {
-    this.ensureOpen();
-    if (!this._requestsALGOApi) {
-      this._requestsALGOApi = new RequestsALGOApi(this.apiConfiguration);
-    }
-    return this._requestsALGOApi;
+    return this.raw(RequestsALGOApi);
   }
 
   /**
    * Low-level Requests Contracts API access.
    */
   get requestsContractsApi(): RequestsContractsApi {
-    this.ensureOpen();
-    if (!this._requestsContractsApi) {
-      this._requestsContractsApi = new RequestsContractsApi(
-        this.apiConfiguration
-      );
-    }
-    return this._requestsContractsApi;
+    return this.raw(RequestsContractsApi);
   }
 
   /**
    * Low-level Requests Cosmos API access.
    */
   get requestsCosmosApi(): RequestsCosmosApi {
-    this.ensureOpen();
-    if (!this._requestsCosmosApi) {
-      this._requestsCosmosApi = new RequestsCosmosApi(this.apiConfiguration);
-    }
-    return this._requestsCosmosApi;
+    return this.raw(RequestsCosmosApi);
   }
 
   /**
    * Low-level Requests DOT API access.
    */
   get requestsDOTApi(): RequestsDOTApi {
-    this.ensureOpen();
-    if (!this._requestsDOTApi) {
-      this._requestsDOTApi = new RequestsDOTApi(this.apiConfiguration);
-    }
-    return this._requestsDOTApi;
+    return this.raw(RequestsDOTApi);
   }
 
   /**
    * Low-level Requests FTM API access.
    */
   get requestsFTMApi(): RequestsFTMApi {
-    this.ensureOpen();
-    if (!this._requestsFTMApi) {
-      this._requestsFTMApi = new RequestsFTMApi(this.apiConfiguration);
-    }
-    return this._requestsFTMApi;
+    return this.raw(RequestsFTMApi);
   }
 
   /**
    * Low-level Requests Hedera API access.
    */
   get requestsHederaApi(): RequestsHederaApi {
-    this.ensureOpen();
-    if (!this._requestsHederaApi) {
-      this._requestsHederaApi = new RequestsHederaApi(this.apiConfiguration);
-    }
-    return this._requestsHederaApi;
+    return this.raw(RequestsHederaApi);
   }
 
   /**
    * Low-level Requests ICP API access.
    */
   get requestsICPApi(): RequestsICPApi {
-    this.ensureOpen();
-    if (!this._requestsICPApi) {
-      this._requestsICPApi = new RequestsICPApi(this.apiConfiguration);
-    }
-    return this._requestsICPApi;
+    return this.raw(RequestsICPApi);
   }
 
   /**
    * Low-level Requests Mina API access.
    */
   get requestsMinaApi(): RequestsMinaApi {
-    this.ensureOpen();
-    if (!this._requestsMinaApi) {
-      this._requestsMinaApi = new RequestsMinaApi(this.apiConfiguration);
-    }
-    return this._requestsMinaApi;
+    return this.raw(RequestsMinaApi);
   }
 
   /**
    * Low-level Requests NEAR API access.
    */
   get requestsNEARApi(): RequestsNEARApi {
-    this.ensureOpen();
-    if (!this._requestsNEARApi) {
-      this._requestsNEARApi = new RequestsNEARApi(this.apiConfiguration);
-    }
-    return this._requestsNEARApi;
+    return this.raw(RequestsNEARApi);
   }
 
   /**
    * Low-level Requests SOL API access.
    */
   get requestsSOLApi(): RequestsSOLApi {
-    this.ensureOpen();
-    if (!this._requestsSOLApi) {
-      this._requestsSOLApi = new RequestsSOLApi(this.apiConfiguration);
-    }
-    return this._requestsSOLApi;
+    return this.raw(RequestsSOLApi);
   }
 
   /**
    * Low-level Requests XLM API access.
    */
   get requestsXLMApi(): RequestsXLMApi {
-    this.ensureOpen();
-    if (!this._requestsXLMApi) {
-      this._requestsXLMApi = new RequestsXLMApi(this.apiConfiguration);
-    }
-    return this._requestsXLMApi;
+    return this.raw(RequestsXLMApi);
   }
 
   /**
    * Low-level Requests XTZ API access.
    */
   get requestsXTZApi(): RequestsXTZApi {
-    this.ensureOpen();
-    if (!this._requestsXTZApi) {
-      this._requestsXTZApi = new RequestsXTZApi(this.apiConfiguration);
-    }
-    return this._requestsXTZApi;
-  }
-
-  /**
-   * Low-level Reservations API access.
-   */
-  get reservationsApi(): ReservationsApi {
-    this.ensureOpen();
-    if (!this._reservationsApi) {
-      this._reservationsApi = new ReservationsApi(this.apiConfiguration);
-    }
-    return this._reservationsApi;
-  }
-
-  /**
-   * Low-level Restricted Visibility Groups API access.
-   */
-  get restrictedVisibilityGroupsApi(): RestrictedVisibilityGroupsApi {
-    this.ensureOpen();
-    if (!this._restrictedVisibilityGroupsApi) {
-      this._restrictedVisibilityGroupsApi = new RestrictedVisibilityGroupsApi(
-        this.apiConfiguration
-      );
-    }
-    return this._restrictedVisibilityGroupsApi;
+    return this.raw(RequestsXTZApi);
   }
 
   /**
    * Low-level SCIM API access.
    */
   get scimApi(): SCIMApi {
-    this.ensureOpen();
-    if (!this._scimApi) {
-      this._scimApi = new SCIMApi(this.apiConfiguration);
-    }
-    return this._scimApi;
-  }
-
-  /**
-   * Low-level Scores API access.
-   */
-  get scoresApi(): ScoresApi {
-    this.ensureOpen();
-    if (!this._scoresApi) {
-      this._scoresApi = new ScoresApi(this.apiConfiguration);
-    }
-    return this._scoresApi;
-  }
-
-  /**
-   * Low-level Staking API access.
-   */
-  get stakingApi(): StakingApi {
-    this.ensureOpen();
-    if (!this._stakingApi) {
-      this._stakingApi = new StakingApi(this.apiConfiguration);
-    }
-    return this._stakingApi;
-  }
-
-  /**
-   * Low-level Statistics API access.
-   */
-  get statisticsApi(): StatisticsApi {
-    this.ensureOpen();
-    if (!this._statisticsApi) {
-      this._statisticsApi = new StatisticsApi(this.apiConfiguration);
-    }
-    return this._statisticsApi;
+    return this.raw(SCIMApi);
   }
 
   /**
    * Low-level Steward API access.
    */
   get stewardApi(): StewardApi {
-    this.ensureOpen();
-    if (!this._stewardApi) {
-      this._stewardApi = new StewardApi(this.apiConfiguration);
-    }
-    return this._stewardApi;
-  }
-
-  /**
-   * Low-level Tags API access.
-   */
-  get tagsApi(): TagsApi {
-    this.ensureOpen();
-    if (!this._tagsApi) {
-      this._tagsApi = new TagsApi(this.apiConfiguration);
-    }
-    return this._tagsApi;
-  }
-
-  /**
-   * Low-level Token Metadata API access.
-   */
-  get tokenMetadataApi(): TokenMetadataApi {
-    this.ensureOpen();
-    if (!this._tokenMetadataApi) {
-      this._tokenMetadataApi = new TokenMetadataApi(this.apiConfiguration);
-    }
-    return this._tokenMetadataApi;
-  }
-
-  /**
-   * Low-level Transactions API access.
-   */
-  get transactionsApi(): TransactionsApi {
-    this.ensureOpen();
-    if (!this._transactionsApi) {
-      this._transactionsApi = new TransactionsApi(this.apiConfiguration);
-    }
-    return this._transactionsApi;
-  }
-
-  /**
-   * Low-level User Device API access.
-   */
-  get userDeviceApi(): UserDeviceApi {
-    this.ensureOpen();
-    if (!this._userDeviceApi) {
-      this._userDeviceApi = new UserDeviceApi(this.apiConfiguration);
-    }
-    return this._userDeviceApi;
-  }
-
-  /**
-   * Low-level Users API access.
-   */
-  get usersApi(): UsersApi {
-    this.ensureOpen();
-    if (!this._usersApi) {
-      this._usersApi = new UsersApi(this.apiConfiguration);
-    }
-    return this._usersApi;
-  }
-
-  /**
-   * Low-level Wallets API access.
-   */
-  get walletsApi(): WalletsApi {
-    this.ensureOpen();
-    if (!this._walletsApi) {
-      this._walletsApi = new WalletsApi(this.apiConfiguration);
-    }
-    return this._walletsApi;
-  }
-
-  /**
-   * Low-level Webhook Calls API access.
-   */
-  get webhookCallsApi(): WebhookCallsApi {
-    this.ensureOpen();
-    if (!this._webhookCallsApi) {
-      this._webhookCallsApi = new WebhookCallsApi(this.apiConfiguration);
-    }
-    return this._webhookCallsApi;
-  }
-
-  /**
-   * Low-level Webhooks API access.
-   */
-  get webhooksApi(): WebhooksApi {
-    this.ensureOpen();
-    if (!this._webhooksApi) {
-      this._webhooksApi = new WebhooksApi(this.apiConfiguration);
-    }
-    return this._webhooksApi;
+    return this.raw(StewardApi);
   }
 
   // ===== High-Level Service Accessors =====
@@ -1558,7 +871,7 @@ export class ProtectClient {
   get wallets(): WalletService {
     this.ensureOpen();
     if (!this._walletService) {
-      this._walletService = new WalletService(this.walletsApi);
+      this._walletService = new WalletService(this.raw(WalletsApi));
     }
     return this._walletService;
   }
@@ -1595,7 +908,7 @@ export class ProtectClient {
           "the rules container must be verified by SuperAdmin keys before address signature verification"
         );
       }
-      this._addressService = new AddressService(this.addressesApi, this.getRulesCache());
+      this._addressService = new AddressService(this.raw(AddressesApi), this.getRulesCache());
     }
     return this._addressService;
   }
@@ -1622,7 +935,7 @@ export class ProtectClient {
   get airGap(): AirGapService {
     this.ensureOpen();
     if (!this._airGapService) {
-      this._airGapService = new AirGapService(this.airGapApi);
+      this._airGapService = new AirGapService(this.raw(AirGapApi));
     }
     return this._airGapService;
   }
@@ -1655,9 +968,9 @@ export class ProtectClient {
       // The holder readers resolve lazily: `addresses` refuses to build without
       // SuperAdmin keys, and only a page with internal or whitelisted holders needs it.
       this._assetService = new AssetService(
-        this.assetsApi,
+        this.raw(AssetsApi),
         this.getRulesCache(),
-        this.assetV2Api,
+        this.raw(AssetV2Api),
         {
           addresses: () => this.addresses,
           whitelistedAddresses: () => this.whitelistedAddresses,
@@ -1688,7 +1001,7 @@ export class ProtectClient {
   get requests(): RequestService {
     this.ensureOpen();
     if (!this._requestService) {
-      this._requestService = new RequestService(this.requestsApi);
+      this._requestService = new RequestService(this.raw(RequestsApi));
     }
     return this._requestService;
   }
@@ -1701,7 +1014,7 @@ export class ProtectClient {
   get transactions(): TransactionService {
     this.ensureOpen();
     if (!this._transactionService) {
-      this._transactionService = new TransactionService(this.transactionsApi);
+      this._transactionService = new TransactionService(this.raw(TransactionsApi));
     }
     return this._transactionService;
   }
@@ -1714,7 +1027,7 @@ export class ProtectClient {
   get balances(): BalanceService {
     this.ensureOpen();
     if (!this._balanceService) {
-      this._balanceService = new BalanceService(this.balancesApi);
+      this._balanceService = new BalanceService(this.raw(BalancesApi));
     }
     return this._balanceService;
   }
@@ -1736,7 +1049,7 @@ export class ProtectClient {
   get configService(): ConfigService {
     this.ensureOpen();
     if (!this._configService) {
-      this._configService = new ConfigService(this.configApi);
+      this._configService = new ConfigService(this.raw(ConfigApi));
     }
     return this._configService;
   }
@@ -1749,7 +1062,7 @@ export class ProtectClient {
   get currencies(): CurrencyService {
     this.ensureOpen();
     if (!this._currencyService) {
-      this._currencyService = new CurrencyService(this.currenciesApi);
+      this._currencyService = new CurrencyService(this.raw(CurrenciesApi));
     }
     return this._currencyService;
   }
@@ -1778,7 +1091,7 @@ export class ProtectClient {
   get exchanges(): ExchangeService {
     this.ensureOpen();
     if (!this._exchangeService) {
-      this._exchangeService = new ExchangeService(this.exchangeApi);
+      this._exchangeService = new ExchangeService(this.raw(ExchangeApi));
     }
     return this._exchangeService;
   }
@@ -1800,7 +1113,7 @@ export class ProtectClient {
   get fees(): FeeService {
     this.ensureOpen();
     if (!this._feeService) {
-      this._feeService = new FeeService(this.feeApi);
+      this._feeService = new FeeService(this.raw(FeeApi));
     }
     return this._feeService;
   }
@@ -1830,7 +1143,7 @@ export class ProtectClient {
   get feePayers(): FeePayerService {
     this.ensureOpen();
     if (!this._feePayerService) {
-      this._feePayerService = new FeePayerService(this.feePayersApi);
+      this._feePayerService = new FeePayerService(this.raw(FeePayersApi));
     }
     return this._feePayerService;
   }
@@ -1841,7 +1154,7 @@ export class ProtectClient {
   get health(): HealthService {
     this.ensureOpen();
     if (!this._healthService) {
-      this._healthService = new HealthService(this.healthApi);
+      this._healthService = new HealthService(this.raw(HealthApi));
     }
     return this._healthService;
   }
@@ -1870,7 +1183,7 @@ export class ProtectClient {
   get jobs(): JobService {
     this.ensureOpen();
     if (!this._jobService) {
-      this._jobService = new JobService(this.jobsApi);
+      this._jobService = new JobService(this.raw(JobsApi));
     }
     return this._jobService;
   }
@@ -1907,7 +1220,7 @@ export class ProtectClient {
   get prices(): PriceService {
     this.ensureOpen();
     if (!this._priceService) {
-      this._priceService = new PriceService(this.pricesApi, this.getRulesCache());
+      this._priceService = new PriceService(this.raw(PricesApi), this.getRulesCache());
     }
     return this._priceService;
   }
@@ -1918,7 +1231,7 @@ export class ProtectClient {
   get users(): UserService {
     this.ensureOpen();
     if (!this._userService) {
-      this._userService = new UserService(this.usersApi);
+      this._userService = new UserService(this.raw(UsersApi));
     }
     return this._userService;
   }
@@ -1929,7 +1242,7 @@ export class ProtectClient {
   get groups(): GroupService {
     this.ensureOpen();
     if (!this._groupService) {
-      this._groupService = new GroupService(this.groupsApi);
+      this._groupService = new GroupService(this.raw(GroupsApi));
     }
     return this._groupService;
   }
@@ -1954,7 +1267,7 @@ export class ProtectClient {
     this.ensureOpen();
     if (!this._visibilityGroupService) {
       this._visibilityGroupService = new VisibilityGroupService(
-        this.restrictedVisibilityGroupsApi
+        this.raw(RestrictedVisibilityGroupsApi)
       );
     }
     return this._visibilityGroupService;
@@ -1966,7 +1279,7 @@ export class ProtectClient {
   get tags(): TagService {
     this.ensureOpen();
     if (!this._tagService) {
-      this._tagService = new TagService(this.tagsApi);
+      this._tagService = new TagService(this.raw(TagsApi));
     }
     return this._tagService;
   }
@@ -1988,7 +1301,7 @@ export class ProtectClient {
   get statistics(): StatisticsService {
     this.ensureOpen();
     if (!this._statisticsService) {
-      this._statisticsService = new StatisticsService(this.statisticsApi);
+      this._statisticsService = new StatisticsService(this.raw(StatisticsApi));
     }
     return this._statisticsService;
   }
@@ -2000,7 +1313,7 @@ export class ProtectClient {
     this.ensureOpen();
     if (!this._tokenMetadataService) {
       this._tokenMetadataService = new TokenMetadataService(
-        this.tokenMetadataApi
+        this.raw(TokenMetadataApi)
       );
     }
     return this._tokenMetadataService;
@@ -2012,7 +1325,7 @@ export class ProtectClient {
   get webhooks(): WebhookService {
     this.ensureOpen();
     if (!this._webhookService) {
-      this._webhookService = new WebhookService(this.webhooksApi);
+      this._webhookService = new WebhookService(this.raw(WebhooksApi));
     }
     return this._webhookService;
   }
@@ -2023,7 +1336,7 @@ export class ProtectClient {
   get audits(): AuditService {
     this.ensureOpen();
     if (!this._auditService) {
-      this._auditService = new AuditService(this.auditApi);
+      this._auditService = new AuditService(this.raw(AuditApi));
     }
     return this._auditService;
   }
@@ -2044,7 +1357,7 @@ export class ProtectClient {
           : [];
 
       this._governanceRuleService = new GovernanceRuleService(
-        this.governanceApi(),
+        this.raw(GovernanceRulesApi),
         {
           superAdminKeys,
           minValidSignatures: this.config.minValidSignatures ?? 1,
@@ -2064,7 +1377,7 @@ export class ProtectClient {
     this.ensureOpen();
     if (!this._whitelistedAddressService) {
       this._whitelistedAddressService = WhitelistedAddressService.withVerification(
-        this.rawAddressWhitelistingApi(),
+        this.raw(AddressWhitelistingApi),
         {
           superAdminKeysPem: this.config.superAdminKeysPem,
           minValidSignatures: this.config.minValidSignatures ?? 1,
@@ -2086,7 +1399,7 @@ export class ProtectClient {
     this.ensureOpen();
     if (!this._whitelistedAssetService) {
       this._whitelistedAssetService = WhitelistedAssetService.withVerification(
-        this.contractWhitelistingApi,
+        this.raw(ContractWhitelistingApi),
         {
           superAdminKeysPem: this.config.superAdminKeysPem,
           minValidSignatures: this.config.minValidSignatures ?? 1,
@@ -2104,7 +1417,7 @@ export class ProtectClient {
   get actions(): ActionService {
     this.ensureOpen();
     if (!this._actionService) {
-      this._actionService = new ActionService(this.actionsApi);
+      this._actionService = new ActionService(this.raw(ActionsApi));
     }
     return this._actionService;
   }
@@ -2115,7 +1428,7 @@ export class ProtectClient {
   get blockchains(): BlockchainService {
     this.ensureOpen();
     if (!this._blockchainService) {
-      this._blockchainService = new BlockchainService(this.blockchainApi);
+      this._blockchainService = new BlockchainService(this.raw(BlockchainApi));
     }
     return this._blockchainService;
   }
@@ -2126,7 +1439,7 @@ export class ProtectClient {
   get businessRules(): BusinessRuleService {
     this.ensureOpen();
     if (!this._businessRuleService) {
-      this._businessRuleService = new BusinessRuleService(this.businessRulesApi);
+      this._businessRuleService = new BusinessRuleService(this.raw(BusinessRulesApi));
     }
     return this._businessRuleService;
   }
@@ -2137,7 +1450,7 @@ export class ProtectClient {
   get changes(): ChangeService {
     this.ensureOpen();
     if (!this._changeService) {
-      this._changeService = new ChangeService(this.changesApi);
+      this._changeService = new ChangeService(this.raw(ChangesApi));
     }
     return this._changeService;
   }
@@ -2149,7 +1462,7 @@ export class ProtectClient {
     this.ensureOpen();
     if (!this._contractWhitelistingService) {
       this._contractWhitelistingService = new ContractWhitelistingService(
-        this.contractWhitelistingApi
+        this.raw(ContractWhitelistingApi)
       );
     }
     return this._contractWhitelistingService;
@@ -2166,7 +1479,7 @@ export class ProtectClient {
   get earn(): EarnService {
     this.ensureOpen();
     if (!this._earnService) {
-      this._earnService = new EarnService(this.earnApi);
+      this._earnService = new EarnService(this.raw(EarnApi));
     }
     return this._earnService;
   }
@@ -2177,7 +1490,7 @@ export class ProtectClient {
   get fiatAccounts(): FiatService {
     this.ensureOpen();
     if (!this._fiatService) {
-      this._fiatService = new FiatService(this.fiatApi);
+      this._fiatService = new FiatService(this.raw(FiatApi));
     }
     return this._fiatService;
   }
@@ -2189,7 +1502,7 @@ export class ProtectClient {
     this.ensureOpen();
     if (!this._multiFactorSignatureService) {
       this._multiFactorSignatureService = new MultiFactorSignatureService(
-        this.multiFactorSignatureApi
+        this.raw(MultiFactorSignatureApi)
       );
     }
     return this._multiFactorSignatureService;
@@ -2201,7 +1514,7 @@ export class ProtectClient {
   get reservations(): ReservationService {
     this.ensureOpen();
     if (!this._reservationService) {
-      this._reservationService = new ReservationService(this.reservationsApi);
+      this._reservationService = new ReservationService(this.raw(ReservationsApi));
     }
     return this._reservationService;
   }
@@ -2212,7 +1525,7 @@ export class ProtectClient {
   get scores(): ScoreService {
     this.ensureOpen();
     if (!this._scoreService) {
-      this._scoreService = new ScoreService(this.scoresApi);
+      this._scoreService = new ScoreService(this.raw(ScoresApi));
     }
     return this._scoreService;
   }
@@ -2223,7 +1536,7 @@ export class ProtectClient {
   get staking(): StakingService {
     this.ensureOpen();
     if (!this._stakingService) {
-      this._stakingService = new StakingService(this.stakingApi);
+      this._stakingService = new StakingService(this.raw(StakingApi));
     }
     return this._stakingService;
   }
@@ -2234,7 +1547,7 @@ export class ProtectClient {
   get userDevices(): UserDeviceService {
     this.ensureOpen();
     if (!this._userDeviceService) {
-      this._userDeviceService = new UserDeviceService(this.userDeviceApi);
+      this._userDeviceService = new UserDeviceService(this.raw(UserDeviceApi));
     }
     return this._userDeviceService;
   }
@@ -2245,7 +1558,7 @@ export class ProtectClient {
   get webhookCalls(): WebhookCallService {
     this.ensureOpen();
     if (!this._webhookCallService) {
-      this._webhookCallService = new WebhookCallService(this.webhookCallsApi);
+      this._webhookCallService = new WebhookCallService(this.raw(WebhookCallsApi));
     }
     return this._webhookCallService;
   }

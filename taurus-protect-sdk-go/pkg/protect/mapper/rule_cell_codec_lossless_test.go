@@ -88,7 +88,7 @@ func TestRuleCellFromBytes_CanonicalStaysTyped(t *testing.T) {
 }
 
 // A whitelisting RuleSource this SDK cannot fully represent must keep its exact wire
-// bytes. The same three base64 vectors are asserted in all four SDKs.
+// bytes. The shared rule_source_lossless vectors are asserted in all four SDKs.
 func TestRuleSourceFromBytes_PreservesUnrepresentable(t *testing.T) {
 	for _, v := range losslessVectorsByScenario(t, "rule_source_lossless") {
 		t.Run(v.Description, func(t *testing.T) {

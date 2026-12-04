@@ -1,63 +1,52 @@
 /**
  * Unit tests for webhook mapper functions.
+ *
+ * Fixtures are typed as the generated row, so a test cannot exercise a field the wire does
+ * not have (the mapper once read secret, failureCount and lastFailureMessage).
  */
 
 import { webhookFromDto, webhooksFromDto } from '../../../src/mappers/webhook';
+import type { TgvalidatordWebhook } from '../../../src/internal/openapi/models/TgvalidatordWebhook';
 import { WebhookStatus } from '../../../src/models/webhook';
 
 describe('webhookFromDto', () => {
-  it('should map all fields from DTO', () => {
-    const dto = {
+  it('should map every wire field', () => {
+    const dto: TgvalidatordWebhook = {
       id: 'wh-1',
       url: 'https://example.com/webhook',
-      events: ['TRANSACTION', 'REQUEST'],
+      type: 'TRANSACTION',
       status: 'ACTIVE',
-      secret: 'secret123',
-      createdAt: new Date('2024-01-01'),
-      updatedAt: new Date('2024-06-01'),
-      failureCount: 0,
-      lastFailureMessage: null,
+      createdAt: new Date('2024-01-01T00:00:00Z'),
+      updatedAt: new Date('2024-06-01T00:00:00Z'),
     };
 
-    const result = webhookFromDto(dto);
-    expect(result).toBeDefined();
-    expect(result!.id).toBe('wh-1');
-    expect(result!.url).toBe('https://example.com/webhook');
-    expect(result!.events).toEqual(['TRANSACTION', 'REQUEST']);
-    expect(result!.status).toBe(WebhookStatus.ACTIVE);
+    expect(webhookFromDto(dto)).toEqual({
+      id: 'wh-1',
+      url: 'https://example.com/webhook',
+      events: ['TRANSACTION'],
+      status: WebhookStatus.ACTIVE,
+      createdAt: new Date('2024-01-01T00:00:00Z'),
+      updatedAt: new Date('2024-06-01T00:00:00Z'),
+    });
   });
 
   it('should handle status mapping', () => {
-    expect(webhookFromDto({ id: '1', status: 'ACTIVE' })!.status).toBe(WebhookStatus.ACTIVE);
-    expect(webhookFromDto({ id: '1', status: 'ENABLED' })!.status).toBe(WebhookStatus.ACTIVE);
-    expect(webhookFromDto({ id: '1', status: 'INACTIVE' })!.status).toBe(WebhookStatus.INACTIVE);
-    expect(webhookFromDto({ id: '1', status: 'DISABLED' })!.status).toBe(WebhookStatus.INACTIVE);
-    expect(webhookFromDto({ id: '1', status: 'FAILED' })!.status).toBe(WebhookStatus.FAILED);
-    expect(webhookFromDto({ id: '1', status: 'UNKNOWN' })!.status).toBeUndefined();
+    const status = (s: string) => webhookFromDto({ id: '1', status: s } satisfies TgvalidatordWebhook)!.status;
+    expect(status('ACTIVE')).toBe(WebhookStatus.ACTIVE);
+    expect(status('ENABLED')).toBe(WebhookStatus.ACTIVE);
+    expect(status('INACTIVE')).toBe(WebhookStatus.INACTIVE);
+    expect(status('DISABLED')).toBe(WebhookStatus.INACTIVE);
+    expect(status('FAILED')).toBe(WebhookStatus.FAILED);
+    expect(status('UNKNOWN')).toBeUndefined();
   });
 
-  it('should handle comma-separated events string', () => {
-    const dto = {
-      id: 'wh-2',
-      type: 'TRANSACTION,REQUEST',
-    };
-    const result = webhookFromDto(dto);
-    expect(result).toBeDefined();
-    expect(result!.events).toEqual(['TRANSACTION', 'REQUEST']);
+  it('should split a comma-separated type into events', () => {
+    const dto: TgvalidatordWebhook = { id: 'wh-2', type: 'TRANSACTION, REQUEST' };
+    expect(webhookFromDto(dto)!.events).toEqual(['TRANSACTION', 'REQUEST']);
   });
 
-  it('should handle snake_case field names', () => {
-    const dto = {
-      webhook_id: 'wh-3',
-      created_at: new Date('2024-01-01'),
-      failure_count: 3,
-      last_failure_message: 'timeout',
-    };
-    const result = webhookFromDto(dto);
-    expect(result).toBeDefined();
-    expect(result!.id).toBe('wh-3');
-    expect(result!.failureCount).toBe(3);
-    expect(result!.lastFailureMessage).toBe('timeout');
+  it('should leave events undefined when the row has no type', () => {
+    expect(webhookFromDto({ id: 'wh-3' } satisfies TgvalidatordWebhook)!.events).toBeUndefined();
   });
 
   it('should return undefined for null input', () => {
@@ -71,12 +60,11 @@ describe('webhookFromDto', () => {
 
 describe('webhooksFromDto', () => {
   it('should map array of DTOs', () => {
-    const dtos = [
-      { id: '1', url: 'https://example.com/1' },
-      { id: '2', url: 'https://example.com/2' },
+    const dtos: TgvalidatordWebhook[] = [
+      { id: 'wh-1', url: 'https://a.example' },
+      { id: 'wh-2', url: 'https://b.example' },
     ];
-    const result = webhooksFromDto(dtos);
-    expect(result).toHaveLength(2);
+    expect(webhooksFromDto(dtos).map((w) => w.id)).toEqual(['wh-1', 'wh-2']);
   });
 
   it('should return empty array for null input', () => {

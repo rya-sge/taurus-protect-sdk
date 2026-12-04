@@ -182,9 +182,9 @@ class TestList:
             {"result": [], "cursor": {"currentPage": "n", "hasNext": True}},
             {},
         ) as transport:
-            _, page = self._service().list()
+            page = self._service().list().pagination
             assert page == CursorPage(page_size=20, next_cursor="n", has_more=True)
-            _, page = self._service().list(cursor=page.next_cursor)
+            page = self._service().list(cursor=page.next_cursor).pagination
 
         assert page == CursorPage(page_size=20)
         assert transport.requests[1].param("cursor.currentPage") == "n"
@@ -509,7 +509,7 @@ class TestListExcludesUnverifiedRows:
                 "taurus_protect.services.request_service.request_from_dto",
                 side_effect=[_verified_request("1"), self._tampered_request("2")],
             ):
-                requests, _ = self._service().list()
+                requests = self._service().list().requests
 
         assert [r.id for r in requests] == ["1"], "the tampered row must not be returned"
         assert requests[0].metadata.hash_verified
@@ -520,9 +520,10 @@ class TestListExcludesUnverifiedRows:
                 "taurus_protect.services.request_service.request_from_dto",
                 side_effect=[_verified_request("1"), self._tampered_request("2")],
             ):
-                requests, _ = self._service().get_for_approval(page_size=10)
+                result = self._service().get_for_approval(page_size=10)
 
-        assert [r.id for r in requests] == ["1"]
+        assert [r.id for r in result.requests] == ["1"]
+        assert [x.id for x in result.excluded_unverified] == ["2"]
 
     def test_metadata_less_row_is_kept_unmarked(self) -> None:
         """An early-status request has no metadata yet. That is not a failure."""
@@ -531,6 +532,6 @@ class TestListExcludesUnverifiedRows:
                 "taurus_protect.services.request_service.request_from_dto",
                 side_effect=[Request(id="3", metadata=None)],
             ):
-                requests, _ = self._service().list()
+                requests = self._service().list().requests
 
         assert [r.id for r in requests] == ["3"]

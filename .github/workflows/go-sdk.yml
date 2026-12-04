@@ -1,0 +1,72 @@
+name: Go SDK
+
+on:
+  push:
+    paths:
+      - "taurus-protect-sdk-go/**"
+      - "scripts/resources/**"       # shared vectors and templates the Go tests read
+      - "scripts/api-surface/**"     # docs check
+      - "docs/test-vectors/**"       # cross-SDK crypto vectors
+      - ".gitattributes"
+      - ".github/workflows/go-sdk.yml"
+  pull_request:
+    paths:
+      - "taurus-protect-sdk-go/**"
+      - "scripts/resources/**"       # shared vectors and templates the Go tests read
+      - "scripts/api-surface/**"     # docs check
+      - "docs/test-vectors/**"       # cross-SDK crypto vectors
+      - ".gitattributes"
+      - ".github/workflows/go-sdk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-sdk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Unit tests on the three OSes. On Windows, checkout uses CRLF line endings by default, so
+  # this job also proves .gitattributes keeps build.sh runnable in Git Bash.
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: taurus-protect-sdk-go
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: taurus-protect-sdk-go/go.mod # the `go` line: the SDK's minimum
+          cache-dependency-path: taurus-protect-sdk-go/go.sum
+      - run: ./build.sh unit
+      - run: go vet ./...
+
+  # Checks whose result does not depend on the OS: once, on Linux.
+  gates:
+    name: gates (lint, vuln, 32-bit, docs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: taurus-protect-sdk-go
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: taurus-protect-sdk-go/go.mod
+          cache-dependency-path: taurus-protect-sdk-go/go.sum
+      # lint, vuln, the 32-bit build and the docs check; scripts/gates/docker.sh runs the same.
+      - run: ./build.sh gates

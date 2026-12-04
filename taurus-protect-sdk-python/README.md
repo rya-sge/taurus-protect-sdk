@@ -19,18 +19,13 @@ A Python SDK for interacting with the Taurus-PROTECT API, providing secure crypt
 
 ### Prerequisites
 
-- Python 3.9 or higher
+- Python 3.11 or higher
 - pip package manager
 
 ### Installation
 
-Install the SDK using pip:
-
-```bash
-pip install taurus-protect-sdk
-```
-
-Or install from source:
+The SDK is not yet published on PyPI, so `pip install taurus-protect-sdk` does not work.
+Install it from source:
 
 ```bash
 git clone https://github.com/taurushq-io/taurus-protect-sdk.git
@@ -187,7 +182,7 @@ with open("private_key.pem", "rb") as f:
 
 with ProtectClient.create(host, credentials, super_admin_keys_pem=super_admin_keys) as client:
     # Get requests pending approval
-    requests, _ = client.requests.get_for_approval(page_size=10)
+    requests = client.requests.get_for_approval(page_size=10).requests
 
     if requests:
         # Approve with ECDSA signature
@@ -308,4 +303,4 @@ export PROTECT_API_SECRET="your-hex-encoded-secret"
 
 ## License
 
-This code is copyright (c) 2025 Taurus SA. It is released under the [MIT license](./LICENSE).
+This code is copyright (c) 2025 Taurus SA. It is released under the [MIT license](../LICENSE).

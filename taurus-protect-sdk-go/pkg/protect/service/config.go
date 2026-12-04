@@ -31,5 +31,9 @@ func (s *ConfigService) GetTenantConfig(ctx context.Context) (*model.TenantConfi
 		return nil, s.errMapper.MapError(err, httpResp)
 	}
 
-	return mapper.TenantConfigFromDTO(resp), nil
+	config := mapper.TenantConfigFromDTO(resp)
+	if config == nil {
+		return nil, notFound("tenant config")
+	}
+	return config, nil
 }

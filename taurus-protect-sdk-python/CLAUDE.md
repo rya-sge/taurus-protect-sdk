@@ -61,7 +61,7 @@ This SDK provides a Python client for the Taurus-PROTECT API, mirroring the Java
 - Services use context manager pattern (`with` statement)
 - Properties for lazy service initialization with thread-safe locking
 - Pydantic models for validation and serialization
-- Type hints throughout (Python 3.9+ -- never use PEP 604 `str | int` syntax, use `Optional[Union[str, int]]`)
+- Type hints throughout, in the `Optional[Union[str, int]]` style (Python 3.11+; see "Python version floor")
 - Custom exceptions with `is_retryable()` methods
 - HTTP client is urllib3 (via OpenAPI-generated rest.py)
 - TPV1-HMAC-SHA256 authentication handled automatically by `AuthenticatedRESTClient` transport
@@ -328,6 +328,11 @@ The contract is the repo-root `CLAUDE.md` → "Pagination (cross-SDK)". Python s
 - **`payloadAsString` is what a metadata hash commits to**; `payload` is its parsed JSON (a
   dict). The pledge-action mapper read `payload`, so every real row with metadata failed
   pydantic validation and the read-path hash check never saw the signed string.
+- **`FeePayer` and `Job` were rebuilt on the generated types (2026-12-02)**, to the Go/Java/TS
+  shape. The mappers read `getattr(dto, "address")` and friends, which the wire never sends, and
+  their tests fed `SimpleNamespace` objects carrying those invented fields, so everything passed.
+  Build mapper fixtures with the generated `X.from_dict(wire_json)` instead. The same pass found
+  `fee_payers.get` reading the reply's nonexistent `result` and raising `NotFoundError` every time.
 - Removed because they could never succeed: `ContractWhitelistingService.delete` (deprecated
   endpoint), `ReservationService.cancel` (no endpoint), `FiatService.list` (invalid arguments;
   replaced by `list_fiat_provider_accounts`). `PriceService.get_current` is keyword-only, so an
@@ -385,10 +390,46 @@ Python-specific, and each of these cost real time:
   name local to the WHOLE function, so an `except X` or `raise X` *earlier* in the same
   function raises `UnboundLocalError`. This was a **live defect** in `request_service.py`:
   `approve_requests` caught `IntegrityError` before an except funnel that re-imported it, so a
-  genuine verification failure crashed instead of reporting. Error imports are now at module
-  scope in `request_service.py`, `address_service.py` and `taurus_network/pledge_service.py`
-  (35 local imports removed from the last one alone). **The pattern is still present in ~30
-  other service files** — hoist rather than adding to it. `TODOS.md` has the census.
+  genuine verification failure crashed instead of reporting. Since 2026-12-02 no service has
+  one: every `taurus_protect.errors` import in `services/` is at module scope (52 more were
+  hoisted from 23 files). Keep it that way — `errors.py` imports nothing from the SDK, so a
+  module-level import cannot create a cycle.
+- **Every service funnel is ONE line, and the classification lives in `_handle_error`.**
+  `except Exception as e: raise self._handle_error(e) from e`. `BaseService._handle_error`
+  re-raises anything in `PASS_THROUGH_ERRORS` (`services/_base.py`: `APIError`,
+  `IntegrityError`, `WhitelistError`, `RequestMetadataError`, `ConfigurationError`,
+  `ValueError`) unchanged and maps only the rest, so a funnel cannot relabel a verdict as a
+  retryable `ServerError(500)` by leaving a type out of a tuple of its own. ~180 funnels used
+  to carry such tuples and had drifted (some named `APIError` alone; nine keyed on the raw
+  generated `ApiException` and let everything else escape unmapped). TypeScript's
+  counterpart is `isPassThroughSdkError`; the lists differ only where the SDKs' types do. `tests/unit/services/test_error_passthrough.py` pins
+  it, and fails on any `except Exception` in `services/` that is not the one-line funnel
+  unless it is listed there with a reason — add a new special case to that list.
+- **`_handle_error` maps only `MAPPED_ERRORS`** (`services/_base.py`): the generated
+  `ApiException` (any HTTP status), `urllib3` errors and `OSError` (connection reset, timeout).
+  Anything else that is not in `PASS_THROUGH_ERRORS` (a `TypeError`, `AttributeError`, `KeyError`,
+  the generated client's `ApiTypeError`, a caller's token provider failing) is re-raised as itself.
+  It became a retryable `ServerError(500)`, so a bug was retried and read as an outage. A test
+  that simulates an HTTP failure must raise a real `ApiException(status=...)`; a bare
+  `Exception` with a `status` attribute is now a defect and is re-raised.
+- **`tests/unit/test_mapper_wire_names.py` fails when a mapper reads a name its wire type lacks.**
+  It matches every `services/` and `mappers/` function that reads 3+ attributes of its first
+  parameter to the generated model that fits best, and reports the names that model lacks. A new
+  finding fails; read the row through the generated type (`dto.field`) and test it from wire JSON
+  (`Model.from_dict`). Its `ALLOWED` list is empty since 2026-12-03 (the 23 starting findings are
+  fixed); add an entry only for a false positive, with the reason. The match can also go the other
+  way and MISS invented names: `balance_history_point_from_dto` read five invented names and
+  showed as one finding. It is a heuristic, so check a finding against the real reply type before
+  trusting it, and a clean run is no proof that every mapper reads the wire.
+  **The generated attribute is not always the snake_case of the wire name**: the trails' `date` is
+  `var_date` (the generator prefixes reserved names), so `getattr(dto, "date")` is always `None`.
+  Grep the generated model for `alias="<wire name>"` before reading a field.
+- **Read replies through their generated attributes, never `getattr(resp, ...)` with guesses.**
+  A scan of every reply read against its generated type (2026-12-02) found five pledge writes
+  that raised a 500 after every successful call, three creates returning `""`, and an always-empty
+  `list_providers`, all of which passed their tests: the mocks put data on the invented attribute
+  and `None` on the real one, or were a bare `MagicMock` that answers every attribute. Stub the
+  transport (`StubTransport`) for a reply test.
 - **Widening a funnel means propagating the SDK TAXONOMY, both directions.** The obvious half
   is not remapping `IntegrityError` to a retryable `ServerError(500)`. The half that was
   missed: the whitelist approve paths wrapped **everything** into
@@ -463,10 +504,9 @@ Cross-SDK rules are in the repo-root `CLAUDE.md`. Python-specific:
   inner method directly does **not** gate this — the shadowing lived in the caller, so drive it
   through `verify_whitelisted_asset`.
 - `asset_service.get_addresses` maps to the domain `Address` (it returned raw generated DTOs)
-  and verifies each HSM signature. Its three `except` funnels had to widen to
-  `isinstance(e, (APIError, IntegrityError, ValueError))` — otherwise the new `IntegrityError`
-  was re-wrapped as a **retryable** `ServerError`. The same funnel bug remains elsewhere; see
-  `TODOS.md`.
+  and verifies each HSM signature. Its `except` funnels had to stop re-wrapping the new
+  `IntegrityError` as a **retryable** `ServerError`; since 2026-12-02 `_handle_error` does
+  that for every funnel (see "Every service funnel is ONE line" above).
 - **A bare `MagicMock` metadata makes `hash_verified` truthy**, so an approve test can satisfy
   a hash-verified gate by accident and prove nothing. Set the attribute explicitly.
 
@@ -540,9 +580,9 @@ The auto-generated OpenAPI method names use specific prefixes that don't always 
 
 Always grep the actual OpenAPI API file to confirm method names before writing service wrappers.
 
-### Python 3.9 Compatibility
+### Python version floor
 
-If `pyproject.toml` says `requires-python = ">=3.9"`, never use PEP 604 syntax (`str | int`). Use `Optional[Union[str, int]]` instead. PEP 604 requires Python 3.10+.
+`requires-python = ">=3.11"` (raised from 3.9 on 2026-12-02, both 3.9 and 3.10 being out of support; CI tests 3.11 and the newest release). `build.sh` enforces the same floor through `MIN_PYTHON_VERSION` — keep the two in step. The floor now allows PEP 604 (`str | int`, 3.10+), but the codebase uses `Optional[Union[...]]` throughout: keep that style unless the team decides to migrate.
 
 ### Python __init__.py Exports
 

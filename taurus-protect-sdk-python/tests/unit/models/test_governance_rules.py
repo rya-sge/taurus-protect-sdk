@@ -366,6 +366,19 @@ class TestDecodedRulesContainer:
 
         assert key1 is key2  # Same instance
 
+    def test_get_user_public_key_parses_each_pem_once(self, ecdsa_public_key_pem: str) -> None:
+        """The step-5 group walk looks a signer's key up once per signature, per group and per
+        OR-path; the container must parse each PEM once, not on every lookup."""
+        from taurus_protect.crypto import keys
+
+        container = DecodedRulesContainer(users=[])
+        with patch.object(keys, "decode_public_key_pem", wraps=keys.decode_public_key_pem) as decode:
+            first = container.get_user_public_key(ecdsa_public_key_pem)
+            for _ in range(5):
+                assert container.get_user_public_key(ecdsa_public_key_pem) is first
+
+        assert decode.call_count == 1
+
     def test_get_hsm_public_key_invalid_pem(self) -> None:
         """Test that invalid PEM is handled gracefully."""
         container = DecodedRulesContainer(

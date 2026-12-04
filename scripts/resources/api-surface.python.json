@@ -293,7 +293,7 @@
         {
           "name": "get_base_currency",
           "signature": "get_base_currency() -> 'Currency'",
-          "doc": "Get the base currency configured for the tenant."
+          "doc": "Get the base currency configured for the tenant (CHF, EUR, USD, ...)."
         },
         {
           "name": "get_by_blockchain",
@@ -361,14 +361,9 @@
       "name": "FeeService",
       "methods": [
         {
-          "name": "estimate",
-          "signature": "estimate(currency: 'str', amount: 'Optional[str]' = None, destination: 'Optional[str]' = None) -> 'FeeEstimate'",
-          "doc": "Estimate transaction fee."
-        },
-        {
           "name": "list",
-          "signature": "list() -> 'List[FeeEstimate]'",
-          "doc": "List fee estimates for all supported currencies."
+          "signature": "list() -> 'List[Fee]'",
+          "doc": "List the current fee of every currency."
         }
       ]
     },
@@ -662,7 +657,7 @@
       "methods": [
         {
           "name": "add_pledge_collateral",
-          "signature": "add_pledge_collateral(pledge_id: 'str', req: 'AddPledgeCollateralRequest') -> 'Tuple[Pledge, PledgeAction]'",
+          "signature": "add_pledge_collateral(pledge_id: 'str', req: 'AddPledgeCollateralRequest') -> 'AddPledgeCollateralResult'",
           "doc": "Add collateral to an existing pledge."
         },
         {
@@ -672,7 +667,7 @@
         },
         {
           "name": "create_pledge",
-          "signature": "create_pledge(req: 'CreatePledgeRequest') -> 'Tuple[Pledge, PledgeAction]'",
+          "signature": "create_pledge(req: 'CreatePledgeRequest') -> 'CreatePledgeResult'",
           "doc": "Create a new pledge."
         },
         {
@@ -682,7 +677,7 @@
         },
         {
           "name": "initiate_withdraw_pledge",
-          "signature": "initiate_withdraw_pledge(pledge_id: 'str', req: 'InitiateWithdrawPledgeRequest') -> 'Tuple[PledgeWithdrawal, PledgeAction]'",
+          "signature": "initiate_withdraw_pledge(pledge_id: 'str', req: 'InitiateWithdrawPledgeRequest') -> 'WithdrawPledgeResult'",
           "doc": "Initiate withdrawal from a pledge (pledgor operation)."
         },
         {
@@ -717,7 +712,7 @@
         },
         {
           "name": "unpledge",
-          "signature": "unpledge(pledge_id: 'str') -> 'Tuple[Pledge, PledgeAction]'",
+          "signature": "unpledge(pledge_id: 'str') -> 'UnpledgeResult'",
           "doc": "Unpledge all funds from a pledge."
         },
         {
@@ -727,7 +722,7 @@
         },
         {
           "name": "withdraw_pledge",
-          "signature": "withdraw_pledge(pledge_id: 'str', req: 'WithdrawPledgeRequest') -> 'Tuple[PledgeWithdrawal, PledgeAction]'",
+          "signature": "withdraw_pledge(pledge_id: 'str', req: 'WithdrawPledgeRequest') -> 'WithdrawPledgeResult'",
           "doc": "Withdraw from a pledge (pledgee operation)."
         }
       ]
@@ -797,12 +792,12 @@
         },
         {
           "name": "get_for_approval",
-          "signature": "get_for_approval(page_size: 'Optional[int]' = None, cursor: 'Optional[str]' = None, *, currency_id: 'Optional[str]' = None, types: 'Optional[List[str]]' = None, exclude_types: 'Optional[List[str]]' = None, ids: 'Optional[List[str]]' = None, sort_order: 'Optional[str]' = None, current_page: 'Optional[str]' = None, page_request: 'Optional[str]' = None) -> 'Tuple[List[Request], CursorPage]'",
+          "signature": "get_for_approval(page_size: 'Optional[int]' = None, cursor: 'Optional[str]' = None, *, currency_id: 'Optional[str]' = None, types: 'Optional[List[str]]' = None, exclude_types: 'Optional[List[str]]' = None, ids: 'Optional[List[str]]' = None, sort_order: 'Optional[str]' = None, current_page: 'Optional[str]' = None, page_request: 'Optional[str]' = None) -> 'RequestListResult'",
           "doc": "List requests pending the caller's approval, one page at a time."
         },
         {
           "name": "list",
-          "signature": "list(page_size: 'Optional[int]' = None, cursor: 'Optional[str]' = None, from_date: 'Optional[datetime]' = None, to_date: 'Optional[datetime]' = None, currency_id: 'Optional[str]' = None, statuses: 'Optional[List[RequestStatus]]' = None, *, types: 'Optional[List[str]]' = None, ids: 'Optional[List[str]]' = None, external_request_ids: 'Optional[List[str]]' = None, sort_order: 'Optional[str]' = None, current_page: 'Optional[str]' = None, page_request: 'Optional[str]' = None) -> 'Tuple[List[Request], CursorPage]'",
+          "signature": "list(page_size: 'Optional[int]' = None, cursor: 'Optional[str]' = None, from_date: 'Optional[datetime]' = None, to_date: 'Optional[datetime]' = None, currency_id: 'Optional[str]' = None, statuses: 'Optional[List[RequestStatus]]' = None, *, types: 'Optional[List[str]]' = None, ids: 'Optional[List[str]]' = None, external_request_ids: 'Optional[List[str]]' = None, sort_order: 'Optional[str]' = None, current_page: 'Optional[str]' = None, page_request: 'Optional[str]' = None) -> 'RequestListResult'",
           "doc": "List requests with filtering, one page at a time."
         },
         {
@@ -927,12 +922,12 @@
       "methods": [
         {
           "name": "get_staking_info",
-          "signature": "get_staking_info(address_id: 'int') -> 'StakingInfo'",
-          "doc": "Get staking information for an address."
+          "signature": "get_staking_info(address_id: 'int') -> 'Optional[StakeAccount]'",
+          "doc": "Get the stake account of an address (Solana)."
         },
         {
           "name": "list_validators",
-          "signature": "list_validators(blockchain: 'str', network: 'str' = 'mainnet', *, ids: 'Optional[List[str]]' = None) -> 'List[Validator]'",
+          "signature": "list_validators(blockchain: 'str', network: 'str' = 'mainnet', *, ids: 'Optional[List[str]]' = None) -> 'List[ETHValidatorInfo]'",
           "doc": "List validators for a blockchain: every validator the endpoint returns."
         }
       ]
@@ -1051,19 +1046,9 @@
           "doc": "Create a new user device pairing request (Step 1)."
         },
         {
-          "name": "get",
-          "signature": "get(device_id: 'str') -> 'UserDevicePairingInfo'",
-          "doc": "Get user device pairing by ID."
-        },
-        {
           "name": "get_pairing_status",
           "signature": "get_pairing_status(pairing_id: 'str', nonce: 'str') -> 'UserDevicePairingInfo'",
           "doc": "Get the status of a user device pairing request."
-        },
-        {
-          "name": "list",
-          "signature": "list(limit: 'Optional[int]' = None, offset: 'Optional[int]' = None) -> 'Tuple[List[UserDevicePairing], Pagination]'",
-          "doc": "List user device pairings."
         },
         {
           "name": "start_pairing",

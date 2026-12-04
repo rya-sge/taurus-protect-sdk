@@ -13,11 +13,11 @@
  *   apiSecret: 'your-hex-encoded-secret',
  * });
  *
- * // Use the client
- * const wallets = await client.walletsApi.walletServiceGetWalletsV2();
+ * // Use the services
+ * const wallets = await client.wallets.list();
  *
- * // Access TaurusNetwork APIs
- * const participants = await client.taurusNetwork.participantApi.getAllParticipants();
+ * // Taurus-NETWORK services
+ * const participants = await client.taurusNetwork.participants.list();
  *
  * // Clean up
  * client.close();

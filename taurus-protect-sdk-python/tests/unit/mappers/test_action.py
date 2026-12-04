@@ -29,8 +29,11 @@ class TestActionFromDto:
             ],
             trails=[
                 SimpleNamespace(
-                    id="tr-1", user_id="u-1", action="created",
-                    status="OK", timestamp="2024-01-15T10:30:00Z",
+                    id="tr-1",
+                    user_id="u-1",
+                    action="created",
+                    status="OK",
+                    timestamp="2024-01-15T10:30:00Z",
                 ),
             ],
             creation_date="2024-01-01T00:00:00Z",
@@ -105,15 +108,29 @@ class TestActionTrailFromDto:
     """Tests for action_trail_from_dto function."""
 
     def test_maps_fields(self) -> None:
-        dto = SimpleNamespace(
-            id="tr-1", user_id="u-1", action="approved",
-            status="OK", timestamp="2024-01-15T10:30:00Z",
+        # Wire JSON: the trail has `date` and `actionStatus` (it had been read as timestamp/status,
+        # names the API does not send) and no user.
+        from taurus_protect._internal.openapi.models.tgvalidatord_action_envelope_trail import (
+            TgvalidatordActionEnvelopeTrail,
+        )
+
+        dto = TgvalidatordActionEnvelopeTrail.from_dict(
+            {
+                "id": "tr-1",
+                "action": "approved",
+                "comment": "ok",
+                "date": "2024-01-15T10:30:00Z",
+                "actionStatus": "OK",
+            }
         )
         result = action_trail_from_dto(dto)
-        assert result is not None
-        assert result.id == "tr-1"
-        assert result.user_id == "u-1"
-        assert result.action == "approved"
+        assert (result.id, result.action, result.status, result.comment) == (
+            "tr-1",
+            "approved",
+            "OK",
+            "ok",
+        )
+        assert result.timestamp is not None and result.timestamp.year == 2024
 
     def test_returns_none_for_none(self) -> None:
         assert action_trail_from_dto(None) is None

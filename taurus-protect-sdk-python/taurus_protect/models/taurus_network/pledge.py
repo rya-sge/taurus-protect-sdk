@@ -375,6 +375,40 @@ class RejectPledgeActionsRequest(BaseModel):
 # Filter options
 
 
+class CreatePledgeResult(BaseModel):
+    """What creating a pledge returns: the pledge and the id of the action approvers sign."""
+
+    pledge: Pledge
+    pledge_action_id: Optional[str] = None
+
+    model_config = {"frozen": True}
+
+
+class AddPledgeCollateralResult(BaseModel):
+    """What adding collateral returns: the id of the action approvers sign."""
+
+    pledge_action_id: Optional[str] = None
+
+    model_config = {"frozen": True}
+
+
+class WithdrawPledgeResult(BaseModel):
+    """What a pledge withdrawal (or initiating one) returns."""
+
+    pledge_withdrawal_id: Optional[str] = None
+    pledge_action_id: Optional[str] = None
+
+    model_config = {"frozen": True}
+
+
+class UnpledgeResult(BaseModel):
+    """What unpledging returns: the id of the action approvers sign."""
+
+    pledge_action_id: Optional[str] = None
+
+    model_config = {"frozen": True}
+
+
 class ListPledgesOptions(CursorListOptions):
     """Options for listing pledges. Every field reaches the wire."""
 

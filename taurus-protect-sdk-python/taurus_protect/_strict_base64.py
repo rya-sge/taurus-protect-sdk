@@ -25,10 +25,12 @@ from __future__ import annotations
 import base64
 import re
 
-# ASCII whitespace is stripped before validation. Line-wrapped base64 is legitimate and
-# introduces no ambiguity about the decoded bytes; every other out-of-alphabet byte is
-# rejected rather than silently dropped.
-_WHITESPACE = re.compile(rb"[ \t\n\r\v\f]+")
+# Only CR and LF are stripped before validation: line-wrapped base64 is legitimate and
+# introduces no ambiguity about the decoded bytes. Every other out-of-alphabet byte --
+# spaces, tabs and the other whitespace included -- is rejected rather than dropped, and
+# padding is required. That is Go's base64.StdEncoding, the cross-SDK contract pinned by
+# scripts/resources/strict-base64-vectors.json (spaces and tabs were stripped until 2026-12-02).
+_WHITESPACE = re.compile(rb"[\r\n]+")
 
 
 def strict_b64decode(data: str) -> bytes:

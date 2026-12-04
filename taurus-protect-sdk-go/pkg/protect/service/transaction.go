@@ -118,7 +118,7 @@ func (s *TransactionService) GetTransaction(ctx context.Context, txID string) (*
 	}
 
 	if len(resp.Result) == 0 {
-		return nil, fmt.Errorf("transaction not found")
+		return nil, notFound("transaction")
 	}
 
 	return mapper.TransactionFromDTO(&resp.Result[0]), nil
@@ -141,7 +141,7 @@ func (s *TransactionService) GetTransactionByHash(ctx context.Context, hash stri
 	}
 
 	if len(resp.Result) == 0 {
-		return nil, fmt.Errorf("transaction not found")
+		return nil, notFound("transaction")
 	}
 
 	return mapper.TransactionFromDTO(&resp.Result[0]), nil

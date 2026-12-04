@@ -210,6 +210,20 @@ type SignedRequest struct {
 	BroadcastDate time.Time `json:"broadcast_date"`
 	// ConfirmationDate is when the signed request was confirmed.
 	ConfirmationDate time.Time `json:"confirmation_date"`
+	// Attributes are custom key-value attributes.
+	Attributes []SignedRequestAttribute `json:"attributes,omitempty"`
+}
+
+// SignedRequestAttribute represents a custom attribute on a signed request.
+type SignedRequestAttribute struct {
+	// ID is the attribute identifier.
+	ID string `json:"id"`
+	// Key is the attribute name.
+	Key string `json:"key"`
+	// Value is the attribute value.
+	Value string `json:"value"`
+	// ContentType is the content type for file attributes.
+	ContentType string `json:"content_type,omitempty"`
 }
 
 // Request represents a transaction request (withdrawal, transfer, etc.).
@@ -423,10 +437,26 @@ type RequestResult struct {
 	Requests []*Request
 	// Page continues the list: pass Page.NextCursor as the next Cursor until HasMore is false.
 	Page CursorPage
-	// ExcludedUnverified names requests dropped from Requests because their
-	// metadata failed integrity verification. A shortened list must never be
-	// mistaken for a complete one, so the omission is reported rather than silent.
+	// ExcludedUnverifiedRequests names the requests dropped from Requests because their
+	// metadata failed integrity verification, each with the reason. A shortened list must
+	// never be mistaken for a complete one, so the omission is reported rather than silent.
+	// Same {ID, Reason} shape as the whitelist exclusions and as the other three SDKs'
+	// excludedUnverified.
+	ExcludedUnverifiedRequests []ExcludedRequest
+	// ExcludedUnverified holds the IDs of ExcludedUnverifiedRequests, in the same order.
+	//
+	// Deprecated: use ExcludedUnverifiedRequests, which also says why each request was
+	// excluded. Kept as []string, its 1.0 type, so code written against 1.0 still compiles;
+	// it will be removed in the next major version. See docs/MIGRATION_1.1.md.
 	ExcludedUnverified []string
+}
+
+// ExcludedRequest is a request a list dropped because its metadata failed verification.
+type ExcludedRequest struct {
+	// ID is the request ID, or "" when the row carried none.
+	ID string
+	// Reason is why verification failed; a hash mismatch names the computed and provided hashes.
+	Reason string
 }
 
 // CreateIncomingRequest contains parameters for creating an incoming request from an exchange.

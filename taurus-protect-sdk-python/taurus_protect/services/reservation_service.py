@@ -5,7 +5,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, List, Optional, Tuple
 
-from taurus_protect._internal.openapi.exceptions import ApiException
+from taurus_protect.errors import (
+    NotFoundError,
+)
 from taurus_protect.models.pagination import CursorPage, cursor_page, cursor_request
 from taurus_protect.services._base import BaseService
 
@@ -72,14 +74,10 @@ class ReservationService(BaseService):
             reply = self._api.wallet_service_get_reservation(str(reservation_id))
             result = reply.result
             if result is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Reservation {reservation_id} not found")
             return self._map_reservation_from_dto(result)
         except Exception as e:
-            if isinstance(e, ApiException):
-                raise self._handle_error(e)
-            raise
+            raise self._handle_error(e) from e
 
     def list(
         self,
@@ -129,9 +127,7 @@ class ReservationService(BaseService):
             reservations = [self._map_reservation_from_dto(dto) for dto in reply.result or []]
             return reservations, cursor_page(req.page_size, reply.cursor)
         except Exception as e:
-            if isinstance(e, ApiException):
-                raise self._handle_error(e)
-            raise
+            raise self._handle_error(e) from e
 
     @staticmethod
     def _map_reservation_from_dto(dto: Any) -> Reservation:

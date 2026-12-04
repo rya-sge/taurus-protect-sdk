@@ -12,8 +12,6 @@ export interface AuditTrail {
   readonly id?: string;
   /** Entity type (e.g., "WALLET", "REQUEST", "ADDRESS") */
   readonly entity?: string;
-  /** Entity ID */
-  readonly entityId?: string;
   /** Action performed (e.g., "CREATE", "UPDATE", "DELETE") */
   readonly action?: string;
   /** User ID who performed the action */
@@ -22,10 +20,6 @@ export interface AuditTrail {
   readonly userEmail?: string;
   /** External user ID */
   readonly externalUserId?: string;
-  /** Description of the action */
-  readonly description?: string;
-  /** IP address of the requester */
-  readonly ipAddress?: string;
   /** Creation date of the audit trail */
   readonly createdAt?: Date;
   /** Additional details as JSON */

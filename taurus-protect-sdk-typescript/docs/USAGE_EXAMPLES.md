@@ -581,36 +581,31 @@ async function getWhitelistedAddressExample(client: ProtectClient): Promise<void
 
 ### Get Whitelisted Address with Full Verification
 
-For enhanced security, use the verification methods:
+`client.whitelistedAddresses.get` always runs the full 6-step verification against the
+SuperAdmin keys and threshold the client was created with; there is no unverified read.
 
 ```typescript
-import { Credentials, ProtectClient, WhitelistedAddressService, rulesContainerFromBase64, userSignaturesFromBase64 } from '@taurushq/protect-sdk';
+import { Credentials, ProtectClient, WhitelistError, IntegrityError } from '@taurushq/protect-sdk';
 
 async function verifiedWhitelistExample(): Promise<void> {
-  // Create client
   const client = ProtectClient.create({
     host: 'https://api.protect.taurushq.com',
     credentials: Credentials.apiKey('your-api-key', 'your-api-secret'),
+    superAdminKeysPem: [superAdmin1, superAdmin2],
+    minValidSignatures: 2,
   });
 
-  // Create verified service with decoders
-  const verifiedService = WhitelistedAddressService.withVerification(
-    client.addressWhitelistingApi,
-    {
-      superAdminKeysPem: [superAdmin1, superAdmin2],
-      minValidSignatures: 2,
-      rulesContainerDecoder: rulesContainerFromBase64,
-      userSignaturesDecoder: userSignaturesFromBase64,
+  try {
+    const address = await client.whitelistedAddresses.get('1001');
+    console.log(`Verified address: ${address.address}`);
+  } catch (error) {
+    if (error instanceof WhitelistError || error instanceof IntegrityError) {
+      console.error('Verification failed:', error.message); // never retry this
     }
-  );
-
-  // Get address with full 6-step verification
-  const result = await verifiedService.getWithVerification('1001');
-
-  console.log('Verification passed!');
-  console.log(`Address: ${result.verifiedWhitelistedAddress.address}`);
-  console.log(`Hash verified: ${result.hashVerified}`);
-  console.log(`Signatures verified: ${result.signaturesVerified}`);
+    throw error;
+  } finally {
+    client.close();
+  }
 }
 ```
 
@@ -722,7 +717,7 @@ async function rulesHistoryExample(client: ProtectClient): Promise<void> {
 
 ## TaurusNetwork Operations
 
-TaurusNetwork provides low-level API access for Taurus Network operations. The following examples show how to use the raw OpenAPI-generated APIs.
+The Taurus-NETWORK services live under `client.taurusNetwork`: `participants`, `pledges`, `lending`, `settlements` and `sharing`.
 
 ### Participant Management
 
@@ -731,29 +726,25 @@ import { ProtectClient } from '@taurushq/protect-sdk';
 
 async function participantExample(client: ProtectClient): Promise<void> {
   // Get my participant info
-  const myParticipantResponse = await client.taurusNetwork.participantApi.getMyParticipant();
-  const myParticipant = myParticipantResponse.result;
-  console.log(`My participant: ${myParticipant?.participant?.name}`);
-  console.log(`Country: ${myParticipant?.participant?.country}`);
+  const myParticipant = await client.taurusNetwork.participants.getMyParticipant();
+  console.log(`My participant: ${myParticipant.participant?.name}`);
+  console.log(`Country: ${myParticipant.participant?.country}`);
 
-  if (myParticipant?.settings) {
+  if (myParticipant.settings) {
     console.log(`Status: ${myParticipant.settings.status}`);
   }
 
   // List all visible participants
-  const participantsResponse = await client.taurusNetwork.participantApi.getAllParticipants();
-  const participants = participantsResponse.result?.participants ?? [];
+  const participants = await client.taurusNetwork.participants.list();
   for (const p of participants) {
     console.log(`${p.name}: ${p.country}`);
   }
 
   // Get specific participant with valuation
-  const participantResponse = await client.taurusNetwork.participantApi.getParticipant({
-    participantId: 'participant-id',
+  const participant = await client.taurusNetwork.participants.get('participant-id', {
     includeTotalPledgesValuation: true,
   });
-  const participant = participantResponse.result?.participant;
-  console.log(`Outgoing pledges: ${participant?.outgoingTotalPledgesValuationBaseCurrency}`);
+  console.log(`Outgoing pledges: ${participant.outgoingTotalPledgesValuation}`);
 }
 ```
 

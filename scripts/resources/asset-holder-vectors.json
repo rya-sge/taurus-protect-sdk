@@ -1,0 +1,76 @@
+{
+  "_comment": "Asset holders (AssetServiceV2_QueryAssetAddressesV2), shared by the four SDKs (2026-12-03). Each case is one holders page whose INTERNAL or WHITELISTED rows the SDK confirms by re-reading their ids through its verified reader; `reread` is that reader's reply, rows in the order the server sends them. Every SDK runs the case through its queryAssetAddresses over its transport stub, with its own fixture keys: an INTERNAL re-read row with `valid` true carries an HSM signature over its address, false a signature over another string; a WHITELISTED row is a signed envelope whose address is ADDR<id>, with `valid` false failing its hash check. `kept` lists the addresses returned, `excluded` the ids reported in excludedUnverified, each with a reason containing `reason_contains`. repeated_reread: an id the re-read returns more than once is excluded and none of its copies is used, whatever the copies say.",
+  "counts": {
+    "repeated_reread": 4
+  },
+  "repeated_reread": [
+    {
+      "description": "a managed address returned twice, both copies identical and signed, is excluded",
+      "kind": "internal",
+      "holders": [
+        {"address": "party::7", "id": "7"},
+        {"address": "party::8", "id": "8"}
+      ],
+      "reread": [
+        {"id": "7", "address": "party::7", "valid": true},
+        {"id": "8", "address": "party::8", "valid": true},
+        {"id": "8", "address": "party::8", "valid": true}
+      ],
+      "expect": {
+        "kept": ["party::7"],
+        "excluded": [{"id": "8", "reason_contains": "more than once"}]
+      }
+    },
+    {
+      "description": "a managed address returned twice with two different signed addresses is excluded, not decided by row order",
+      "kind": "internal",
+      "holders": [
+        {"address": "party::7", "id": "7"},
+        {"address": "party::8", "id": "8"}
+      ],
+      "reread": [
+        {"id": "7", "address": "party::7", "valid": true},
+        {"id": "8", "address": "party::other", "valid": true},
+        {"id": "8", "address": "party::8", "valid": true}
+      ],
+      "expect": {
+        "kept": ["party::7"],
+        "excluded": [{"id": "8", "reason_contains": "more than once"}]
+      }
+    },
+    {
+      "description": "a whitelisted address returned twice, both copies identical and signed, is excluded",
+      "kind": "whitelisted",
+      "holders": [
+        {"address": "ADDR1", "id": "1"},
+        {"address": "ADDR2", "id": "2"}
+      ],
+      "reread": [
+        {"id": "1", "valid": true},
+        {"id": "2", "valid": true},
+        {"id": "2", "valid": true}
+      ],
+      "expect": {
+        "kept": ["ADDR1"],
+        "excluded": [{"id": "2", "reason_contains": "more than once"}]
+      }
+    },
+    {
+      "description": "a whitelisted address returned twice, one copy failing verification, is excluded as repeated",
+      "kind": "whitelisted",
+      "holders": [
+        {"address": "ADDR1", "id": "1"},
+        {"address": "ADDR2", "id": "2"}
+      ],
+      "reread": [
+        {"id": "1", "valid": true},
+        {"id": "2", "valid": false},
+        {"id": "2", "valid": true}
+      ],
+      "expect": {
+        "kept": ["ADDR1"],
+        "excluded": [{"id": "2", "reason_contains": "more than once"}]
+      }
+    }
+  ]
+}

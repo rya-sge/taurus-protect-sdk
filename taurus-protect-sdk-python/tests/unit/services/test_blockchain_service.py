@@ -23,8 +23,8 @@ class TestList:
         service, api = self._make_service()
 
         reply = MagicMock()
-        reply.result = [MagicMock()]
-        reply.blockchains = None
+        reply.blockchains = [MagicMock()]
+        reply.result = None
         api.blockchain_service_get_blockchains.return_value = reply
 
         with patch(
@@ -39,8 +39,8 @@ class TestList:
         service, api = self._make_service()
 
         reply = MagicMock()
-        reply.result = None
         reply.blockchains = None
+        reply.result = None
         api.blockchain_service_get_blockchains.return_value = reply
 
         result = service.list()
@@ -50,8 +50,8 @@ class TestList:
         service, api = self._make_service()
 
         reply = MagicMock()
-        reply.result = None
         reply.blockchains = None
+        reply.result = None
         api.blockchain_service_get_blockchains.return_value = reply
 
         service.list(blockchain="ETH", network="mainnet")
@@ -83,8 +83,8 @@ class TestGet:
 
         mock_blockchain = MagicMock()
         reply = MagicMock()
-        reply.result = [MagicMock()]
-        reply.blockchains = None
+        reply.blockchains = [MagicMock()]
+        reply.result = None
         api.blockchain_service_get_blockchains.return_value = reply
 
         with patch(
@@ -99,8 +99,8 @@ class TestGet:
         service, api = self._make_service()
 
         reply = MagicMock()
-        reply.result = None
         reply.blockchains = None
+        reply.result = None
         api.blockchain_service_get_blockchains.return_value = reply
 
         with pytest.raises(NotFoundError, match="not found"):
@@ -127,8 +127,8 @@ class TestGetById:
 
         mock_blockchain = MagicMock()
         reply = MagicMock()
-        reply.result = [MagicMock()]
-        reply.blockchains = None
+        reply.blockchains = [MagicMock()]
+        reply.result = None
         api.blockchain_service_get_blockchains.return_value = reply
 
         with patch(
@@ -147,8 +147,8 @@ class TestGetById:
 
         mock_blockchain = MagicMock()
         reply = MagicMock()
-        reply.result = [MagicMock()]
-        reply.blockchains = None
+        reply.blockchains = [MagicMock()]
+        reply.result = None
         api.blockchain_service_get_blockchains.return_value = reply
 
         with patch(

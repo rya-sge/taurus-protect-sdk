@@ -19,7 +19,7 @@ const VECTORS_PATH = path.resolve(
  * Asserted so a vector added to the shared file without being consumed here fails
  * loudly instead of being silently ignored by this SDK.
  */
-const VECTOR_COUNT = 9;
+const VECTOR_COUNT = 11;
 
 export interface LosslessVector {
   readonly description: string;

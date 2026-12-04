@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, List, Optional, Tuple
 
+from taurus_protect.errors import (
+    NotFoundError,
+)
 from taurus_protect.mappers.action import action_from_dto, actions_from_dto
 from taurus_protect.models.action import Action
 from taurus_protect.models.pagination import (
@@ -71,22 +74,14 @@ class ActionService(BaseService):
 
             result = getattr(resp, "action", None)
             if result is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Action {action_id} not found")
 
             action = action_from_dto(result)
             if action is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Action {action_id} not found")
 
             return action
         except Exception as e:
-            from taurus_protect.errors import APIError, NotFoundError
-
-            if isinstance(e, (APIError, NotFoundError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list(
@@ -126,8 +121,4 @@ class ActionService(BaseService):
             )
             return actions, pagination
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e

@@ -8,6 +8,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from taurus_protect._internal.openapi import AuditApi
+from taurus_protect._internal.openapi.exceptions import ApiException
 from taurus_protect.errors import NotFoundError
 from taurus_protect.models.pagination import CursorPage
 from taurus_protect.services.audit_service import AuditService
@@ -90,10 +91,7 @@ class TestExportAuditTrails:
 
     def test_export_wraps_api_error(self) -> None:
         service, audit_api = self._make_service()
-        error = Exception("connection refused")
-        error.status = 503
-        error.body = None
-        error.headers = {}
+        error = ApiException(status=503, reason="connection refused")
         audit_api.audit_service_export_audit_trails.side_effect = error
 
         from taurus_protect.errors import APIError

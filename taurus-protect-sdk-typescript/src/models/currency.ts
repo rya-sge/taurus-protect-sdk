@@ -52,16 +52,8 @@ export interface Currency {
   readonly hasStaking: boolean;
   /** Whether this currency is enabled */
   readonly enabled: boolean;
-  /** Whether this is the native currency of the blockchain (backward compat) */
-  readonly isNative?: boolean;
-  /** Whether this currency is disabled (backward compat) */
-  readonly isDisabled?: boolean;
   /** Logo URL (backward compat, prefer logo) */
   readonly logoUrl?: string;
-  /** Price in base currency (backward compat) */
-  readonly price?: string;
-  /** Base currency used for pricing (backward compat) */
-  readonly priceCurrency?: string;
 }
 
 /**

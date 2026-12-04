@@ -8,7 +8,7 @@ import pytest
 
 from taurus_protect._internal.openapi import RestrictedVisibilityGroupsApi
 from taurus_protect.services.visibility_group_service import VisibilityGroupService
-from tests.unit.transport_stub import StubTransport, api_client
+from tests.unit.transport_stub import Reply, StubTransport, api_client
 
 
 class TestVisibilityGroupServiceList:
@@ -37,6 +37,30 @@ class TestVisibilityGroupServiceList:
             group = self._service().get("21")
 
         assert group.name == "g21"
+
+
+class TestVisibilityGroupServiceGetLoadsUsers:
+    """get() loads the group's users; a failed load must not read as a group with no users."""
+
+    def _service(self) -> VisibilityGroupService:
+        ac = api_client()
+        return VisibilityGroupService(api_client=ac, visibility_groups_api=RestrictedVisibilityGroupsApi(ac))
+
+    def test_get_attaches_the_group_users(self) -> None:
+        groups = {"result": [{"id": "7", "name": "ops"}]}
+        users = {"result": [{"id": "u-1", "email": "a@example.com"}, {"id": "u-2", "email": "b@example.com"}]}
+        with StubTransport(groups, users):
+            group = self._service().get("7")
+
+        assert [u.id for u in group.users] == ["u-1", "u-2"]
+
+    def test_a_failed_user_load_raises_instead_of_returning_an_empty_group(self) -> None:
+        from taurus_protect.errors import ServerError
+
+        groups = {"result": [{"id": "7", "name": "ops"}]}
+        with StubTransport(groups, Reply({"message": "boom"}, status=500)):
+            with pytest.raises(ServerError):
+                self._service().get("7")
 
 
 class TestVisibilityGroupServiceGet:

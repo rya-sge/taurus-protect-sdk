@@ -400,6 +400,29 @@ class PaginationTransportTest {
     }
 
     @Test
+    @DisplayName("an address approval whose re-read returns a row twice signs nothing, even when both copies verify")
+    void addressApprovalRefusesARepeatedRow() throws Exception {
+        SignedWhitelist whitelist = new SignedWhitelist();
+        SignedWhitelistedAddressEnvelope reviewed = new SignedWhitelistedAddressEnvelope();
+        reviewed.setId(6L);
+        WhitelistMetadata metadata = new WhitelistMetadata();
+        metadata.setHash(SignedWhitelist.hashOf("6"));
+        reviewed.setMetadata(metadata);
+        WhitelistedAddressApproval selection = new WhitelistedAddressListResult(
+                Collections.singletonList(reviewed), Collections.emptyList(),
+                new OffsetPagination(1, 0, 1, 1, false)).selectAll();
+
+        StubTransport stub = StubTransport.replying(
+                SignedWhitelist.page(Arrays.asList(whitelist.row("6", false), whitelist.row("6", false)), "2"));
+        IntegrityException e = assertThrows(IntegrityException.class, () -> new WhitelistedAddressService(
+                stub.client(), new ApiExceptionMapper(),
+                whitelist.superAdminKeys(), 1).approveWhitelistedAddresses(selection, approverKey, "reviewed"));
+
+        assertTrue(e.getMessage().contains("row 6 was returned more than once"), e.getMessage());
+        assertEquals(1, stub.requests().size(), "the approval itself is never sent");
+    }
+
+    @Test
     @DisplayName("an asset approval re-reads its ids in chunks of 100")
     void assetApprovalChunks() {
         List<SignedWhitelistedAssetEnvelope> envelopes = new ArrayList<>();

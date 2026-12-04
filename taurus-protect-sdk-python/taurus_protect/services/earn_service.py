@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import Any, List, Optional, Tuple
 
-from taurus_protect.errors import APIError
 from taurus_protect.mappers._base import safe_string
 from taurus_protect.models.earn import EarnReward
 from taurus_protect.models.pagination import CursorPage, cursor_page, cursor_request
@@ -100,6 +99,4 @@ class EarnService(BaseService):
             ]
             return rewards, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e

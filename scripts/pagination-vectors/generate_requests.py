@@ -132,6 +132,11 @@ def vectors_for(op_id, entry, shape, params):
 FILTER_VECTORS = [
     ("WalletService_GetWalletsV2", "exclude_disabled reaches the wire", {"exclude_disabled": True},
      {"query": [["excludeDisabled", "true"], ["limit", "20"]]}),
+    # Each chain filter alone, so one sent under the other's name fails too.
+    ("WalletService_GetWalletsV2", "blockchain reaches the wire", {"blockchain": "ETH"},
+     {"query": [["blockchain", "ETH"], ["limit", "20"]]}),
+    ("WalletService_GetWalletsV2", "network reaches the wire", {"network": "mainnet"},
+     {"query": [["limit", "20"], ["network", "mainnet"]]}),
     ("WalletService_GetAddresses", "exclude_disabled maps to includeDisabledAddresses=exclude", {"exclude_disabled": True},
      {"query": [["includeDisabledAddresses", "exclude"], ["limit", "20"]]}),
     ("PriceService_QueryPricesV2", "from currency alone", {"from_currency_id": "c1"},

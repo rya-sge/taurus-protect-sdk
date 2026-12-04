@@ -4,13 +4,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, List, Optional
 
-from taurus_protect.mappers._base import (
-    safe_bool,
-    safe_datetime,
-    safe_int,
-    safe_list,
-    safe_string,
+from taurus_protect._internal.openapi.models.tgvalidatord_tn_participant_attribute import (
+    TgvalidatordTnParticipantAttribute,
 )
+from taurus_protect.mappers._base import safe_datetime, safe_int, safe_list, safe_string
 from taurus_protect.models.taurus_network.participant import (
     MyParticipant,
     Participant,
@@ -22,29 +19,21 @@ if TYPE_CHECKING:
     pass  # For OpenAPI types when available
 
 
-def participant_attribute_from_dto(dto: Any) -> Optional[ParticipantAttribute]:
-    """
-    Convert participant attribute DTO to domain model.
-
-    Args:
-        dto: The OpenAPI participant attribute DTO.
-
-    Returns:
-        ParticipantAttribute or None if DTO is None.
-    """
+def participant_attribute_from_dto(
+    dto: Optional[TgvalidatordTnParticipantAttribute],
+) -> Optional[ParticipantAttribute]:
+    """Map a generated participant attribute, reading only the fields it has."""
     if dto is None:
         return None
-
     return ParticipantAttribute(
-        id=safe_string(getattr(dto, "id", None)),
-        key=safe_string(getattr(dto, "key", None)),
-        value=safe_string(getattr(dto, "value", None)),
-        content_type=safe_string(getattr(dto, "content_type", None)),
-        attribute_type=safe_string(getattr(dto, "type", None)),
-        subtype=safe_string(getattr(dto, "subtype", None)),
-        shared=safe_bool(getattr(dto, "shared", None)),
-        created_at=safe_datetime(getattr(dto, "created_at", None)),
-        updated_at=safe_datetime(getattr(dto, "updated_at", None)),
+        id=safe_string(dto.id),
+        key=safe_string(dto.key),
+        value=safe_string(dto.value),
+        owner=safe_string(dto.owner),
+        content_type=safe_string(dto.content_type),
+        attribute_type=safe_string(dto.type),
+        subtype=safe_string(dto.subtype),
+        shared=bool(dto.is_taurus_network_shared),
     )
 
 

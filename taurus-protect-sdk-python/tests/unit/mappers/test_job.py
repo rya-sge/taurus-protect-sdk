@@ -1,71 +1,77 @@
-"""Unit tests for job mapper functions."""
+"""Unit tests for job mapper functions.
+
+Fixtures are generated jobs built from wire JSON. The mapper used to read ``type``,
+``timestamp`` and ``description``, which the wire does not have, and dropped the statistics
+it does carry.
+"""
 
 from datetime import datetime, timezone
-from types import SimpleNamespace
 
+from taurus_protect._internal.openapi.models.tgvalidatord_job import TgvalidatordJob
 from taurus_protect.mappers.audit import job_from_dto, jobs_from_dto
+from taurus_protect.models.audit import Job, JobStatistics, JobStatus
 
 
 class TestJobFromDto:
-    """Tests for job_from_dto function."""
-
-    def test_maps_all_fields(self) -> None:
-        ts = datetime(2024, 6, 15, 12, 0, 0, tzinfo=timezone.utc)
-        dto = SimpleNamespace(
-            id="job-1",
-            type="WALLET_SYNC",
-            timestamp=ts,
-            description="Sync wallet balances",
+    def test_maps_every_wire_field(self) -> None:
+        dto = TgvalidatordJob.from_dict(
+            {
+                "name": "wallet-sync",
+                "statistics": {
+                    "pending": "1",
+                    "successes": "40",
+                    "failures": "2",
+                    "lastSuccess": {
+                        "id": "run-40",
+                        "startedAt": "2024-06-15T12:00:00Z",
+                        "updatedAt": "2024-06-15T12:00:05Z",
+                        "timeoutAt": "2024-06-15T12:10:00Z",
+                        "message": "ok",
+                        "status": "SUCCESS",
+                    },
+                    "lastFailure": {"id": "run-38", "status": "FAILURE", "message": "timeout"},
+                    "avgDuration": "4s",
+                    "maxDuration": "9s",
+                    "minDuration": "1s",
+                },
+            }
         )
-        result = job_from_dto(dto)
-        assert result is not None
-        assert result.id == "job-1"
-        assert result.type == "WALLET_SYNC"
-        assert result.timestamp == ts
-        assert result.description == "Sync wallet balances"
+        assert job_from_dto(dto) == Job(
+            id="wallet-sync",
+            name="wallet-sync",
+            statistics=JobStatistics(
+                pending="1",
+                successes="40",
+                failures="2",
+                last_success=JobStatus(
+                    id="run-40",
+                    started_at=datetime(2024, 6, 15, 12, 0, 0, tzinfo=timezone.utc),
+                    updated_at=datetime(2024, 6, 15, 12, 0, 5, tzinfo=timezone.utc),
+                    timeout_at=datetime(2024, 6, 15, 12, 10, 0, tzinfo=timezone.utc),
+                    message="ok",
+                    status="SUCCESS",
+                ),
+                last_failure=JobStatus(id="run-38", status="FAILURE", message="timeout"),
+                avg_duration="4s",
+                max_duration="9s",
+                min_duration="1s",
+            ),
+        )
+
+    def test_a_job_without_statistics(self) -> None:
+        assert job_from_dto(TgvalidatordJob.from_dict({"name": "export"})) == Job(id="export", name="export")
 
     def test_returns_none_for_none(self) -> None:
         assert job_from_dto(None) is None
 
-    def test_handles_missing_optional_fields(self) -> None:
-        dto = SimpleNamespace(
-            id="job-2",
-            type=None,
-            timestamp=None,
-            description=None,
-        )
-        result = job_from_dto(dto)
-        assert result is not None
-        assert result.id == "job-2"
-        assert result.type == ""
-        assert result.timestamp is None
-        assert result.description == ""
-
 
 class TestJobsFromDto:
-    """Tests for jobs_from_dto function."""
-
     def test_maps_list(self) -> None:
-        dtos = [
-            SimpleNamespace(
-                id="j1", type="SYNC", timestamp=None, description="Sync",
-            ),
-            SimpleNamespace(
-                id="j2", type="EXPORT", timestamp=None, description="Export",
-            ),
-        ]
-        result = jobs_from_dto(dtos)
-        assert len(result) == 2
-        assert result[0].id == "j1"
-        assert result[1].id == "j2"
+        dtos = [TgvalidatordJob.from_dict({"name": "j1"}), TgvalidatordJob.from_dict({"name": "j2"})]
+        assert [j.name for j in jobs_from_dto(dtos)] == ["j1", "j2"]
 
     def test_returns_empty_for_none(self) -> None:
         assert jobs_from_dto(None) == []
 
     def test_filters_none_dtos(self) -> None:
-        dtos = [
-            None,
-            SimpleNamespace(id="j1", type="SYNC", timestamp=None, description=""),
-        ]
-        result = jobs_from_dto(dtos)
-        assert len(result) == 1
+        assert len(jobs_from_dto([None, TgvalidatordJob.from_dict({"name": "j1"})])) == 1

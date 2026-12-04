@@ -2,6 +2,20 @@
 
 This monorepo contains SDKs for the **Taurus-PROTECT API**, a cryptocurrency custody and transaction management platform.
 
+## Taurus-PROTECT compatibility
+
+SDK 1.0.0 and 1.1.0 call the same API endpoints, so they work with the same platform versions.
+
+| Taurus-PROTECT | SDK 1.0.0 | SDK 1.1.0 |
+|---|---|---|
+| 3.56, 3.58 | Full | Full |
+| 3.48 to 3.54 | Partial: 4 to 7 methods unavailable (v2 price and asset queries, Earn rewards, …) | Same |
+| 3.38 to 3.46 | Partial: 30 to 45 methods unavailable (also Taurus-NETWORK lending and settlement, air-gap) | Same |
+
+Use Taurus-PROTECT **3.56 or newer** for the whole SDK. Based on the published API reference of
+each version; which methods need which version, and the limits of the check, are in
+[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+
 ## Documentation
 
 ### Common Documentation
@@ -16,6 +30,7 @@ For concepts shared across all SDKs, see [docs/](docs/):
 | [Business Rules](docs/BUSINESS_RULES.md) | Business rules, change approval system, entity scopes |
 | [Postman Integration](docs/POSTMAN_INTEGRATION.md) | Postman collections — Bearer and HMAC auth, request signing setup |
 | [SDK Alignment Report](docs/SDK_ALIGNMENT_REPORT.md) | Cross-SDK alignment report (services, security, models, documentation) |
+| [Taurus-PROTECT Compatibility](docs/COMPATIBILITY.md) | Which Taurus-PROTECT versions SDK 1.0 and 1.1 work with, and what needs which version |
 
 ### SDK-Specific Documentation
 
@@ -76,7 +91,7 @@ cd taurus-protect-sdk-java
 
 ## Go SDK
 
-**Requirements:** Go 1.24+ (runtime), Java 11+ (code generation), protoc + protoc-gen-go (protobuf)
+**Requirements:** Go 1.26.11+ (runtime), Java 11+ (code generation), protoc + protoc-gen-go (protobuf)
 
 ```bash
 cd taurus-protect-sdk-go
@@ -88,12 +103,13 @@ cd taurus-protect-sdk-go
 - [SDK Overview](taurus-protect-sdk-go/docs/SDK_OVERVIEW.md) - Architecture, packages, code generation
 - [Services Reference](taurus-protect-sdk-go/docs/SERVICES.md) - Complete API reference
 - [Usage Examples](taurus-protect-sdk-go/docs/USAGE_EXAMPLES.md) - Code examples
+- [Migrating from 1.0 to 1.1](taurus-protect-sdk-go/docs/MIGRATION_1.1.md) - What changes for code written against 1.0, with a summary table
 
 ---
 
 ## Python SDK
 
-**Requirements:** Python 3.9+ (runtime), Java 11+ (code generation), protoc (protobuf)
+**Requirements:** Python 3.11+ (runtime), Java 11+ (code generation), protoc (protobuf)
 
 ```bash
 cd taurus-protect-sdk-python
@@ -110,7 +126,7 @@ cd taurus-protect-sdk-python
 
 ## TypeScript SDK
 
-**Requirements:** Node.js 18+ (runtime), npm 9+ (package manager), Java 11+ (code generation)
+**Requirements:** Node.js 22+ (runtime), npm 9+ (package manager), Java 11+ (code generation)
 
 ```bash
 cd taurus-protect-sdk-typescript
@@ -129,7 +145,7 @@ cd taurus-protect-sdk-typescript
 
 | Aspect | Java | Go | Python | TypeScript |
 |--------|------|-----|--------|------------|
-| **Language Version** | Java 8+ | Go 1.24+ | Python 3.9+ | Node.js 18+ |
+| **Language Version** | Java 8+ | Go 1.26.11+ | Python 3.11+ | Node.js 22+ |
 | **Build Tool** | Maven | `go` tool | pip/setuptools | npm |
 | **HTTP Client** | OkHttp | Standard `net/http` | urllib3 | fetch API |
 | **DTO Mapping** | MapStruct (compile-time) | Manual functions | Manual functions + Pydantic models | Manual functions |

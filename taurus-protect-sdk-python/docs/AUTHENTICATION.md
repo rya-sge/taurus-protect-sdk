@@ -236,7 +236,7 @@ with open("approval_key.pem", "rb") as f:
 
 with ProtectClient.create(host, credentials) as client:
     # Get requests pending approval
-    requests, _ = client.requests.get_for_approval(limit=10)
+    requests = client.requests.get_for_approval(page_size=10).requests
 
     if requests:
         # Approve with ECDSA signature

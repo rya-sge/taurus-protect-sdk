@@ -100,8 +100,11 @@ type ListWalletsOptions struct {
 	Limit int64
 	// Offset is the number of wallets to skip; continue with Pagination.NextOffset.
 	Offset int64
-	// Currency filters by currency symbol.
+	// Currency filters by one currency symbol. Ignored when Currencies is set.
 	Currency string
+	// Currencies filters by several currency symbols in one search (validatord accepts up to
+	// 10); it takes precedence over Currency, as in the TypeScript SDK.
+	Currencies []string
 	// Query is a partial, case-insensitive match across currency, customer id,
 	// blockchain, name, container, account path and comment.
 	Query string

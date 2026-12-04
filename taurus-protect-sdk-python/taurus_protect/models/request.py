@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from taurus_protect.errors import UnverifiedMetadataError
 from taurus_protect.models.currency import Currency
+from taurus_protect.models.pagination import CursorPage
 
 
 class RequestStatus(str, Enum):
@@ -121,6 +122,7 @@ class RequestTrail(BaseModel):
     action: Optional[str] = Field(default=None, description="Action taken")
     user_id: Optional[str] = Field(default=None, description="User who took action")
     comment: Optional[str] = Field(default=None, description="Optional comment")
+    request_status: Optional[str] = Field(default=None, description="Request status after this step")
 
     model_config = {"frozen": True}
 
@@ -314,6 +316,10 @@ class SignedRequest(BaseModel):
     update_date: Optional[datetime] = None
     broadcast_date: Optional[datetime] = None
     confirmation_date: Optional[datetime] = None
+    attributes: List[Attribute] = Field(
+        default_factory=list,
+        description="Custom attributes, e.g. the on-chain hash as 'transaction_hash' (Canton, ICP)",
+    )
 
     model_config = ConfigDict(frozen=True)
 
@@ -375,3 +381,33 @@ class CreateExternalTransferRequest(BaseModel):
     external_request_id: Optional[str] = Field(default=None, description="External request ID")
     fee_level: Optional[str] = Field(default=None, description="Fee level (low, medium, high)")
     memo: Optional[str] = Field(default=None, description="Optional memo/destination tag")
+
+
+class ExcludedRequest(BaseModel):
+    """A request a list dropped because its metadata failed verification, and why.
+
+    Same ``{id, reason}`` shape as the whitelist exclusions, in all four SDKs.
+    """
+
+    id: Optional[str] = Field(default=None, description="Request ID, or None when the row carried none")
+    reason: str = Field(description="Why verification failed; a hash mismatch names both hashes")
+
+    model_config = {"frozen": True}
+
+
+class RequestListResult(BaseModel):
+    """One page of requests.
+
+    A row whose metadata fails verification is excluded and REPORTED in
+    ``excluded_unverified``, not only logged: a caller cannot read the SDK's logger, and a
+    shortened page must never pass for a complete one. Rows returned with none surviving
+    raise ``IntegrityError`` instead of returning an empty page.
+    """
+
+    requests: List[Request] = Field(default_factory=list, description="Verified requests in this page")
+    pagination: CursorPage = Field(description="Continue with cursor=pagination.next_cursor while has_more")
+    excluded_unverified: List[ExcludedRequest] = Field(
+        default_factory=list, description="Rows dropped from requests, with the reason"
+    )
+
+    model_config = {"frozen": True}

@@ -19,21 +19,25 @@ A TypeScript SDK for interacting with the Taurus-PROTECT API, providing secure c
 
 ### Prerequisites
 
-- Node.js 18.0.0 or higher
+- Node.js 22.0.0 or higher
 - npm or yarn package manager
 
 ### Installation
 
-Install the SDK using npm:
+The SDK is not yet published on npm, so `npm install @taurushq/protect-sdk` does not work.
+Build it from source:
 
 ```bash
-npm install @taurushq/protect-sdk
+git clone https://github.com/taurushq-io/taurus-protect-sdk.git
+cd taurus-protect-sdk/taurus-protect-sdk-typescript
+npm install
+npm run build
 ```
 
-Or using yarn:
+Then, from your project, install the built package by its path:
 
 ```bash
-yarn add @taurushq/protect-sdk
+npm install /path/to/taurus-protect-sdk/taurus-protect-sdk-typescript
 ```
 
 ### Client Initialization
@@ -109,28 +113,20 @@ These services provide domain models, validation, and simplified interfaces.
 
 ### Low-Level API Access
 
-Each generated OpenAPI API is also reachable directly (`client.walletsApi`,
-`client.addressesApi`, …) for endpoints the high-level services do not wrap yet.
+Only the generated APIs that no service wraps are reachable directly: `authenticationApi`,
+`authenticationHMACApi`, `authenticationOIDCApi`, `authenticationSAMLApi`, `scimApi`,
+`stewardApi`, and the chain-specific request APIs (`requestsADAApi`, `requestsALGOApi`,
+`requestsContractsApi`, `requestsCosmosApi`, `requestsDOTApi`, `requestsFTMApi`,
+`requestsHederaApi`, `requestsICPApi`, `requestsMinaApi`, `requestsNEARApi`,
+`requestsSOLApi`, `requestsXLMApi`, `requestsXTZApi`). They return the generated DTOs as
+received.
 
-Prefer the high-level services: they map DTOs to domain models and, on the security paths,
-verify signatures. The raw APIs do neither.
-
-`client.governanceRulesApi` is deliberately **not** exposed. Governance rules are the
-tenant's security policy: the raw API returns an unverified DTO on read and accepts an
-arbitrary base64 blob on write, which would make client-side verification opt-out in this
-SDK alone. Use `client.governanceRules`.
-
-### TaurusNetwork APIs (5 APIs)
-
-TaurusNetwork provides low-level API access for Taurus Network operations. Use these APIs directly for full control over the API calls.
-
-| API | Access | Purpose |
-|-----|--------|---------|
-| `TaurusNetworkParticipantApi` | `client.taurusNetwork.participantApi` | Participant management |
-| `TaurusNetworkPledgeApi` | `client.taurusNetwork.pledgeApi` | Pledge lifecycle operations |
-| `TaurusNetworkLendingApi` | `client.taurusNetwork.lendingApi` | Lending offers and agreements |
-| `TaurusNetworkSettlementApi` | `client.taurusNetwork.settlementApi` | Settlement operations |
-| `TaurusNetworkSharedAddressAssetApi` | `client.taurusNetwork.sharedAddressAssetApi` | Address and asset sharing |
+Every other generated API is private (removed from the public surface in 1.1.0). Each one
+has a service beside it that maps the DTOs and, on the security paths, verifies signatures;
+a raw call would skip both. For example, the raw governance API returns an unverified rules
+container and the raw address-whitelisting API an unverified destination. Use the services
+above; the Taurus-NETWORK ones are `client.taurusNetwork.participants`, `.pledges`,
+`.lending`, `.settlements` and `.sharing`.
 
 See [Services Reference](docs/SERVICES.md) for complete API documentation.
 
@@ -207,27 +203,23 @@ if (requests.length > 0) {
 
 ```typescript
 // Get all participants
-const participantsResponse = await client.taurusNetwork.participantApi.getAllParticipants();
-const participants = participantsResponse.result?.participants ?? [];
+const participants = await client.taurusNetwork.participants.list();
 for (const p of participants) {
   console.log(`Participant: ${p.name}`);
 }
 
 // Get my participant info
-const myParticipantResponse = await client.taurusNetwork.participantApi.getMyParticipant();
-const me = myParticipantResponse.result;
-console.log(`My participant: ${me?.participant?.name}`);
+const me = await client.taurusNetwork.participants.getMyParticipant();
+console.log(`My participant: ${me.participant?.name}`);
 
 // List pledges
-const pledgesResponse = await client.taurusNetwork.pledgeApi.getAllPledges();
-const pledges = pledgesResponse.result?.pledges ?? [];
+const { pledges } = await client.taurusNetwork.pledges.list();
 for (const pledge of pledges) {
   console.log(`Pledge ${pledge.id}: ${pledge.status}`);
 }
 
-// List shared address assets
-const sharedResponse = await client.taurusNetwork.sharedAddressAssetApi.getAllSharedAddressAssets();
-const sharedAssets = sharedResponse.result?.sharedAddressAssets ?? [];
+// List shared addresses
+const { sharedAddresses } = await client.taurusNetwork.sharing.listSharedAddresses();
 ```
 
 ### Error Handling
@@ -317,18 +309,14 @@ export PROTECT_API_SECRET="your-hex-encoded-secret"
 
 ## Low-Level API Access
 
-In addition to the high-level services, the SDK provides direct access to 61 OpenAPI-generated APIs:
+Only the 19 generated APIs that no service wraps stay reachable (see "Low-Level API Access"
+above for the list). Each returns the generated DTOs as received:
 
 ```typescript
-// Direct API access for advanced use cases
-const response = await client.walletsApi.walletServiceGetWalletsV2();
-const addresses = await client.addressesApi.addressServiceGetAddresses();
-
-// TaurusNetwork APIs
-const participants = await client.taurusNetwork.participantApi.getAllParticipants();
-const pledges = await client.taurusNetwork.pledgeApi.getAllPledges();
+// Endpoints no service wraps: authentication, SCIM, Steward, chain-specific requests
+const config = await client.scimApi.scimServiceGetScimServiceProviderConfig();
 ```
 
 ## License
 
-This code is copyright (c) 2025 Taurus SA. It is released under the [MIT license](./LICENSE).
+This code is copyright (c) 2025 Taurus SA. It is released under the [MIT license](../LICENSE).

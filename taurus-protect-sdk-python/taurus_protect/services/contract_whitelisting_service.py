@@ -58,9 +58,7 @@ class ContractWhitelistingService(BaseService):
             reply = self._api.whitelist_service_create_whitelisted_contract(body=body)
             return int(reply.result) if reply.result else 0
         except Exception as e:
-            if isinstance(e, ApiException):
-                raise self._handle_error(e)
-            raise
+            raise self._handle_error(e) from e
 
     def approve_whitelisted_contracts(
         self,
@@ -105,9 +103,7 @@ class ContractWhitelistingService(BaseService):
 
             self._api.whitelist_service_approve_whitelisted_contract(body=body)
         except Exception as e:
-            if isinstance(e, ApiException):
-                raise self._handle_error(e)
-            raise
+            raise self._handle_error(e) from e
 
     def create_attribute(
         self,
@@ -152,9 +148,7 @@ class ContractWhitelistingService(BaseService):
                 body=body,
             )
         except Exception as e:
-            if isinstance(e, ApiException):
-                raise self._handle_error(e)
-            raise
+            raise self._handle_error(e) from e
 
     def get_attribute(
         self,
@@ -188,10 +182,7 @@ class ContractWhitelistingService(BaseService):
                 return None
             return getattr(result, "value", None)
         except Exception as e:
-            if "ApiException" in type(e).__name__:
-                # Check for 404 not found
-                status = getattr(e, "status", 500)
-                if status == 404:
-                    return None
-                raise self._handle_error(e)
-            raise
+            # A missing attribute is an answer, not an error.
+            if isinstance(e, ApiException) and e.status == 404:
+                return None
+            raise self._handle_error(e) from e

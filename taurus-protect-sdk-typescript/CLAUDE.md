@@ -11,7 +11,7 @@
 ./build.sh           # Default: build + unit tests
 ./build.sh unit      # Unit tests only
 ./build.sh build     # Build only
-./build.sh lint      # ESLint; config is .eslintrc.json (added — it was missing, so lint used to abort)
+./build.sh lint      # ESLint 10; config is eslint.config.mjs (flat config)
 ./build.sh generate  # OpenAPI + protobuf code generation
 ./build.sh clean     # Clean artifacts
 ```
@@ -30,14 +30,14 @@ failing test named. Compare the `Tests:` total against the last known-good numbe
 (Making `superAdminKeysPem` required passed `tsc` and
 broke `tests/unit/credentials.test.ts` exactly this way.)
 
-**ESLint config used to be absent.** `package.json` declares `eslint`, `@typescript-eslint/*`,
-`eslint-config-prettier`, `eslint-plugin-prettier` and a `"lint": "eslint src --ext .ts"` script, but no
-config file existed, so lint aborted with "couldn't find a configuration file" — i.e. the gate was red,
-not passing. `.eslintrc.json` now holds `eslint:recommended` + `plugin:@typescript-eslint/recommended`
-with `src/internal/**` ignored; the whole SDK reports **0** findings. The declared prettier integration is
-deliberately **not** enabled (it would surface formatting findings across the codebase) — enabling it is a
-team decision. Note ESLint resolves `parser`/`plugins` relative to the **config file's** directory, so a
-config outside the package cannot load them even with `--resolve-plugins-relative-to`.
+**ESLint 10, flat config.** The lint gate was once dead (deps and a `lint` script, no config file);
+then ESLint 8 with `.eslintrc.json`; since 2026-12-02 ESLint 10 with `eslint.config.mjs`: `@eslint/js`
+recommended + `typescript-eslint` recommended, `src/internal/**` ignored, **0** findings. ESLint 10 reads
+no `.eslintrc.*` and rejects `--ext`, so `lint` is plain `eslint src`. The move surfaced 6
+`preserve-caught-error` findings (a `catch` rethrowing without `{ cause }`) — fixed, keep attaching the
+cause — and a disable comment still naming typescript-eslint v6's `no-var-requires` (now
+`no-require-imports`). ESLint 10 needs Node ^22.13 (dev only; the SDK's `engines` stays >=22.0.0). The
+declared prettier integration is deliberately **not** enabled — enabling it is a team decision.
 
 ## Architecture
 
@@ -59,25 +59,29 @@ config outside the package cannot load them even with `--resolve-plugins-relativ
 ### Key Patterns
 
 - Factory pattern: `ProtectClient.create(config)`
-- Lazy initialization of API instances and services via getters
+- Lazy initialization: services via getters, generated APIs via the private `raw(ApiClass)` map
 - Error hierarchy: APIError (base), ValidationError, AuthenticationError, IntegrityError
 - BaseService pattern with `execute()` for error handling
 - Internal errors throw `ServerError` (not generic `Error`) for `instanceof APIError` catching
 
-### Available APIs (63 total)
+### Raw API accessors: only for endpoints no service wraps (19 public of 63)
 
-**Core**: `walletsApi`, `addressesApi`, `requestsApi`, `transactionsApi`, `balancesApi`, `currenciesApi`
-(61 are public accessors — `governanceRulesApi` and `addressWhitelistingApi` are deliberately private; see below)
+**Public**: `authenticationApi`, `authenticationHMACApi`, `authenticationOIDCApi`,
+`authenticationSAMLApi`, `scimApi`, `stewardApi`, and the chain-specific request APIs
+`requestsADAApi`, `requestsALGOApi`, `requestsContractsApi`, `requestsCosmosApi`, `requestsDOTApi`,
+`requestsFTMApi`, `requestsHederaApi`, `requestsICPApi`, `requestsMinaApi`, `requestsNEARApi`,
+`requestsSOLApi`, `requestsXLMApi`, `requestsXTZApi`. No service wraps any of them, so there is no
+verified path beside them to bypass.
 
-**Blockchain Requests**: `requestsADAApi`, `requestsALGOApi`, `requestsContractsApi`, `requestsCosmosApi`, `requestsDOTApi`, `requestsFTMApi`, `requestsHederaApi`, `requestsICPApi`, `requestsMinaApi`, `requestsNEARApi`, `requestsSOLApi`, `requestsXLMApi`, `requestsXTZApi`
-
-**Advanced**: `airGapApi`, `stakingApi`, `contractWhitelistingApi`, `businessRulesApi`, `reservationsApi`, `multiFactorSignatureApi`
-
-**Administrative**: `usersApi`, `groupsApi`, `restrictedVisibilityGroupsApi`, `configApi`, `webhooksApi`, `webhookCallsApi`, `tagsApi`
-
-**Specialized**: `assetsApi`, `assetV2Api`, `earnApi`, `actionsApi`, `blockchainApi`, `exchangeApi`, `fiatApi`, `feePayersApi`, `healthApi`, `jobsApi`, `scoresApi`, `statisticsApi`, `tokenMetadataApi`, `userDeviceApi`
-
-**Taurus Network**: `client.taurusNetwork.{lendingApi, participantApi, pledgeApi, settlementApi, sharedAddressAssetApi}`
+**Private**: every other generated API (37 on `ProtectClient`, 5 on `TaurusNetworkNamespace`),
+reached only through the private `raw(ApiClass)` accessor of each class, backed by one map that
+`close()` clears. Removed from the public surface 2026-12-02 (1.1.0): each has a service beside it,
+and a raw call skipped the DTO mapping and, on the security paths, the verification — the shape of
+the `governanceRulesApi` and `addressWhitelistingApi` holes, which were sealed first. A new
+generated API that a service wraps goes through `this.raw(XApi)`; **do not add a public getter
+for it.** `tests/unit/client/protect-client.test.ts` fails if any `*Api` member other than the 19
+appears on either class's prototype ("exposes no other *Api member …"), and checks each sealed
+name is absent with `in`. Removed, not made `private`: `private` is erased at runtime.
 
 ### High-Level Service Accessors (44 services: 39 core + 5 TaurusNetwork)
 
@@ -158,7 +162,7 @@ across SDKs.
 mandatory-keys invariant is enforced at compile time as in the other three SDKs. Don't add `?` or `?? []`
 defaults back — an empty key set must not be representable downstream.
 
-**The rules cache fetches through `governanceRules`, NOT `governanceApi()`.**
+**The rules cache fetches through `governanceRules`, NOT `raw(GovernanceRulesApi)`.**
 `ProtectClient.getRulesCache()` used to call the generated `ruleServiceGetRules` and
 `rulesContainerFromBase64` directly, so the container was decoded **unverified** and
 `rulesSignatures` was discarded — `AddressService` then verified addresses against an
@@ -177,20 +181,19 @@ the raw API's `whitelistServiceGetWhitelistedAddress` and its list siblings retu
 unverified envelope straight off the wire, so a caller reaching it got attacker-controllable
 `address`/`label`/`memo` with no signature check — a complete bypass of the one verified reader,
 in this SDK alone (Go hides its generated client under `internal/`, Python under `_internal`,
-Java never exposes it). It is now the private `rawAddressWhitelistingApi()`. **The rename is
-load-bearing**: TypeScript `private` is erased at runtime, so keeping the old name would leave
-`"addressWhitelistingApi" in client` true and make the reachability test vacuous — the same
-reason `governanceRulesApi` became `governanceApi`. Guarded by "whitelisted-address low-level
-API is not publicly reachable" in `tests/unit/client/protect-client.test.ts`; the api-getter
-count there is now **56** (with `assetV2Api` and `earnApi`), and `apiGetters` omits both.
+Java never exposes it). The client reaches it through the private `raw(AddressWhitelistingApi)`.
+**No public name may remain**: TypeScript `private` is erased at runtime, so a `private` getter
+under the old name would leave `"addressWhitelistingApi" in client` true and make the reachability
+test vacuous. Guarded by "whitelisted-address low-level API is not publicly reachable" in
+`tests/unit/client/protect-client.test.ts`.
 
-**`governanceRulesApi` is NOT public — do not re-add it.** It is now the private
-`governanceApi()`. The raw API's `ruleServiceGetRules` returns an unverified DTO and
+**`governanceRulesApi` is NOT public — do not re-add it.** The client reaches it through the
+private `raw(GovernanceRulesApi)`. The raw API's `ruleServiceGetRules` returns an unverified DTO and
 `ruleServiceUpdateRulesProposal` accepts an arbitrary base64 blob, so exposing it made client-side
 verification opt-out in this SDK alone (Go's generated client is unreachable under `internal/`).
 Guarded by "governance low-level API is not publicly reachable" in
-`tests/unit/client/protect-client.test.ts`. That file also asserts the api-getter **count** (now 56,
-with `apiGetters` omitting governance AND address-whitelisting) — update both if the surface changes.
+`tests/unit/client/protect-client.test.ts`, beside the structural test that allows only the 19
+unwrapped raw accessors.
 
 **`close()` must empty `authMiddleware`.** The api secret is captured inside the auth-middleware
 closure and JavaScript cannot zero a captured string, so the only thing that helps is making it
@@ -339,7 +342,7 @@ file. Caught a real one 2026-09-07 (`extended-services.test.ts` still calling a 
 
 ### Integration Test Guidelines
 
-- Use high-level services (`client.addresses`) not raw APIs (`client.addressesApi`)
+- Use the high-level services (`client.addresses`); the raw APIs they wrap are not public
 - Add timeouts: 30s for address list, 60s for pagination
 - `Address.id` is `number` (not `string` like `TgvalidatordAddress.id`)
 
@@ -356,7 +359,7 @@ file. Caught a real one 2026-09-07 (`extended-services.test.ts` still calling a 
 
 ```typescript
 try {
-  const wallets = await client.walletsApi.walletServiceGetWalletsV2();
+  const wallets = await client.wallets.list();
 } catch (error) {
   if (error instanceof IntegrityError) { /* security issue */ }
   else if (error instanceof APIError && error.isRetryable()) { /* retry */ }
@@ -423,9 +426,10 @@ TypeScript-specific:
   `catch (e) { if (e instanceof …) }` funnel, and the decoder is reachable from any governance
   response through the signature-verification decode and the memo key, not only the capped
   container decode. Go/Python/Java validate without a quantified-group regex and were never
-  affected. The accepted SET is unchanged, which is the property that matters — it is cross-SDK
-  gated. `tests/unit/helpers/strict-base64.test.ts` asserts the accept/reject table (22 cases pass
-  both ways, which is what proved the rewrite behaviour-preserving) plus two multi-MB cases.
+  affected. The rewrite kept the accepted SET, proven by the 22-case table that test held then.
+  Since 2026-12-02 `tests/unit/helpers/strict-base64.test.ts` asserts the shared
+  `scripts/resources/strict-base64-vectors.json` instead (Go's rule: only CR/LF stripped, so
+  spaces and tabs are now rejected), plus the two multi-MB cases, which stay TypeScript-only.
 - **The approval witness classes live in `src/models/whitelisted-address.ts`, not the service file.**
   `WhitelistedAddressApproval` / `WhitelistedAssetApproval` hold a true-private `#pinned`
   `ReadonlyMap` — the closest TS comes to Go's unexported field, and unlike `private` it survives at
@@ -570,7 +574,18 @@ Use nullish coalescing for optional fields: `body: { comment: request.comment ??
 2. **Mapper** (`src/mappers/{entity}.ts`) — use `safeString`, `safeInt`, `safeBool`, `safeDate`, `safeMap`
 3. **Service** (`src/services/{entity}-service.ts`) — extend `BaseService`, use `this.execute()`
 4. **Barrel exports** — models in `models/index.ts`, service class in `services/index.ts`
-5. **Client** (`src/client.ts`) — import, private field, lazy getter, cleanup in `close()`
+5. **Client** (`src/client.ts`) — import, a private service field, a lazy getter that builds the service from `this.raw(XApi)`, and the field's cleanup in `close()` (the API map is cleared there already)
+
+### Row mappers read through the generated row type, never a `Record`
+
+`const d = dto as Record<string, unknown>` compiled any name, so mappers read guessed fallbacks
+(`d.isDisabled ?? d.is_disabled ?? d.disabled`) the wire never sends, and the model fields stayed
+`undefined` for good: `Currency.isDisabled` read as "not disabled", and `User`/`Group.updatedAt`
+were always empty because the wire field is `updateDate`. The currency, webhook, user/group/tag and
+audit mappers now cast to the generated type (`dto as TgvalidatordCurrency`), keeping the exported
+`(dto: unknown)` signature their callers use. Do the same in any mapper you touch, and type test
+fixtures as the generated row (or build them with its `FromJSON`), or a test can feed a field the
+wire does not have — every one of the old tests did. Other mappers still use the `Record` cast.
 
 ### OpenAPI Trail Types
 

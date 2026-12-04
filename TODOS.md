@@ -4,6 +4,56 @@ Deferred work from the 2026-09-03 cross-SDK alignment pass (see
 [`docs/SDK_ALIGNMENT_REPORT.md`](docs/SDK_ALIGNMENT_REPORT.md)). Each entry carries enough
 context to pick up cold.
 
+## Release 1.1.0 summary
+
+What was wrong in 1.0.0 (commit `1bbce52`) and how 1.1.0 fixes it, then what is still open.
+[`CHANGELOG.md`](CHANGELOG.md) has the full detail; this is the overview. Every open item is
+an entry below.
+
+### Fixed in 1.1.0
+
+| SDK | Problem in 1.0.0 | Fix in 1.1.0 |
+|---|---|---|
+| All four | When the verified re-read behind the asset-holders list or a whitelisted-address approval returned an id twice, the last copy was used (TypeScript excluded it from the holders list only) | The id is excluded with "row <id> was returned more than once", and an approval refuses to sign it; one helper per SDK in the shared by-id readers; `asset-holder-vectors.json` |
+| All four | A request list whose rows all failed verification returned an empty page; Java, Python and TypeScript only logged the rows they dropped | All-dropped page raises the integrity error; exclusions returned as `{id, reason}` on the result, built in one seam per SDK; `request-list-exclusion-vectors.json` |
+| Java, Python, TypeScript | Governance base64 decoded leniently (Java accepted unpadded input; all three skipped spaces and tabs), so the SDKs could read one string differently | Strict decoding by Go's rule (padding required, only CR/LF stripped); `strict-base64-vectors.json` |
+| Java, Python | Encoding a rules container could weaken a whitelisting rule before signing: Java encoded an empty `raw` source as "match any", Python dropped the payload of an unknown source type | Java ignores an empty `raw`; both refuse a typed source of an unknown type; two vectors in `governance-lossless-vectors.json` |
+| Go | Built with Go 1.24: `govulncheck` found 25 reachable standard-library vulnerabilities | Requires Go 1.26.11; `./build.sh vuln` runs `govulncheck` and fails on a reachable one |
+| Go | Ten single reads returned `(nil, nil)` on an empty reply, fifteen an untyped "not found" | A typed 404 `*APIError` (`errors.Is(err, protect.ErrNotFound)`) |
+| Go, TypeScript | Listing addresses right after creating one failed the page (an address still being generated has no string yet) | Each row goes through the single-address check: an empty address passes, a non-empty one needs a verifying HSM signature |
+| TypeScript | Deep imports and 42 raw generated-API getters returned data nothing had verified | `exports` map exposes the root only; the getters a service wraps are removed |
+| Java | `getOpenApiClient()` gave access to the generated client, skipping every verification | Removed |
+| Python | ~180 service methods each listed which errors to pass through; some missed `IntegrityError` and others, and any SDK defect came back as a retryable `ServerError(500)` | One pass-through list in `_handle_error`; only HTTP and transport failures are mapped |
+| Python | Many mappers read names the API never sends: fees, transactions, trails, audits, balance history, NFT and Taurus-NETWORK models were empty; `fee_payers.get` always raised | Mappers read the generated types; models rebuilt to the wire shape; `test_mapper_wire_names.py` fails on a new invented name |
+| Python | The five pledge writes raised a retryable 500 after every successful call (a retry wrote twice); three creates returned `""` | They read what the replies carry and return the server's ids |
+| TypeScript | Model fields the server never sends were always `undefined` (`Currency.isDisabled` read "not disabled" for a disabled currency) | Removed; mappers read rows through the generated types |
+| All four | Unsupported runtimes: Go 1.24, Python 3.9, Node.js 18 | Go 1.26.11, Python 3.11, Node.js 22 |
+| CI | No CI; Java's build failed from a fresh Maven repository (`maven-source-plugin` unpinned) | One workflow per SDK; plugin pinned to 3.4.0; Maven cache against HTTP 429; Java gates run on JDK 21, since PMD 7.0.0 cannot read JDK 25 classes |
+
+### Still open after 1.1.0
+
+| Entry | Who can close it | Blocked on |
+|---|---|---|
+| A uniformly stale rules container is undetectable | validatord | A ruleset identity on `GetRules` and the whitelist replies |
+| TPV1's canonical string is not injective (TPV2) | validatord, then all four SDKs | A versioned canonicalisation |
+| TaurusNetwork `ProofOfOwnership` is never verified | validatord, then SDKs | Where the signing key comes from |
+| Trust anchors for ProofOfReserve and SharedAddress | validatord, then SDKs | Caller-chosen challenges; key provenance |
+| validatord: the approval queue ignores `externalRequestIDs` | validatord | A tg-validatord change |
+| Asset holders are matched on the exact address string | SDKs | validatord opening the endpoint beyond Canton |
+| Rules-container cache is shared across callers under a bearer token provider | SDKs | Confirming whether `GetRules` is role-gated |
+| Stale shared swagger | SDKs (codegen) | Regenerating all four together, or recording that the spec leads them |
+| Codegen is not byte-reproducible | Tooling | Nothing |
+| Java: unforgeable witness for verified envelopes | Java | Extracting the verifiers (next row) |
+| Extract Java's whitelist verification into verifier classes | Java | Nothing |
+| Java's TaurusNetwork services are thinner than the peers | Java | Nothing |
+| Revisit address/asset verifier duplication | All four | Nothing (an evaluation) |
+| Promote the rich-container fixture to a shared vector | All four | Nothing |
+| GetAddresses attribute filters and NFT selector | All four | Nothing |
+| Adopt the whitelisted-address export endpoint | All four | Nothing |
+| Paged operations missing from some SDKs | Some SDKs | Nothing |
+| Paged operations no SDK wraps | All four | A caller that needs one |
+| Revive or retire the Python lint gate | Python | A decision |
+
 ---
 
 ## Java: give the verified envelopes an unforgeable witness
@@ -32,95 +82,6 @@ only get a runtime assert.
 
 **Depends on:** the verifier extraction below — a witness type is only unforgeable if the
 verifier is the sole thing that can mint it, which needs it out of the services.
-
----
-
-## Seal Java's `ProtectClient.getOpenApiClient()` and TypeScript's deep imports
-
-**What:** Deprecate and then remove Java's public `getOpenApiClient()`, and add an
-`exports` map to the TypeScript `package.json`.
-
-**Why:** these are the two ways a caller reaches the generated client and skips every
-verifying service, and both are sanctioned by the current shape of the packages. Java's
-`ProtectClient.getOpenApiClient()` (`ProtectClient.java:374`) is public and its javadoc
-advertises *"allowing for raw API access"*, so any holder can call
-`new GovernanceRulesApi(client.getOpenApiClient()).ruleServiceGetRules()` and read the
-trust root unverified. TypeScript ships `dist/internal/openapi/` with no `exports` map, so
-`import ... from '@taurushq/protect-sdk/dist/internal/openapi/apis/GovernanceRulesApi'`
-resolves — which defeats the already-made decision to keep `governanceApi()` private
-(that getter is the one deliberately-private accessor among 61).
-
-**Context:** Go is unreachable by construction (`internal/openapi`, compiler-enforced) and
-Python's `_internal` is convention-only but not re-exported at the package root. The
-`exports` map is a few lines and breaks no legitimate consumer; Java's getter is a real
-API decision because removing it breaks anyone relying on documented raw access. Both were
-declared out of scope for the 2026-09-07 verification pass — the front door was hardened
-while these stayed open.
-
-**Depends on:** nothing for TypeScript. Java's needs a deprecation cycle.
-
----
-
-## `MultiFactorSignatureService.approve` takes an opaque caller signature
-
-**What:** Decide whether the MFA approval should re-read and sign like the request and
-whitelist paths now do, or stay a pass-through — and align the four SDKs either way.
-
-**Why:** `approveMultiFactorSignature(id, signature, comment)` forwards a caller-supplied
-signature string with only a non-empty check (Go `multi_factor_signature.go:71`, Java
-`MultiFactorSignatureService.java:120`, TS `multi-factor-signature-service.ts:155`). That
-is the same shape the deprecated `ApproveWhitelistedContract` had before the verified
-asset approval replaced it. It may well be correct — the trust model could be
-"signed externally, like air-gap" — but nothing in the code says so, and Python does not
-even have this method: it exposes `create_challenge` / `verify_challenge` instead
-(`multi_factor_signature_service.py:136`), so there is no cross-SDK shape to compare.
-
-**Context:** the 2026-09-07 signing-site sweep classified every ECDSA signing site as
-`verifies` or `signs-own-bytes` (`scripts/signing-sites/manifest.json`). MFA is not in
-that manifest because the SDK does not sign there — the caller does. That is exactly why
-it needs a decision rather than a patch: if the answer is "externally signed by design",
-say so in the javadoc and keep it; if not, it needs the re-read treatment.
-
-**Depends on:** a server-side answer on who is supposed to produce that signature.
-
-### 2026-09-10 update — the security scan filed this three times, and the blocker is now precise
-
-Scan findings **4284688** (Java, HIGH), **4284646** (TS, MED) and **4284645** (Go, MED) are all
-this entry. Left as documentation by decision, because the reply cannot be bound to an entity
-without a server change — but the *exact* blocker and the actionable client-side path are worth
-recording so the next reader does not re-derive them:
-
-- **`GetMultiFactorSignatureEntitiesInfoReply` carries only `{id, payloadToSign[], entityType}`.**
-  All three fields are required; there is **no entity id, singular or plural**, and
-  `payloadToSign` is a bare string array with no per-element id, hash or ordering marker. So the
-  reply cannot be joined back to the entities the caller asked about, and an integrator following
-  the documented flow signs opaque bytes chosen entirely by the server.
-- **`entityType` is a bare kind enum** (`REQUEST` / `WHITELISTED_ADDRESS` /
-  `WHITELISTED_CONTRACT`). Java's domain object `MultiFactorSignatureEntityType` has `id` and
-  `kind` fields, both of which MapStruct's `fromEntityTypeDTO(enum)` left null — the mapper test
-  only asserted non-null, so nothing caught it. **Fixed 2026-09-10**: the mapper method is
-  hand-written and populates `kind`; `id` stays null because the reply carries none, and that
-  absence is the blocker itself. The test now asserts the kind for every enum value and asserts
-  `id` is null *with the reason*, so nobody "fixes" it by inventing one. The kind matters
-  because it is what tells a caller which verifying reader to check the payload against.
-- **The actionable path, for when the decision comes:** `create` DOES take `entityIDs`
-  (`TgvalidatordCreateMultiFactorSignaturesRequest{entityType, entityIDs}`, both required). So
-  carrying the create-time `(entityType, entityIDs)` through to approve — or taking them as
-  parameters — would let the SDK re-read those entities through the already-verifying reader for
-  that type and require each `payloadToSign` element to equal a locally recomputed, verified
-  metadata hash. That is a client-side fix and needs no wire change; it just needs someone to
-  decide it is the intended model.
-- **`REQUESTMOBILEAPPSIGNER` / `WHITELISTEDADDRESSMOBILEAPPSIGNER` are governance `Role` values**
-  (`request_reply.proto:3004-3005`), in the same enum as `REQUESTAPPROVER`. So the second-factor
-  signature is a governance-level approval keyed to a user public key — precisely the artefact a
-  compromised server cannot forge, which is what makes the substitution worth doing.
-- Python's half of this entry is now **out of date in the SDK's favour**: its
-  `create_challenge`/`verify_challenge` methods were not merely a different shape, they called
-  four generated operations that do not exist and could never run. Rewritten 2026-09-10 onto the
-  four real operations, so there IS now a cross-SDK shape to compare.
-
-Until the decision lands, all three SDKs state in the method docs that `payloadToSign` is
-unverified server data and that the caller must bind it to a verified entity before signing.
 
 ---
 
@@ -176,80 +137,6 @@ NOT this entry.
 
 **Depends on:** a validatord decision on adopting a versioned canonicalisation.
 
-## The single-Address seam is not literally single, and the three SDKs disagree
-
-**What:** `AddressService.verifiedAddress` is documented as the ONE construction seam for an
-`Address`, and in Java it is: `getAddress`, `getAddresses`, `createAddress` and
-`AssetService.getAssetAddresses` all route through `verifiedAddress` / `verifiedAddresses`. In
-**Go and TypeScript the two PAGE paths do not** — `ListAddresses` and
-`AssetService.GetAssetAddresses` call the batch `helper.VerifyAddressSignatures` instead.
-
-**Why it is not a hole, and why it still matters:** the batch verifier is *stricter* than the
-seam — it errors on an empty address string, where the seam returns it — so the security
-invariant ("never return a non-empty address that has not been verified") holds on all four
-paths in all three SDKs. What differs is the **asynchronous-creation case**: address creation is
-async (`status` is one of `created`/`creating`/`signed`/`observed`/`confirmed`), so a page can
-legitimately contain an address that has no address string yet. In Java that row comes back with
-its `status`; in Go and TypeScript **the whole page fails**.
-
-So a caller listing a wallet's addresses immediately after creating one gets a working list in
-Java and an `IntegrityError` in Go and TypeScript. That is a usability divergence on a read path,
-not a verification difference.
-
-**Decide which behaviour is wanted before aligning.** The seam's behaviour is the better one — an
-in-flight address should not deny access to the whole page, and the batch verifier's strictness
-buys nothing, since an empty address carries no destination to misuse. But changing it alters
-list semantics in two SDKs on a path no scan finding named, so it was left recorded rather than
-changed. **Do not "align" it by loosening the batch verifier alone** — route the page paths
-through the seam, so there is one rule rather than two that happen to agree.
-
-**Context:** surfaced 2026-09-10 while porting the T3 `createAddress` fix. Go's seam doc comment
-claimed all four paths went through it; that claim is corrected in place and now points here.
-
-**Depends on:** a decision on the async-list behaviour. No blocker otherwise.
-
----
-
-## No SDK tests its own strict base64 decoder
-
-**What:** the repo-root `CLAUDE.md` records "Base64 on any governance path is decoded STRICTLY"
-as a security property with a named implementation per SDK (Go `base64.StdEncoding`, Python
-`_strict_base64.py`, TypeScript `helpers/strict-base64.ts`, Java `helper/StrictBase64.java`).
-**Nothing pins it.** A grep of all four test trees for `strict_b64decode` / `StrictBase64` /
-`strictBase64Decode` returns nothing outside the TypeScript suite added 2026-09-10.
-
-**Why:** this is the primitive that decides what bytes a signature covers. A lenient decoder
-silently discards out-of-alphabet characters and absorbs the rest, so a container carrying
-embedded separators decodes to the genuine bytes **with attacker bytes appended** — and protobuf
-treats concatenation as merge, so appended bytes ADD entries to repeated fields like `users`.
-That is how an attacker-chosen HSM or `PRICEUPDATER` key reaches the trust root. Go was never
-exploitable by this route *only* because it happened to use the strict encoder. A property with
-no test, in four independent implementations, is the exact shape this repo keeps rediscovering by
-grep.
-
-**What it should be:** a shared accept/reject vector file — the accepted set (padding variants,
-line wrapping) and the rejected set (embedded separators, misplaced padding, non-multiple-of-four,
-non-ASCII) — loaded by all four suites, same pattern as `authorization-error-vectors.json`. It is
-pure input→outcome, so no key material is involved. The TypeScript test added in the 2026-09-10
-pass (`tests/unit/helpers/strict-base64.test.ts`) has the table to lift; it deliberately asserts
-the accept/reject SET rather than the implementation, which is what let a linear-scan rewrite be
-proven behaviour-preserving.
-
-**One live defect found while writing it, fixed in TypeScript only:** the well-formedness regex
-`/^(?:[A-Za-z0-9+/]{4})*.../` recurses per four-character group in V8, so a multi-megabyte input
-threw `RangeError: Maximum call stack size exceeded` out of the decoder instead of returning a
-decision. Measured: 1.6 MB passed in 27 ms, 5.6 MB threw. It failed **closed**, so it was
-availability rather than a verification bypass — but a `RangeError` escapes every
-`catch (e) { if (e instanceof ...) }` funnel in the SDK, and it was reachable from any governance
-response through the signature-verification decode and the memo key, only one of which sits
-behind a size cap. Replaced with a linear scan over the same accepted set. Go, Python and Java
-validate without a quantified-group regex and were never affected — TypeScript was the lone
-outlier, again.
-
-**Depends on:** nothing.
-
----
-
 ## TaurusNetwork `ProofOfOwnership` is never verified anywhere
 
 **What:** Determine whether `signedPayloadHash` / `signedPayloadAsString` on a shared
@@ -271,38 +158,6 @@ or a documentation one. Python's dead field is worth fixing either way.
 **Depends on:** the key-provenance answer.
 
 ---
-## 1. Seal TypeScript's remaining low-level `*Api` getters
-
-**What:** Make the ~60 generated `*Api` getters on `ProtectClient` non-public, or narrow
-them to the endpoints the high-level services genuinely do not wrap.
-
-**Why:** A raw `*Api` call skips the DTO mapping and, on the security paths, the signature
-verification the services perform. The governance getter was the acute case and is already
-sealed: `client.governanceRulesApi.ruleServiceGetRules()` returned an unverified DTO and
-`ruleServiceUpdateRulesProposal({rulesContainer})` accepted an arbitrary base64 blob, so
-client-side verification was opt-out in this SDK alone. The same shape applies, less
-sharply, to whitelist / request / change writes: `addressWhitelistingApi` and
-`requestsApi` can both bypass a verified path that exists right next to them.
-
-**Context:** Go makes this impossible by construction — its generated client lives under
-`internal/openapi`, which the compiler forbids external packages from importing. Java's
-`openapi` module is `provided` scope, so it is not transitively exposed. Python's is
-`taurus_protect/_internal/openapi` (convention only). TypeScript is the outlier.
-
-Start at `src/client.ts`: `governanceApi()` (formerly `get governanceRulesApi()`) is the
-pattern to copy — private method, `@internal`, with a comment saying why. The tests that
-enumerate getters are `tests/unit/client/protect-client.test.ts` (`apiGetters` array and
-the count assertion), plus `governance low-level API is not publicly reachable`, which is
-the assertion shape to reuse.
-
-Note this is a breaking change for any consumer using a raw API, and
-`taurus-protect-sdk-typescript/README.md` documents low-level access as a feature — that
-paragraph needs to change with it.
-
-**Depends on / blocked by:** Nothing. The governance seal (done) is the precedent.
-
----
-
 ## 2. Java's TaurusNetwork services are systematically thinner than the peers
 
 **What:** Implement the missing TaurusNetwork methods in Java.
@@ -337,7 +192,7 @@ behaviour into a shared vector gate.
 ## 3. Promote the rich-container fixture to a shared vector
 
 **What:** Move the hand-built "rich container" fixture out of the four round-trip suites
-into `scripts/resources/`, the way the nine lossless vectors now are, and assert its
+into `scripts/resources/`, the way the lossless vectors now are, and assert its
 encoded bytes are identical across SDKs.
 
 **Why:** It is the most complex container the suites build — users, groups, thresholds,
@@ -477,164 +332,6 @@ known-missing endpoints recorded in the root `CLAUDE.md`.
 
 ---
 
-## Confirm and fix Python per-signature PEM decoding
-
-**What:** Determine whether `whitelisted_address_verifier.py` re-decodes a user's PEM public
-key on every signature inside the group loop, and add a per-group key cache if so.
-
-**Why:** TypeScript already caches within a group (`whitelisted-address-verifier.ts:560`). PEM
-parsing per signature per group per OR-path multiplies with governance complexity, right next
-to the ECDSA verify.
-
-**Context:** Raised during the 2026-09-04 pass and left **unresolved rather than asserted** —
-the grep was inconclusive and the loop was not read. The signal that prompted it is the
-skipped-reason string `"failed to decode public key for user '…'"`, which implies decoding
-happens inside the loop.
-
-**Depends on:** nothing; a short check.
-
----
-
-## Integrity failures must not be retryable
-
-**What:** Stop mapping integrity/configuration failures onto retryable `ServerError(500)`.
-TypeScript: `WhitelistError` and `ConfigurationError` in `errors.ts:452` /
-`services/base.ts:99-101`. Python: `IntegrityError` in `errors.py:247`, reached through the
-catch-all funnels in `address_service.py`.
-
-**Why:** `isRetryable()` is the documented pattern for callers, and every SDK's docs tell them
-to branch on it. A suspected forgery presented as a transient server fault means a caller
-following the documentation retries it — and each retry is another chance for a different
-response to slip through. It also hides the finding: an integrity failure logged as a 500 does
-not look like an attack.
-
-**Context:** Found during the 2026-09-07 verification review and deliberately deferred: it is
-an error-taxonomy change touching every service in two SDKs, so it wants its own pass rather
-than riding along with security fixes. Go and Java already keep the types distinct
-(`model.IntegrityError` / `IntegrityException` never funnel into the API-error mapper). One
-funnel WAS fixed in passing: `asset_service.py`'s three `except` blocks, because the new
-per-address HSM verification made them reachable from a path that previously could not raise
-`IntegrityError` at all. Use that as the shape — widen the `isinstance` tuple so the typed
-error propagates instead of being re-wrapped.
-
-**Depends on:** nothing. Best done with the two items below, which are the same taxonomy.
-
-### 2026-09-10 update — the verifying paths are done in Python; the mechanical remainder is not
-
-The 2026-09-10 security scan filed this twice against Python (`address_service.py`,
-`request_service.py`) and once against TypeScript (`base.ts`). The decision taken was to fix
-**every funnel on a path that can raise `IntegrityError` today** and record the rest here.
-
-Done in Python (all 7 funnels widened per file unless noted, and the module-level import
-hoisted — see the landmine note below): `address_service.py` (7), `request_service.py` (11),
-`whitelisted_address_service.py` (4), `whitelisted_asset_service.py` (4),
-`governance_rule_service.py` (8), `asset_service.py` (4), `price_service.py` (2), and
-`taurus_network/pledge_service.py` (14, after the read paths gained hash verification).
-The whitelist and pledge funnels also carry `WhitelistError`.
-
-Two shapes were fixed while in there, both worth knowing before touching the rest:
-
-- **A function-local `from taurus_protect.errors import X` is a landmine, not a style choice.**
-  Python makes the name local to the WHOLE function, so an `except X` or `raise X` *earlier* in
-  the same function raises `UnboundLocalError`. This was a **live defect**:
-  `request_service.py`'s `approve_requests` caught `IntegrityError` before an except funnel
-  that re-imported it, so a genuine verification failure crashed with `UnboundLocalError`
-  instead of reporting. Hoisted to module scope in the three files touched (35 local imports
-  removed from `pledge_service.py` alone); the pattern is still present elsewhere.
-- **Wrapping an `APIError` into an `IntegrityError` is the same inversion, backwards.** The
-  whitelist approve paths' `except Exception -> IntegrityError("the verified read failed")`
-  turned a transport failure into an integrity failure and lost `is_retryable()`. Both now
-  propagate `(APIError, IntegrityError, WhitelistError)` unchanged and wrap only the rest.
-  Go keeps the type reachable via `%w`; `raise ... from` does not, so the tuple is required.
-
-**Remaining: roughly 100 funnels** across the other ~30 `services/*.py` files, none of which
-can raise `IntegrityError` today. Two shapes are mixed in and should be unified with them:
-funnels keyed on the **raw generated `ApiException`** rather than the SDK `APIError`, and
-narrow two-element tuples. Do it as one mechanical pass; it is not urgent, but it is what stops
-a new verification site inheriting the bug.
-
-
----
-
-## Container failures must abort; row failures must exclude
-
-**What:** Make the two failure classes behave consistently. A row-level integrity failure is
-excluded and reported; a `ContainerIntegrityError` — this SDK cannot interpret the rules
-container — aborts the whole call. Two SDKs get it wrong in **opposite** directions:
-TypeScript swallows `ContainerIntegrityError` in the list catch-all
-(`whitelisted-address-service.ts:339-344`), and Java's unchecked `IntegrityException` escapes
-`catch (WhitelistException)` (`WhitelistedAddressService.java:882`) and aborts a whole page
-over one bad row.
-
-**Why:** A container this SDK cannot interpret invalidates every row judged against it, so
-excluding them one by one empties the whitelist and reports success — the worst outcome
-available, because a caller plans around a confident empty answer. Conversely, aborting a page
-over one unverifiable row denies access to every good row, and listing is how an operator
-finds the bad one.
-
-**Context:** The rule is already written in the root `CLAUDE.md` ("Whitelisted Address/Asset
-Field Sourcing") and implemented correctly in Go and Python. The Java half needs the exception
-hierarchy decided first: `IntegrityException` is unchecked and `WhitelistException` is checked,
-which is why one escapes the other. Deferred from the 2026-09-07 review as a Medium.
-
-**Depends on:** a decision on whether Java's `IntegrityException` becomes a subtype of
-`WhitelistException` or the catch sites are widened.
-
-### 2026-09-10 update — both halves are CLOSED, and the classification rule is now written down
-
-TypeScript routes both whitelist services through one `rethrowIfNotRowLevel` seam
-(`src/services/row-level-error.ts`); Java's catch is
-`catch (ContainerIntegrityException e) { throw e; }` then
-`catch (WhitelistException | IntegrityException e)`, in that order (the first is a subclass of
-the second). Gated by `tests/unit/services/whitelisted-address-container-abort.test.ts` and
-`service/WhitelistedAddressExclusionTest.java`.
-
-The decision the item was waiting on: **`IntegrityException` stays unchecked and the catch
-sites were widened** — but the rule that came out of it is the useful part, and it is a
-classification rule, not a hierarchy one:
-
-> Throw the CHECKED `WhitelistException` for anything that is one ROW's problem; reserve the
-> unchecked `IntegrityException` (and `ContainerIntegrityException`) for what invalidates the
-> whole call.
-
-Applied when the 2026-09-10 duplicate-JSON-key rejection landed:
-`WhitelistHashHelper.rejectDuplicateObjectKeys` initially threw `IntegrityException`, which
-silently escaped every existing `catch (WhitelistException)` — so one unparseable row would
-have aborted a whole listing, re-opening this exact item through a new door. It throws
-`WhitelistException` now. Two pre-existing tests caught it
-(`WhitelistHashHelperTest.testParseWhitelistedAddressFromJson_InvalidJson` and
-`VerificationBehaviourVectorsTest`), which is the gate working: both public parse entry points
-declare `throws WhitelistException`, so changing what they actually throw was a visible API
-break rather than a silent one. Keep that alignment when adding a check to either parser.
-
----
-
-## List-result parity: exclusions, totals, and the all-dropped case
-
-**What:** Three related gaps in the request/asset list paths. (1) Only Go reports request-list
-exclusions **on the result**; Java, Python and TypeScript log them where no caller can read
-them. (2) ~~Python reports the server's unadjusted `total_items` after excluding rows~~ — resolved
-2026-09-24 by the shared offset helper, which reduces totals in all four. (3) No SDK
-errors when rows came back from the request endpoint and none survived — that guard exists only
-on the whitelist path (`whitelisted_address.go:237`).
-
-**Why:** A caller cannot read the SDK's logger, so a logged-only exclusion leaves a filtered
-page indistinguishable from a complete one. An unadjusted total makes `hasMore` promise a page
-that can never be fully read. And an entirely unverifiable page returning zero rows with a nil
-error is the same confident-empty-answer failure as the item above. `tg-protect-mcpd` already
-depends on the Go behaviour and surfaces `excluded_unverified_ids` from it, so the shape to
-copy exists.
-
-**Context:** Deferred from the 2026-09-07 review because it is a result-shape change in three
-SDKs, and the whitelist paths show the target shape: a result object carrying
-`{id, reason}` exclusions with `totalItems` reduced by the count excluded. Note the reduction
-is right for `totalItems` and **wrong** for `hasMore`, which is a server-side pagination fact.
-
-**Depends on:** nothing, but it is a breaking return-type change in Java/Python/TypeScript, so
-it wants the same release as the two items above.
-
----
-
 ## Trust anchors for ProofOfReserve and TaurusNetwork SharedAddress
 
 **What:** Decide, with validatord, what these two flows can actually prove — then either
@@ -685,36 +382,17 @@ validatord enforces roles in the authcontext filter layer, so whether that would
 users is unconfirmed — which is why address verification was not bet on it. The caveat is
 documented in all four `docs/AUTHENTICATION.md` and on Go's `Client.RulesCache()`.
 
+**Evidence so far (2026-12-03), from the public API reference, not validatord:** the three
+ruleset reads (`GET /api/rest/v1/rules`, `/rules/{id}`, `/rules/history`) name no required
+role, while the proposal read beside them (`GET /api/rest/v1/rules/proposal`) states
+"Required role: **SuperAdmin** or **SuperAdminReadOnly**". That fits enforced rules being
+readable by any authenticated user, which would make the intra-tenant gap above moot. It is
+not proof: a page that omits a role may simply be incomplete. Leave this open until
+validatord's authcontext filter confirms it.
+
 **Depends on:** confirming validatord's role model for `GetRules`. If it is not role-gated,
 per-credential keying becomes safe and this can proceed; if it is, any scheme must keep
 per-user authorization off the address-verification path.
-
----
-
-## Two encoder outliers in the governance RuleSource path
-
-**What:** (a) Java `RulesContainerMapper.ruleSourceToBytes` treats any non-null `raw` as a
-verbatim passthrough; (b) Python `_rule_source_to_bytes` is an if/elif chain with no final
-`else`.
-
-**Why:** (a) An empty-but-non-null `raw` makes Java emit an empty source cell, which decodes
-as `RuleSourceAny` — "match any source" — silently widening a whitelisting rule in a container
-that is then signed. (b) A source whose `type` this SDK does not model serialises as a bare
-`{type: N}` with its payload dropped, so an address restriction vanishes from a signed
-container.
-
-**Context:** Go (`len(s.Raw) > 0`), TypeScript (`s.raw !== undefined && s.raw.length > 0`) and
-Python (`if s.raw:`) all require non-empty before the passthrough; Java alone checks only
-non-null. On the encoder side Go returns `unknown rule source type %d` and TypeScript throws;
-Python does neither. Neither defect is reachable by `governance-cell-vectors.json`, which is
-canonical-by-construction (all 39 vectors were produced by the Go encoder), so a new
-non-canonical vector in `governance-lossless-vectors.json` is the place to pin the fix —
-`explicit_empty_payload_noncanonical` is the worked example, and the count constant must be
-bumped in all four loaders in lockstep.
-
-**Depends on:** coordinate with the lossless guard added to `ruleSourceFromBytes` in Go, Python
-and TypeScript — the same functions are involved, so do both in one pass rather than touching
-them twice.
 
 ---
 
@@ -834,42 +512,6 @@ they skip. The Java Taurus-NETWORK gaps are the "systematically thinner" item ab
 
 ---
 
-## Row mappers read fields the generated types do not have
-
-**What:** Delete, or map from the real wire name, model fields that are always empty because the
-generated row type has no such member.
-
-| SDK | Fields |
-|---|---|
-| TypeScript | Currency `isNative`, `isDisabled`, `price`, `priceCurrency`; Webhook `secret`, `failureCount`, `lastFailureMessage`; User/Group `updatedAt`; AuditTrail `entityId`, `description`, `ipAddress` |
-| Python | fee payer `address`, `balance`, `status`; Job maps only `name` (its statistics are dropped) |
-
-**Why:** The 2026-09-24 pass moved every REPLY-level read onto the generated types (that is how six
-lists had been returning `[]`), but left row mappers alone. A field that is always `undefined` /
-`None` reads as "the server said nothing" — `Currency.isDisabled` in particular reads as enabled.
-Removing a field is a breaking model change, hence a separate item.
-
-**Depends on:** nothing.
-
----
-
-## Python service-layer leftovers from the pagination pass
-
-**What:** (1) Non-list reads still use `getattr(resp, …)`: address get/create/proof, pledge writes,
-webhook create, fiat `get_account`, exchange reads. (2) `_handle_error` turns any non-SDK exception —
-real code bugs included — into a retryable `ServerError(500)`. (3) `VisibilityGroupService.get`
-swallows every exception while fetching group users (a bare `except Exception: pass`, which the
-repo's anti-patterns forbid). (4) About 30 service files import error classes inside functions.
-(5) `docs/SERVICES.md` still carries stale prose rows (`approve_request`/`reject_request`, lending
-cancel/accept, sharing create/revoke).
-
-**Why:** (2) is the one that matters: a `TypeError` from a defect reported as a retryable server
-error invites retries of a bug and hides it — the same class the whitelist error taxonomy fixed.
-
-**Depends on:** nothing.
-
----
-
 ## Asset holders are matched on the exact address string
 
 **What:** `QueryAssetAddresses` keeps an INTERNAL/WHITELISTED holder row only when its address
@@ -878,25 +520,9 @@ decide the comparison per chain (EVM checksum case, for one) before a valid row 
 
 **Why:** Today `AssetControllerV2.QueryAssetAddressesV2` refuses any non-Canton asset
 (`internal/api/v1/asset-controller-v2.go:855`), and Canton party ids are exact strings, so the
-strict match is correct. Also align one edge: TypeScript excludes an id the verified reader returns
-twice, Go keeps the last, Python de-duplicates the request.
+strict match is correct.
 
 **Depends on:** validatord widening the endpoint.
-
----
-
-## Go: typed not-found for empty single reads, and a multi-currency wallet filter
-
-**What:** (1) Single reads report "nothing there" three ways — `(nil, nil)` from
-`GetWhitelistedAsset`, `GetCurrency`, `GetTenantConfig`, `GetPortfolioStatistics`, `GetRules*`; an
-untyped `"… not found"` error from others; a real 404 from the rest. Return one typed not-found.
-(2) `ListWalletsOptions.Currency` is a single string although validatord accepts up to 10
-currencies per search (`pkg/forge/wallet/interface.go:102`); add `Currencies []string`.
-
-**Why:** `tg-protect-mcpd` maps all three shapes to not-found by hand, and its `wallets_search`
-ids fallback runs one follow-up search per distinct currency instead of one per ten.
-
-**Depends on:** nothing.
 
 ---
 

@@ -66,14 +66,21 @@ class TestFeePayerServiceGet:
         with pytest.raises(ValueError, match="fee_payer_id"):
             service.get(fee_payer_id="")
 
-    def test_raises_not_found_when_result_is_none(self) -> None:
-        service, api = self._make_service()
-        resp = MagicMock()
-        resp.result = None
-        resp.fee_payer = None
-        api.fee_payer_service_get_fee_payer.return_value = resp
+    def test_reads_the_fee_payer_from_the_reply_feepayer_field(self) -> None:
+        """get() read ``result`` / ``fee_payer``, which the reply does not have, then mapped the
+        reply object itself; it has no id, so every get raised NotFoundError."""
+        ac = api_client()
+        reply = {"feepayer": {"id": "fp-1", "name": "gas station", "blockchain": "ETH"}}
+        with StubTransport(reply) as transport:
+            fee_payer = FeePayerService(ac, FeePayersApi(ac)).get(fee_payer_id="fp-1")
 
+        assert (fee_payer.id, fee_payer.name, fee_payer.blockchain) == ("fp-1", "gas station", "ETH")
+        assert transport.requests[0].path.endswith("/fp-1")
+
+    def test_raises_not_found_when_the_reply_has_no_fee_payer(self) -> None:
+        ac = api_client()
         from taurus_protect.errors import NotFoundError
 
-        with pytest.raises(NotFoundError):
-            service.get(fee_payer_id="fp-1")
+        with StubTransport({}):
+            with pytest.raises(NotFoundError):
+                FeePayerService(ac, FeePayersApi(ac)).get(fee_payer_id="fp-1")

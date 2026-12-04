@@ -83,7 +83,7 @@ func (s *CurrencyService) GetCurrency(ctx context.Context, opts *model.GetCurren
 	}
 
 	if resp.Result == nil {
-		return nil, nil
+		return nil, notFound("currency")
 	}
 
 	return mapper.CurrencyFromDTO(resp.Result), nil

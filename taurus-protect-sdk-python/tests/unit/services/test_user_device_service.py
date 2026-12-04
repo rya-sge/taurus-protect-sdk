@@ -6,49 +6,20 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from taurus_protect.models.pagination import Pagination
 from taurus_protect.services.user_device_service import UserDeviceService
 
 
-class TestUserDeviceServiceList:
-    """UserDeviceService.list: the API cannot list pairings; the page is always empty."""
+class TestUserDeviceServiceHasNoStubs:
+    """``list`` and ``get`` were removed in 1.1.0: the API has no such operations, so ``list``
+    always returned an empty page and ``get`` always raised. Pin that they do not come back."""
 
-    def _make_service(self) -> UserDeviceService:
-        return UserDeviceService(api_client=MagicMock(), user_device_api=MagicMock())
-
-    @pytest.mark.parametrize("kwargs,name", [({"limit": 101}, "limit"), ({"offset": -1}, "offset")])
-    def test_invalid_page_window(self, kwargs: dict, name: str) -> None:
-        with pytest.raises(ValueError, match=name):
-            self._make_service().list(**kwargs)
-
-    def test_returns_an_empty_page_with_pagination(self) -> None:
-        pairings, pagination = self._make_service().list()
-
-        assert pairings == []
-        assert pagination == Pagination(limit=20, offset=0)
+    @pytest.mark.parametrize("name", ["list", "get"])
+    def test_absent(self, name: str) -> None:
+        assert not hasattr(UserDeviceService, name)
 
 
-class TestUserDeviceServiceGet:
-    """Tests for UserDeviceService.get()."""
 
-    def _make_service(self) -> tuple:
-        api_client = MagicMock()
-        user_device_api = MagicMock()
-        service = UserDeviceService(api_client=api_client, user_device_api=user_device_api)
-        return service, user_device_api
 
-    def test_raises_on_empty_id(self) -> None:
-        service, _ = self._make_service()
-        with pytest.raises(ValueError, match="device_id"):
-            service.get(device_id="")
-
-    def test_always_raises_not_found(self) -> None:
-        service, _ = self._make_service()
-
-        from taurus_protect.errors import NotFoundError
-
-        with pytest.raises(NotFoundError, match="get_pairing_status"):
-            service.get(device_id="dev-123")
 
 
 class TestUserDeviceServiceCreatePairing:

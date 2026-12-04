@@ -1,74 +1,76 @@
 /**
  * Unit tests for currency mapper functions.
+ *
+ * Fixtures come from the generated FromJSON (the wire as validatord sends it) or are typed as
+ * the generated row, so a test cannot exercise a field the wire does not have. The mapper once
+ * read isNative, isDisabled, price and priceCurrency, which the wire never sends; isDisabled in
+ * particular read as "not disabled" for a currency whose `enabled` was false.
  */
 
 import { currencyFromDto, currenciesFromDto } from '../../../src/mappers/currency';
-import { TgvalidatordCurrencyFromJSON } from '../../../src/internal/openapi/models/TgvalidatordCurrency';
+import {
+  TgvalidatordCurrencyFromJSON,
+  type TgvalidatordCurrency,
+} from '../../../src/internal/openapi/models/TgvalidatordCurrency';
 
 describe('currencyFromDto', () => {
-  it('should map all fields from DTO', () => {
-    const dto = {
-      id: 'BTC',
-      symbol: 'BTC',
-      name: 'Bitcoin',
-      displayName: 'Bitcoin (BTC)',
-      type: 'NATIVE',
-      blockchain: 'BTC',
+  it('should map every wire field', () => {
+    const dto = TgvalidatordCurrencyFromJSON({
+      id: 'USDC',
+      symbol: 'USDC',
+      name: 'USD Coin',
+      displayName: 'USD Coin (ETH)',
+      type: 'TOKEN',
+      blockchain: 'ETH',
       network: 'mainnet',
-      decimals: 8,
-      coinTypeIndex: '0',
-      contractAddress: null,
-      tokenId: null,
-      wlcaId: 1,
-      logo: 'https://example.com/btc.png',
-      isToken: false,
-      isERC20: false,
+      decimals: '6',
+      coinTypeIndex: '60',
+      contractAddress: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+      tokenID: '',
+      wlcaId: '12',
+      logo: 'https://example.com/usdc.png',
+      isToken: true,
+      isERC20: true,
       isFA12: false,
       isFA20: false,
       isNFT: false,
-      isUTXOBased: true,
-      isAccountBased: false,
+      isUTXOBased: false,
+      isAccountBased: true,
       isFiat: false,
       hasStaking: false,
-      enabled: true,
-    };
+      enabled: false,
+    });
 
-    const result = currencyFromDto(dto);
-    expect(result).toBeDefined();
-    expect(result!.id).toBe('BTC');
-    expect(result!.symbol).toBe('BTC');
-    expect(result!.name).toBe('Bitcoin');
-    expect(result!.decimals).toBe(8);
-    expect(result!.isUTXOBased).toBe(true);
-    expect(result!.isToken).toBe(false);
-    expect(result!.enabled).toBe(true);
-  });
-
-  it('should handle snake_case field names', () => {
-    const dto = {
-      id: 'ETH',
-      symbol: 'ETH',
-      name: 'Ethereum',
-      display_name: 'Ethereum',
-      is_token: false,
-      is_erc20: false,
-      is_utxo_based: false,
-      is_account_based: true,
-      coin_type_index: '60',
-      contract_address: null,
-      has_staking: true,
-    };
-
-    const result = currencyFromDto(dto);
-    expect(result).toBeDefined();
-    expect(result!.displayName).toBeDefined();
-    expect(result!.isAccountBased).toBe(true);
-    expect(result!.hasStaking).toBe(true);
+    const result = currencyFromDto(dto)!;
+    expect(result.id).toBe('USDC');
+    expect(result.symbol).toBe('USDC');
+    expect(result.name).toBe('USD Coin');
+    expect(result.displayName).toBe('USD Coin (ETH)');
+    expect(result.type).toBe('TOKEN');
+    expect(result.blockchain).toBe('ETH');
+    expect(result.network).toBe('mainnet');
+    expect(result.decimals).toBe(6);
+    expect(result.coinTypeIndex).toBe('60');
+    expect(result.contractAddress).toBe('0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48');
+    expect(result.wlcaId).toBe(12);
+    expect(result.logo).toBe('https://example.com/usdc.png');
+    expect(result.logoUrl).toBe('https://example.com/usdc.png');
+    expect(result.isToken).toBe(true);
+    expect(result.isERC20).toBe(true);
+    expect(result.isAccountBased).toBe(true);
+    expect(result.enabled).toBe(false);
   });
 
   it('should read the token id from the wire field tokenID', () => {
     const dto = TgvalidatordCurrencyFromJSON({ id: 'NFT-1', symbol: 'NFT', tokenID: '7' });
     expect(currencyFromDto(dto)?.tokenId).toBe('7');
+  });
+
+  it('should default enabled to true, and the flags to false, when the wire omits them', () => {
+    const result = currencyFromDto({ id: 'BTC' } satisfies TgvalidatordCurrency)!;
+    expect(result.enabled).toBe(true);
+    expect(result.isToken).toBe(false);
+    expect(result.hasStaking).toBe(false);
   });
 
   it('should return undefined for null input', () => {
@@ -78,33 +80,15 @@ describe('currencyFromDto', () => {
   it('should return undefined for undefined input', () => {
     expect(currencyFromDto(undefined)).toBeUndefined();
   });
-
-  it('should default enabled to true', () => {
-    const dto = { id: 'BTC' };
-    const result = currencyFromDto(dto);
-    expect(result).toBeDefined();
-    expect(result!.enabled).toBe(true);
-  });
-
-  it('should handle token contract address fallback', () => {
-    const dto = {
-      id: 'USDT',
-      tokenContractAddress: '0xdAC17F958D2ee523a2206206994597C13D831ec7',
-    };
-    const result = currencyFromDto(dto);
-    expect(result).toBeDefined();
-    expect(result!.contractAddress).toBe('0xdAC17F958D2ee523a2206206994597C13D831ec7');
-  });
 });
 
 describe('currenciesFromDto', () => {
   it('should map array of DTOs', () => {
-    const dtos = [
+    const dtos: TgvalidatordCurrency[] = [
       { id: 'BTC', symbol: 'BTC' },
       { id: 'ETH', symbol: 'ETH' },
     ];
-    const result = currenciesFromDto(dtos);
-    expect(result).toHaveLength(2);
+    expect(currenciesFromDto(dtos).map((c) => c.symbol)).toEqual(['BTC', 'ETH']);
   });
 
   it('should return empty array for null input', () => {

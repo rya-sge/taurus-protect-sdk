@@ -443,7 +443,7 @@ class RequestServiceTest {
                 // payload altered, hash left covering the original
                 dtoWith("2", goodHash, "[{\"key\":\"currency\",\"value\":\"ETH\"}]"),
                 // an early-status request has no metadata yet: not a failure
-                dtoWith("3", null, null)));
+                dtoWith("3", null, null)), new java.util.ArrayList<>());
 
         org.junit.jupiter.api.Assertions.assertEquals(2, kept.size(),
                 "the tampered row must be excluded");
@@ -456,7 +456,7 @@ class RequestServiceTest {
     @Test
     void verifiedRequestsKeepsRowsWithNothingToVerify() {
         List<Request> kept = requestService.verifiedRequests(
-                Collections.singletonList(dtoWith("3", null, null)));
+                Collections.singletonList(dtoWith("3", null, null)), new java.util.ArrayList<>());
 
         org.junit.jupiter.api.Assertions.assertEquals(1, kept.size());
         org.junit.jupiter.api.Assertions.assertFalse(kept.get(0).getMetadata() != null

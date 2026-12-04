@@ -23,7 +23,10 @@ extract() {
       (cd "$ROOT/taurus-protect-sdk-go" && go run "$HERE/extract-go.go" pkg/protect/service "$(surface_for go)")
       ;;
     python)
-      local py="$ROOT/taurus-protect-sdk-python/.venv/bin/python"
+      # The SDK's venv: PYTHON_SDK_VENV when set (as Python's build.sh reads it), else .venv.
+      local venv="${PYTHON_SDK_VENV:-.venv}"
+      case "$venv" in /*) ;; *) venv="$ROOT/taurus-protect-sdk-python/$venv" ;; esac
+      local py="$venv/bin/python"
       [ -x "$py" ] || py=python3
       (cd "$ROOT/taurus-protect-sdk-python" && "$py" "$HERE/extract-python.py" . "$(surface_for python)")
       ;;

@@ -319,7 +319,7 @@ with ProtectClient.create(host, credentials) as client:
     print(f"Created request {request.id}, status: {request.status}")
 
     # Step 2: Get requests pending approval
-    pending_requests, _ = client.requests.get_for_approval(page_size=10)
+    pending_requests = client.requests.get_for_approval(page_size=10).requests
     print(f"Found {len(pending_requests)} request(s) pending approval")
 
     # Step 3: Approve with ECDSA signature
@@ -395,22 +395,22 @@ from taurus_protect.models import RequestStatus
 
 with ProtectClient.create(host, credentials) as client:
     # Get only approved requests (ready for broadcast)
-    approved, _ = client.requests.list(
+    approved = client.requests.list(
         statuses=[RequestStatus.APPROVED, RequestStatus.BROADCAST],
         page_size=50,
-    )
+    ).requests
 
     # Get failed or rejected requests
-    failed, _ = client.requests.list(
+    failed = client.requests.list(
         statuses=[RequestStatus.FAILED, RequestStatus.REJECTED],
         page_size=50,
-    )
+    ).requests
 
     # Get pending requests awaiting approval
-    pending, _ = client.requests.list(
+    pending = client.requests.list(
         statuses=[RequestStatus.PENDING],
         page_size=50,
-    )
+    ).requests
 ```
 
 ---
@@ -427,11 +427,15 @@ with ProtectClient.create(host, credentials) as client:
     transactions, pagination = client.transactions.list(limit=100)
 
     for tx in transactions:
-        print(f"TX {tx.hash}")
+        print(f"TX {tx.tx_hash}")
         print(f"  Direction: {tx.direction}")
-        print(f"  Amount: {tx.amount} {tx.currency}")
-        print(f"  Status: {tx.status}")
-        print(f"  Block: {tx.block}")
+        print(f"  Amount: {tx.amount_main_unit} {tx.currency}")
+        print(f"  Status: {tx.status}, confirmed: {tx.is_confirmed}")
+        print(f"  Block: {tx.block_height}, received {tx.reception_date}")
+        for src in tx.sources:
+            print(f"  From {src.address} ({src.label or 'no label'})")
+        for dst in tx.destinations:
+            print(f"  To {dst.address}: {dst.amount_main_unit}")
 ```
 
 ---
@@ -510,9 +514,9 @@ with ProtectClient.create(host, credentials) as client:
         amount="1000000000000000000",
         pledge_type="PLEDGEE_WITHDRAWALS_RIGHTS",
     )
-    pledge, action = client.taurus_network.pledges.create_pledge(request)
-    print(f"Created pledge {pledge.id}")
-    print(f"Action {action.id} pending approval")
+    result = client.taurus_network.pledges.create_pledge(request)
+    print(f"Created pledge {result.pledge.id}")
+    print(f"Action {result.pledge_action_id} pending approval")
 
     # List pledges
     options = ListPledgesOptions(
@@ -600,7 +604,8 @@ def iter_requests(client, page_size: int = 100) -> Iterator[Request]:
     cursor = None
 
     while True:
-        requests, page = client.requests.list(page_size=page_size, cursor=cursor)
+        result = client.requests.list(page_size=page_size, cursor=cursor)
+        requests, page = result.requests, result.pagination
         yield from requests
         if not page.has_more:
             break

@@ -36,20 +36,18 @@ class Balance(BaseModel):
 
 class BalanceHistoryPoint(BaseModel):
     """
-    A point in the balance history timeline.
+    One point of a balance history.
 
-    Represents a snapshot of balance at a specific point in time.
+    ``timestamp`` is the wire's ``pointDate``; the amounts are those of the point's ``balance``.
+    Until 1.1.0 they were read from the top level of the point, where the API does not send them,
+    so every field of every point was empty.
     """
 
-    timestamp: Optional[datetime] = Field(default=None, description="Timestamp of the snapshot")
-    total_confirmed: str = Field(default="0", description="Total confirmed balance at this time")
-    total_unconfirmed: str = Field(
-        default="0", description="Total including unconfirmed at this time"
-    )
-    available_confirmed: str = Field(default="0", description="Available confirmed at this time")
-    available_unconfirmed: str = Field(
-        default="0", description="Available unconfirmed at this time"
-    )
+    timestamp: Optional[datetime] = Field(default=None, description="Time of this point (wire: pointDate)")
+    total_confirmed: str = Field(default="0", description="Total confirmed balance")
+    total_unconfirmed: str = Field(default="0", description="Total unconfirmed balance")
+    available_confirmed: str = Field(default="0", description="Available confirmed balance")
+    available_unconfirmed: str = Field(default="0", description="Available unconfirmed balance")
 
     model_config = {"frozen": True}
 

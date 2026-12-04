@@ -37,7 +37,7 @@ func (s *WalletService) GetWallet(ctx context.Context, walletID string) (*model.
 	}
 
 	if resp.Result == nil {
-		return nil, fmt.Errorf("wallet not found")
+		return nil, notFound("wallet")
 	}
 
 	return mapper.WalletFromDTO(resp.Result), nil
@@ -57,7 +57,10 @@ func (s *WalletService) ListWallets(ctx context.Context, opts *model.ListWallets
 	// v2 takes the same request and reply as the deprecated GetWalletsInfo; only the
 	// path differs.
 	req := applyOffsetWindow(s.api.WalletServiceGetWalletsV2(ctx), window)
-	if opts.Currency != "" {
+	switch {
+	case len(opts.Currencies) > 0:
+		req = req.Currencies(opts.Currencies)
+	case opts.Currency != "":
 		req = req.Currencies([]string{opts.Currency})
 	}
 	// Query matches seven columns (currency, customerid, blockchain, name,

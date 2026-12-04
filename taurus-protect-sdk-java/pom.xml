@@ -6,7 +6,7 @@
 
     <groupId>com.taurushq.sdk.protect</groupId>
     <artifactId>sdk-java-pom</artifactId>
-    <version>1.0-SNAPSHOT</version>
+    <version>1.1.0</version>
     <packaging>pom</packaging>
     <modules>
         <module>openapi</module>
@@ -230,6 +230,9 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-source-plugin</artifactId>
+                <!-- Pinned: unversioned, Maven 3 resolves the newest release, and Central's newest is
+                     4.0.0-beta-1, a Maven 4 plugin, so every build from a fresh repository failed. -->
+                <version>3.4.0</version>
                 <executions>
                     <execution>
                         <id>attach-sources</id>

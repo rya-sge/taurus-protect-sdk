@@ -76,13 +76,9 @@ class CurrencyService(BaseService):
                 include_logo=include_logo if include_logo else None,
             )
 
-            result = getattr(resp, "currencies", None) or getattr(resp, "result", None)
+            result = resp.result
             return currencies_from_dto(result) if result else []
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, APIError):
-                raise
             raise self._handle_error(e) from e
 
     def get(self, currency_id: str) -> Currency:
@@ -117,10 +113,6 @@ class CurrencyService(BaseService):
         except NotFoundError:
             raise
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_by_blockchain(
@@ -166,7 +158,7 @@ class CurrencyService(BaseService):
                 include_logo=None,
             )
 
-            result = getattr(resp, "currency", None) or getattr(resp, "result", None)
+            result = resp.result
             currency = currency_from_dto(result)
 
             if currency is None:
@@ -178,41 +170,32 @@ class CurrencyService(BaseService):
         except NotFoundError:
             raise
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_base_currency(self) -> Currency:
         """
-        Get the base currency configured for the tenant.
+        Get the base currency configured for the tenant (CHF, EUR, USD, ...).
 
-        The base currency is used for fiat valuations and is typically
-        configured as CHF, EUR, or USD.
+        The reply names the base currency (a string), it does not carry the currency itself; it is
+        looked up among all currencies by id, then by symbol, as in the TypeScript SDK. Until 1.1.0
+        the string was mapped as if it were a currency, so this returned an empty ``Currency``.
 
         Returns:
             The base currency.
 
         Raises:
-            NotFoundError: If no base currency is configured.
+            NotFoundError: If no base currency is configured, or it is not among the currencies.
             APIError: If API request fails.
         """
         try:
-            resp = self._api.wallet_service_get_base_currency()
-
-            result = getattr(resp, "currency", None) or getattr(resp, "result", None)
-            currency = currency_from_dto(result)
-
-            if currency is None:
-                raise NotFoundError("Base currency not configured")
-
-            return currency
-        except NotFoundError:
-            raise
+            name = self._api.wallet_service_get_base_currency().result
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, APIError):
-                raise
             raise self._handle_error(e) from e
+        if not name:
+            raise NotFoundError("Base currency not configured")
+        currencies = self.list(show_disabled=True)
+        for match in (lambda c: c.id == name, lambda c: c.symbol == name):
+            for currency in currencies:
+                if match(currency):
+                    return currency
+        raise NotFoundError(f"Base currency '{name}' not found")

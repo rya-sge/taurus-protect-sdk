@@ -1365,9 +1365,11 @@ compromised server cannot forge on its own.
 > **Bind it yourself.** `createMultiFactorSignatures` takes the entity IDs — keep them, re-read
 > those entities through the verifying reader for that kind (`RequestService`,
 > `WhitelistedAddressService`, `WhitelistedAssetService`) and require each `payloadToSign`
-> element to equal the locally recomputed, verified metadata hash. Tracked in `TODOS.md`; this
-> is the one read path in the SDK that returns bytes intended for a signing key without
-> verifying them, and it is deliberate-but-unresolved rather than an oversight.
+> element to equal the locally recomputed, verified metadata hash. This is the one
+> read path in the SDK that returns bytes intended for a signing key without verifying them,
+> and that is by design: the API reference makes the second-factor device (the holder of the
+> RequestMobileAppSigner or WhitelistedAddressMobileAppSigner role) the signer, so binding
+> the payload is its job.
 
 #### getMultiFactorSignatureInfo
 
@@ -2202,7 +2204,7 @@ Generated from the java source by `scripts/api-surface/docs.py`; regenerate with
 `./build.sh docs`. Every method below exists in the SDK, and `./build.sh docs --check`
 fails if this list drifts or if the prose above documents a method that does not.
 
-44 services, 222 public methods.
+44 services, 223 public methods.
 
 ### ActionService
 
@@ -2521,6 +2523,7 @@ fails if this list drifts or if the prose above documents a method that does not
 - `getWalletTokens(long, Integer, String): WalletTokensResult`
 - `getWallets(int, long): WalletResult`
 - `getWallets(int, long, Boolean): WalletResult`
+- `getWallets(int, long, Boolean, String, String): WalletResult`
 - `getWalletsByName(String, int, long): WalletResult`
 
 ### WebhookCallsService

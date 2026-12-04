@@ -4,6 +4,12 @@ from __future__ import annotations
 
 from typing import Any, List, Optional
 
+from taurus_protect._internal.openapi.models.tgvalidatord_asset_balance import (
+    TgvalidatordAssetBalance,
+)
+from taurus_protect._internal.openapi.models.tgvalidatord_nft_collection_balance import (
+    TgvalidatordNFTCollectionBalance,
+)
 from taurus_protect.mappers._base import safe_bool, safe_int, safe_string
 from taurus_protect.models.currency import AssetBalance, Currency, NFTCollectionBalance
 
@@ -28,15 +34,14 @@ def currency_from_dto(dto: Any) -> Optional[Currency]:
         blockchain=getattr(dto, "blockchain", None),
         network=getattr(dto, "network", None),
         decimals=safe_int(getattr(dto, "decimals", None)),
-        logo_url=getattr(dto, "logo_url", None) or getattr(dto, "logo", None),
+        logo_url=getattr(dto, "logo", None),
         enabled=(
             safe_bool(getattr(dto, "enabled", None))
             if getattr(dto, "enabled", None) is not None
             else True
         ),
         is_token=safe_bool(getattr(dto, "is_token", None)),
-        contract_address=getattr(dto, "contract_address", None)
-        or getattr(dto, "token_contract_address", None),
+        contract_address=getattr(dto, "contract_address", None),
         display_name=getattr(dto, "display_name", None),
         type=getattr(dto, "type", None),
         coin_type_index=safe_string(getattr(dto, "coin_type_index", None)),
@@ -68,56 +73,19 @@ def currencies_from_dto(dtos: Optional[List[Any]]) -> List[Currency]:
     return [c for dto in dtos if (c := currency_from_dto(dto)) is not None]
 
 
-def asset_balance_from_dto(dto: Any) -> Optional[AssetBalance]:
-    """
-    Convert OpenAPI balance DTO to domain AssetBalance.
-
-    This is used for the balances endpoint response, which returns
-    aggregated balances per currency/asset. The DTO has nested structure:
-    - dto.asset: TgvalidatordAsset with currency info
-    - dto.balance: TgvalidatordBalance with balance fields
-
-    Args:
-        dto: OpenAPI balance DTO (TgvalidatordAssetBalance).
-
-    Returns:
-        Domain AssetBalance model or None if dto is None.
-    """
+def asset_balance_from_dto(dto: Optional[TgvalidatordAssetBalance]) -> Optional[AssetBalance]:
+    """Map a generated asset balance of the balances endpoint, reading only the fields it has."""
     if dto is None:
         return None
-
-    # Extract nested asset info
-    asset = getattr(dto, "asset", None)
-    currency_id = None
-    currency = None
-    blockchain = None
-    network = None
-    if asset is not None:
-        currency_id = getattr(asset, "currency", None)
-        currency = getattr(asset, "currency", None) or getattr(asset, "symbol", None)
-        # Try to get blockchain/network from asset's currency_info if available
-        currency_info = getattr(asset, "currency_info", None)
-        if currency_info is not None:
-            blockchain = getattr(currency_info, "blockchain", None)
-            network = getattr(currency_info, "network", None)
-
-    # Extract nested balance info
-    balance_obj = getattr(dto, "balance", None)
-    balance_value = None
-    pending_balance = None
-    if balance_obj is not None:
-        balance_value = safe_string(getattr(balance_obj, "total_confirmed", None))
-        pending_balance = getattr(balance_obj, "total_unconfirmed", None)
-
+    asset, balance = dto.asset, dto.balance
+    info = asset.currency_info if asset is not None else None
     return AssetBalance(
-        currency_id=currency_id,
-        currency=currency,
-        blockchain=blockchain,
-        network=network,
-        balance=balance_value,
-        pending_balance=pending_balance,
-        wallet_id=getattr(dto, "wallet_id", None),
-        address_id=getattr(dto, "address_id", None),
+        currency_id=info.id if info is not None else None,
+        currency=asset.currency if asset is not None else None,
+        blockchain=info.blockchain if info is not None else None,
+        network=info.network if info is not None else None,
+        balance=safe_string(balance.total_confirmed) if balance is not None else None,
+        pending_balance=balance.total_unconfirmed if balance is not None else None,
     )
 
 
@@ -136,25 +104,19 @@ def asset_balances_from_dto(dtos: Optional[List[Any]]) -> List[AssetBalance]:
     return [b for dto in dtos if (b := asset_balance_from_dto(dto)) is not None]
 
 
-def nft_collection_balance_from_dto(dto: Any) -> Optional[NFTCollectionBalance]:
-    """
-    Convert OpenAPI NFT collection balance DTO to domain NFTCollectionBalance.
-
-    Args:
-        dto: OpenAPI NFT collection balance DTO.
-
-    Returns:
-        Domain NFTCollectionBalance model or None if dto is None.
-    """
+def nft_collection_balance_from_dto(
+    dto: Optional[TgvalidatordNFTCollectionBalance],
+) -> Optional[NFTCollectionBalance]:
+    """Map a generated NFT collection balance: the collection is its currency, the count its balance."""
     if dto is None:
         return None
-
+    info, balance = dto.currency_info, dto.balance
     return NFTCollectionBalance(
-        collection_name=getattr(dto, "collection_name", None) or getattr(dto, "name", None),
-        contract_address=getattr(dto, "contract_address", None),
-        blockchain=getattr(dto, "blockchain", None),
-        network=getattr(dto, "network", None),
-        count=safe_int(getattr(dto, "count", None)) or safe_int(getattr(dto, "balance", None)),
+        collection_name=info.name if info is not None else None,
+        contract_address=info.contract_address if info is not None else None,
+        blockchain=info.blockchain if info is not None else None,
+        network=info.network if info is not None else None,
+        count=safe_int(balance.total_confirmed) if balance is not None else 0,
     )
 
 

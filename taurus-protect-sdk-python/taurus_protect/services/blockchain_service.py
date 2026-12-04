@@ -4,51 +4,67 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, List, Optional
 
-from taurus_protect.mappers._base import safe_bool, safe_int, safe_string
-from taurus_protect.models.blockchain import Blockchain
+from taurus_protect._internal.openapi.models.tgvalidatord_blockchain_entity import (
+    TgvalidatordBlockchainEntity,
+)
+from taurus_protect.errors import (
+    NotFoundError,
+)
+from taurus_protect.mappers._base import safe_string
+from taurus_protect.mappers.currency import currency_from_dto
+from taurus_protect.models.blockchain import (
+    Blockchain,
+    DOTBlockchainInfo,
+    EVMBlockchainInfo,
+    XTZBlockchainInfo,
+)
 from taurus_protect.services._base import BaseService
 
 if TYPE_CHECKING:
     pass  # For OpenAPI types when available
 
 
-def blockchain_from_dto(dto: Any) -> Optional[Blockchain]:
+def blockchain_from_dto(dto: Optional[TgvalidatordBlockchainEntity]) -> Optional[Blockchain]:
     """
-    Convert an OpenAPI blockchain DTO to domain model.
+    Convert a generated blockchain to the domain model, reading only the fields it has.
+
+    The reply identifies a blockchain by ``symbol`` (``"ETH"``); ``name`` is its display name
+    (``"Ethereum"``). ``id`` is ``"<symbol>_<network>"``, which ``get_by_id`` parses.
 
     Args:
-        dto: The OpenAPI DTO object.
+        dto: The generated blockchain.
 
     Returns:
-        Blockchain model or None if dto is None.
+        Blockchain model, or None if dto is None.
     """
     if dto is None:
         return None
-
-    # Generate ID from blockchain and network
-    blockchain_name = safe_string(getattr(dto, "blockchain", None) or getattr(dto, "name", None))
-    network_name = safe_string(getattr(dto, "network", None))
-    blockchain_id = f"{blockchain_name}_{network_name}" if network_name else blockchain_name
-
+    symbol = safe_string(dto.symbol)
+    network = safe_string(dto.network)
     return Blockchain(
-        id=getattr(dto, "id", None) or blockchain_id,
-        name=blockchain_name,
-        network=network_name,
-        display_name=getattr(dto, "display_name", None) or getattr(dto, "displayName", None),
-        enabled=safe_bool(getattr(dto, "enabled", True)),
-        native_currency=getattr(dto, "native_currency", None)
-        or getattr(dto, "nativeCurrency", None),
-        block_height=safe_int(
-            getattr(dto, "block_height", None) or getattr(dto, "blockHeight", None)
-        )
-        or None,
-        block_time=safe_int(getattr(dto, "block_time", None) or getattr(dto, "blockTime", None))
-        or None,
-        confirmations_required=safe_int(
-            getattr(dto, "confirmations_required", None)
-            or getattr(dto, "confirmationsRequired", None)
-        )
-        or None,
+        id=f"{symbol}_{network}" if network else symbol,
+        symbol=symbol,
+        name=dto.name,
+        network=network,
+        chain_id=dto.chain_id,
+        blackhole_address=dto.blackhole_address,
+        confirmations=dto.confirmations,
+        block_height=dto.block_height,
+        is_layer2_chain=dto.is_layer2_chain,
+        layer1_network=dto.layer1_network,
+        base_currency=currency_from_dto(dto.base_currency),
+        evm_info=None if dto.eth_info is None else EVMBlockchainInfo(chain_id=dto.eth_info.chain_id),
+        dot_info=(
+            None
+            if dto.dot_info is None
+            else DOTBlockchainInfo(
+                current_era=dto.dot_info.current_era,
+                max_nominations=dto.dot_info.max_nominations,
+                fork_number=dto.dot_info.fork_number,
+                fork_migrated_at=dto.dot_info.fork_migrated_at,
+            )
+        ),
+        xtz_info=None if dto.xtz_info is None else XTZBlockchainInfo(current_cycle=dto.xtz_info.current_cycle),
     )
 
 
@@ -78,7 +94,7 @@ class BlockchainService(BaseService):
         >>> # List all blockchains
         >>> blockchains = client.blockchains.list()
         >>> for bc in blockchains:
-        ...     print(f"{bc.name} ({bc.network}): {bc.native_currency}")
+        ...     print(f"{bc.symbol} ({bc.network}): {bc.name}")
         >>>
         >>> # Get specific blockchain info
         >>> blockchain = client.blockchains.get("ETH", "mainnet")
@@ -124,13 +140,9 @@ class BlockchainService(BaseService):
                 include_block_height=include_block_height if include_block_height else None,
             )
 
-            result = getattr(resp, "result", None) or getattr(resp, "blockchains", None)
+            result = resp.blockchains
             return blockchains_from_dto(result) if result else []
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, APIError):
-                raise
             raise self._handle_error(e) from e
 
     def get(
@@ -165,21 +177,15 @@ class BlockchainService(BaseService):
                 include_block_height=include_block_height if include_block_height else None,
             )
 
-            result = getattr(resp, "result", None) or getattr(resp, "blockchains", None)
+            result = resp.blockchains
             blockchains = blockchains_from_dto(result) if result else []
 
             if not blockchains:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Blockchain {blockchain}/{network} not found")
 
             # Return the first matching blockchain
             return blockchains[0]
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_by_id(self, blockchain_id: str) -> Blockchain:

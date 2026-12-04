@@ -2,6 +2,7 @@ package com.taurushq.sdk.protect.client.model;
 
 import org.apache.commons.lang3.builder.ToStringBuilder;
 
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -16,6 +17,7 @@ import java.util.List;
 public class RequestResult extends CursorPagedResult {
 
     private List<Request> requests;
+    private List<ExcludedRequest> excludedUnverified = Collections.emptyList();
 
     @Override
     public String toString() {
@@ -38,5 +40,27 @@ public class RequestResult extends CursorPagedResult {
      */
     public void setRequests(final List<Request> requests) {
         this.requests = requests;
+    }
+
+    /**
+     * Gets the requests dropped from {@link #getRequests()} because their metadata failed
+     * integrity verification, each with the reason. A shortened page must never pass for a
+     * complete one, so the omission is reported here rather than only logged.
+     *
+     * @return the exclusions, empty when every row verified
+     */
+    public List<ExcludedRequest> getExcludedUnverified() {
+        return excludedUnverified;
+    }
+
+    /**
+     * Sets the exclusions.
+     *
+     * @param excludedUnverified the exclusions
+     */
+    public void setExcludedUnverified(final List<ExcludedRequest> excludedUnverified) {
+        this.excludedUnverified = excludedUnverified == null
+                ? Collections.<ExcludedRequest>emptyList()
+                : Collections.unmodifiableList(excludedUnverified);
     }
 }

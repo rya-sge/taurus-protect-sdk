@@ -9,6 +9,9 @@
  * - Configuration accessors
  */
 
+import * as fs from "fs";
+import * as path from "path";
+
 import { ProtectClient, ProtectClientConfig } from "../../../src/client";
 import { ConfigurationError } from "../../../src/errors";
 
@@ -402,40 +405,38 @@ describe("ProtectClient", () => {
     });
   });
 
+  // The two blocks above hide the raw APIs on the client, but the package ships the whole
+  // generated client under dist/internal/. Without an `exports` map, Node resolves
+  // '@taurushq/protect-sdk/dist/internal/openapi/apis/GovernanceRulesApi' for any consumer,
+  // and every verified service can be skipped. The map limits the package to its root.
+  describe("package exports only its root entry point", () => {
+    const readPackageJson = () =>
+      JSON.parse(fs.readFileSync(path.join(__dirname, "../../../package.json"), "utf8"));
+
+    it("declares no entry point besides '.' and './package.json'", () => {
+      const pkg = readPackageJson();
+      expect(Object.keys(pkg.exports ?? {}).sort()).toEqual([".", "./package.json"]);
+    });
+
+    it("points the root entry point at the built index, like main and types", () => {
+      const pkg = readPackageJson();
+      expect(pkg.exports["."]).toEqual({
+        types: `./${pkg.types}`,
+        default: `./${pkg.main}`,
+      });
+    });
+  });
+
   // ===== Low-Level API Accessors Tests =====
 
   describe("low-level API accessors", () => {
-    const apiGetters = [
-      "actionsApi",
-      "addressesApi",
-      "airGapApi",
-      "assetV2Api",
-      "assetsApi",
-      "auditApi",
+    // Only endpoints no service wraps keep a raw accessor: there is no verified path beside
+    // them to bypass. Every other generated API is private (ProtectClient.raw).
+    const rawApiGetters = [
       "authenticationApi",
       "authenticationHMACApi",
       "authenticationOIDCApi",
       "authenticationSAMLApi",
-      "balancesApi",
-      "blockchainApi",
-      "businessRulesApi",
-      "changesApi",
-      "configApi",
-      "contractWhitelistingApi",
-      "currenciesApi",
-      "earnApi",
-      "exchangeApi",
-      "feeApi",
-      "feePayersApi",
-      "fiatApi",
-      // governanceRulesApi is deliberately absent — see the "governance low-level API
-      // is not publicly reachable" test below.
-      "groupsApi",
-      "healthApi",
-      "jobsApi",
-      "multiFactorSignatureApi",
-      "pricesApi",
-      "requestsApi",
       "requestsADAApi",
       "requestsALGOApi",
       "requestsContractsApi",
@@ -449,13 +450,43 @@ describe("ProtectClient", () => {
       "requestsSOLApi",
       "requestsXLMApi",
       "requestsXTZApi",
+      "scimApi",
+      "stewardApi",
+    ];
+
+    // Removed 2026-12-02: each has a service beside it that maps and, on the security
+    // paths, verifies, and a raw call skips both. Removed rather than made `private`,
+    // because `private` is erased at runtime.
+    const sealedApiGetters = [
+      "actionsApi",
+      "addressesApi",
+      "airGapApi",
+      "assetV2Api",
+      "assetsApi",
+      "auditApi",
+      "balancesApi",
+      "blockchainApi",
+      "businessRulesApi",
+      "changesApi",
+      "configApi",
+      "contractWhitelistingApi",
+      "currenciesApi",
+      "earnApi",
+      "exchangeApi",
+      "feeApi",
+      "feePayersApi",
+      "fiatApi",
+      "groupsApi",
+      "healthApi",
+      "jobsApi",
+      "multiFactorSignatureApi",
+      "pricesApi",
+      "requestsApi",
       "reservationsApi",
       "restrictedVisibilityGroupsApi",
-      "scimApi",
       "scoresApi",
       "stakingApi",
       "statisticsApi",
-      "stewardApi",
       "tagsApi",
       "tokenMetadataApi",
       "transactionsApi",
@@ -466,11 +497,21 @@ describe("ProtectClient", () => {
       "webhooksApi",
     ];
 
+    const sealedTaurusNetworkApiGetters = [
+      "lendingApi",
+      "participantApi",
+      "pledgeApi",
+      "settlementApi",
+      "sharedAddressAssetApi",
+    ];
+
+    let client: ProtectClient;
+
     beforeEach(() => {
       client = ProtectClient.create(createValidConfig());
     });
 
-    test.each(apiGetters)(
+    test.each(rawApiGetters)(
       "%s should be lazily initialized and return same instance",
       (apiName) => {
         const api1 = (client as unknown as Record<string, unknown>)[apiName];
@@ -480,17 +521,37 @@ describe("ProtectClient", () => {
       }
     );
 
-    test.each(apiGetters)("%s should throw after client closed", (apiName) => {
+    test.each(rawApiGetters)("%s should throw after client closed", (apiName) => {
       client.close();
       expect(() => (client as unknown as Record<string, unknown>)[apiName]).toThrow(
         ConfigurationError
       );
     });
 
-    // 56, not 58: governanceRulesApi and addressWhitelistingApi were both removed from
-    // the public surface, so each entity is reachable only through its verified service.
-    it("should have 56 API getters available", () => {
-      expect(apiGetters.length).toBe(56);
+    test.each(sealedApiGetters)("%s is not reachable on the client", (apiName) => {
+      expect(apiName in client).toBe(false);
+      expect((client as unknown as Record<string, unknown>)[apiName]).toBeUndefined();
+    });
+
+    test.each(sealedTaurusNetworkApiGetters)(
+      "taurusNetwork.%s is not reachable",
+      (apiName) => {
+        expect(apiName in client.taurusNetwork).toBe(false);
+        expect(
+          (client.taurusNetwork as unknown as Record<string, unknown>)[apiName]
+        ).toBeUndefined();
+      }
+    );
+
+    // The guard against a getter coming back under any name: the only *Api members left
+    // on either class are the raw accessors above.
+    it("exposes no other *Api member on ProtectClient or the Taurus-NETWORK namespace", () => {
+      const apiMembers = (o: object): string[] =>
+        Object.getOwnPropertyNames(Object.getPrototypeOf(o))
+          .filter((n) => n.endsWith("Api"))
+          .sort();
+      expect(apiMembers(client)).toEqual([...rawApiGetters].sort());
+      expect(apiMembers(client.taurusNetwork)).toEqual([]);
     });
   });
 
@@ -587,82 +648,6 @@ describe("ProtectClient", () => {
       });
     });
 
-    describe("lendingApi", () => {
-      it("should lazily initialize lendingApi", () => {
-        const api1 = client.taurusNetwork.lendingApi;
-        const api2 = client.taurusNetwork.lendingApi;
-        expect(api1).toBeDefined();
-        expect(api2).toBe(api1);
-      });
-
-      it("should throw after client closed", () => {
-        const taurusNetwork = client.taurusNetwork;
-        client.close();
-        expect(() => taurusNetwork.lendingApi).toThrow(ConfigurationError);
-      });
-    });
-
-    describe("participantApi", () => {
-      it("should lazily initialize participantApi", () => {
-        const api1 = client.taurusNetwork.participantApi;
-        const api2 = client.taurusNetwork.participantApi;
-        expect(api1).toBeDefined();
-        expect(api2).toBe(api1);
-      });
-
-      it("should throw after client closed", () => {
-        const taurusNetwork = client.taurusNetwork;
-        client.close();
-        expect(() => taurusNetwork.participantApi).toThrow(ConfigurationError);
-      });
-    });
-
-    describe("pledgeApi", () => {
-      it("should lazily initialize pledgeApi", () => {
-        const api1 = client.taurusNetwork.pledgeApi;
-        const api2 = client.taurusNetwork.pledgeApi;
-        expect(api1).toBeDefined();
-        expect(api2).toBe(api1);
-      });
-
-      it("should throw after client closed", () => {
-        const taurusNetwork = client.taurusNetwork;
-        client.close();
-        expect(() => taurusNetwork.pledgeApi).toThrow(ConfigurationError);
-      });
-    });
-
-    describe("settlementApi", () => {
-      it("should lazily initialize settlementApi", () => {
-        const api1 = client.taurusNetwork.settlementApi;
-        const api2 = client.taurusNetwork.settlementApi;
-        expect(api1).toBeDefined();
-        expect(api2).toBe(api1);
-      });
-
-      it("should throw after client closed", () => {
-        const taurusNetwork = client.taurusNetwork;
-        client.close();
-        expect(() => taurusNetwork.settlementApi).toThrow(ConfigurationError);
-      });
-    });
-
-    describe("sharedAddressAssetApi", () => {
-      it("should lazily initialize sharedAddressAssetApi", () => {
-        const api1 = client.taurusNetwork.sharedAddressAssetApi;
-        const api2 = client.taurusNetwork.sharedAddressAssetApi;
-        expect(api1).toBeDefined();
-        expect(api2).toBe(api1);
-      });
-
-      it("should throw after client closed", () => {
-        const taurusNetwork = client.taurusNetwork;
-        client.close();
-        expect(() => taurusNetwork.sharedAddressAssetApi).toThrow(
-          ConfigurationError
-        );
-      });
-    });
   });
 
   // ===== Client Lifecycle Tests =====
@@ -694,10 +679,10 @@ describe("ProtectClient", () => {
 
       it("should clear cached API instances on close", () => {
         client = ProtectClient.create(createValidConfig());
-        const api = client.walletsApi; // Initialize
+        const api = client.stewardApi; // Initialize
         expect(api).toBeDefined();
         client.close();
-        expect(() => client.walletsApi).toThrow(ConfigurationError);
+        expect(() => client.stewardApi).toThrow(ConfigurationError);
       });
 
       it("should clear cached service instances on close", () => {
@@ -716,13 +701,13 @@ describe("ProtectClient", () => {
         expect(() => client.taurusNetwork).toThrow(ConfigurationError);
       });
 
-      it("should clear TaurusNetwork APIs after close", () => {
+      it("should clear TaurusNetwork services after close", () => {
         client = ProtectClient.create(createValidConfig());
         const tn = client.taurusNetwork;
-        const api = tn.lendingApi; // Initialize
-        expect(api).toBeDefined();
+        const svc = tn.lending; // Initialize
+        expect(svc).toBeDefined();
         client.close();
-        expect(() => tn.lendingApi).toThrow(ConfigurationError);
+        expect(() => tn.lending).toThrow(ConfigurationError);
       });
     });
 
@@ -730,7 +715,7 @@ describe("ProtectClient", () => {
       it("should throw ConfigurationError when accessing APIs after close", () => {
         client = ProtectClient.create(createValidConfig());
         client.close();
-        expect(() => client.walletsApi).toThrow(ConfigurationError);
+        expect(() => client.stewardApi).toThrow(ConfigurationError);
       });
 
       it("should throw ConfigurationError when accessing services after close", () => {
@@ -748,7 +733,7 @@ describe("ProtectClient", () => {
       it("should throw with descriptive error message when accessing after close", () => {
         client = ProtectClient.create(createValidConfig());
         client.close();
-        expect(() => client.walletsApi).toThrow("Client has been closed");
+        expect(() => client.stewardApi).toThrow("Client has been closed");
       });
     });
   });
@@ -761,7 +746,7 @@ describe("ProtectClient", () => {
     });
 
     it("should allow API access on open client", () => {
-      expect(() => client.walletsApi).not.toThrow();
+      expect(() => client.stewardApi).not.toThrow();
     });
 
     it("should allow service access on open client", () => {
@@ -774,9 +759,9 @@ describe("ProtectClient", () => {
 
     it("should allow multiple API accesses on open client", () => {
       expect(() => {
-        client.walletsApi;
-        client.addressesApi;
-        client.requestsApi;
+        client.stewardApi;
+        client.scimApi;
+        client.authenticationApi;
       }).not.toThrow();
     });
 
@@ -816,30 +801,23 @@ describe("ProtectClient", () => {
       client = ProtectClient.create(createValidConfig());
     });
 
-    it("should return WalletsApi instance with expected methods", () => {
-      const api = client.walletsApi;
-      expect(typeof api.walletServiceGetWalletsV2).toBe("function");
+    // Only the raw accessors for endpoints no service wraps remain public.
+    it("should return StewardApi instance with expected methods", () => {
+      expect(typeof client.stewardApi.stewardServiceCreateApiKey).toBe("function");
     });
 
-    it("should return AddressesApi instance with expected methods", () => {
-      const api = client.addressesApi;
-      expect(typeof api.walletServiceGetAddresses).toBe("function");
+    it("should return SCIMApi instance with expected methods", () => {
+      expect(typeof client.scimApi.scimServiceGetScimServiceProviderConfig).toBe("function");
     });
 
-    it("should return RequestsApi instance with expected methods", () => {
-      const api = client.requestsApi;
-      expect(typeof api.requestServiceGetRequest).toBe("function");
-      expect(typeof api.requestServiceApproveRequests).toBe("function");
+    it("should return AuthenticationApi instance with expected methods", () => {
+      expect(typeof client.authenticationApi.authenticationServiceStartLogin).toBe("function");
     });
 
-    it("should return TransactionsApi instance with expected methods", () => {
-      const api = client.transactionsApi;
-      expect(typeof api.transactionServiceGetTransactions).toBe("function");
-    });
-
-    it("should return HealthApi instance with expected methods", () => {
-      const api = client.healthApi;
-      expect(typeof api.healthServiceGetHealthChecks).toBe("function");
+    it("should return RequestsSOLApi instance with expected methods", () => {
+      expect(typeof client.requestsSOLApi.requestServiceCreateOutgoingSOLDeactivateRequest).toBe(
+        "function"
+      );
     });
   });
 
@@ -928,8 +906,8 @@ describe("ProtectClient", () => {
       client = ProtectClient.create(createValidConfig());
       client2 = ProtectClient.create(createValidConfig());
 
-      const api1 = client.walletsApi;
-      const api2 = client2.walletsApi;
+      const api1 = client.stewardApi;
+      const api2 = client2.stewardApi;
 
       expect(api1).not.toBe(api2);
     });

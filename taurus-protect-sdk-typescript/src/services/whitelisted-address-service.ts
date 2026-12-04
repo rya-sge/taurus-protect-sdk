@@ -46,6 +46,7 @@ import {
 import { BaseService } from "./base";
 import { offsetQuery } from "./paging";
 import {
+  repeatedIds,
   rethrowIfNotRowLevel,
   verifyRowsById,
   type VerifiedLookup,
@@ -813,7 +814,14 @@ export class WhitelistedAddressService extends BaseService {
     });
 
     const cache = this.buildRulesContainerCache(response);
-    for (const dto of response.result ?? []) {
+    const rows = response.result ?? [];
+    // An id the re-read returns twice is left out of the map, like a row that fails
+    // verification, so the caller's completeness check refuses to sign it.
+    const repeated = repeatedIds(rows.map((dto) => dto.id ?? ""));
+    for (const dto of rows) {
+      if (repeated.has(dto.id ?? "")) {
+        continue;
+      }
       try {
         // Verification must clear the row before its hash is signed. It also proves
         // sha256(payloadAsString) === metadata.hash (step 1), which is what makes the

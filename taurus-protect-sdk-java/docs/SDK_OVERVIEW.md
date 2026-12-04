@@ -96,6 +96,33 @@ Auto-generated from OpenAPI specifications. Contains:
 ./scripts/generate-openapi.sh  # Requires Java 11+
 ```
 
+#### Raw API access was removed (`ProtectClient.getOpenApiClient()`)
+
+`ProtectClient.getOpenApiClient()` returned the generated client, and with it every generated API
+class. It was deprecated and then **removed** (2026-12-02); `ProtectClient` exposes no way to the
+generated client any more.
+
+**Why:** the generated APIs return the server's DTOs as they are, unverified. The verification the
+SDK exists for lives in the services, so raw access skips all of it:
+
+- governance rules: SuperAdmin signatures, counted on distinct keys;
+- whitelisted addresses and assets: the full signature chain against the rules container;
+- addresses: the HSM signature;
+- requests: the metadata hash, before any approval signs it;
+- prices: the `PRICEUPDATER` signatures.
+
+The sharpest case is the governance rules, the document the HSM, whitelist and price keys are read
+from: `new GovernanceRulesApi(client.getOpenApiClient()).ruleServiceGetRules()` returned it without
+checking a single signature, so a tampered response was accepted as the trust root.
+
+The other SDKs keep the generated client out of reach: Go places it under `internal/` (the compiler
+refuses an import), Python under `_internal`, and TypeScript blocks deep imports with the `exports`
+map of its `package.json`. This getter was the last public way to it in Java.
+
+**Migrating:** use the services, such as `getGovernanceRuleService()`,
+`getWhitelistedAddressService()` or `getAddressService()`. If you need an endpoint no service wraps,
+report it as a gap: a service method can be added that verifies what the endpoint returns.
+
 ### Proto Module
 
 **Location:** `proto/src/main/java/`

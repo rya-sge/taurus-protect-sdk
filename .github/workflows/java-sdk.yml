@@ -1,0 +1,80 @@
+name: Java SDK
+
+on:
+  push:
+    paths:
+      - "taurus-protect-sdk-java/**"
+      - "scripts/resources/**"       # shared vectors the unit tests read
+      - "scripts/api-surface/**"     # docs check
+      - "docs/test-vectors/**"       # cross-SDK crypto vectors
+      - ".github/workflows/java-sdk.yml"
+  pull_request:
+    paths:
+      - "taurus-protect-sdk-java/**"
+      - "scripts/resources/**"
+      - "scripts/api-surface/**"
+      - "docs/test-vectors/**"
+      - ".github/workflows/java-sdk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: java-sdk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Unit tests, whole reactor, on the oldest and the newest supported LTS JDK. The SDK targets
+  # Java 8 and the client pom switches profiles on JDK 8 vs 9+, so both paths are exercised.
+  test:
+    name: test (jdk ${{ matrix.java }})
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ["8", "25"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: taurus-protect-sdk-java
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          # Keep ~/.m2 between runs: Maven Central rate-limits (HTTP 429) runners that
+          # download every plugin and dependency on each job.
+          cache: maven
+          cache-dependency-path: taurus-protect-sdk-java/**/pom.xml
+      - run: mvn -B test
+
+  # Static analysis and the docs check: once, on JDK 21. Not 25: PMD 7.0.0 (maven-pmd-plugin
+  # 3.23.0) cannot read Java 25 class files ("Unsupported class file major version 69"), so it
+  # resolves no JDK type and reports ~84 false violations; SpotBugs 4.8.6's ASM stops before 25
+  # too. Move this to 25 only together with a PMD and SpotBugs that support it.
+  gates:
+    name: gates (checkstyle, pmd, spotbugs, docs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: taurus-protect-sdk-java
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          # Keep ~/.m2 between runs: Maven Central rate-limits (HTTP 429) runners that
+          # download every plugin and dependency on each job.
+          cache: maven
+          cache-dependency-path: taurus-protect-sdk-java/**/pom.xml
+      # Install (checks skipped), Checkstyle/PMD/SpotBugs on the client module, the docs check;
+      # scripts/gates/docker.sh runs the same.
+      - run: ./build.sh gates

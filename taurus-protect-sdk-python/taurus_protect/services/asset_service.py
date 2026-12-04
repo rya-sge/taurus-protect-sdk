@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
-from taurus_protect.errors import APIError, IntegrityError, NotFoundError, WhitelistError
+from taurus_protect.errors import IntegrityError, NotFoundError
 from taurus_protect.helpers.address_signature_verifier import verified_address
-from taurus_protect.mappers._base import safe_bool, safe_int, safe_string
+from taurus_protect.mappers._base import safe_int, safe_string
 from taurus_protect.mappers.address import address_from_dto
 from taurus_protect.mappers.wallet import wallets_from_dto
 from taurus_protect.models.address import Address
@@ -28,49 +28,6 @@ if TYPE_CHECKING:
 
 _INTERNAL = "ADDRESS_TYPE_V2_INTERNAL"
 _WHITELISTED = "ADDRESS_TYPE_V2_WHITELISTED"
-
-
-def asset_from_dto(dto: Any) -> Optional[Asset]:
-    """
-    Convert an OpenAPI asset DTO to domain model.
-
-    Args:
-        dto: The OpenAPI DTO object.
-
-    Returns:
-        Asset model or None if dto is None.
-    """
-    if dto is None:
-        return None
-
-    return Asset(
-        id=safe_string(getattr(dto, "id", None) or getattr(dto, "currency_id", None)),
-        name=getattr(dto, "name", None),
-        symbol=getattr(dto, "symbol", None) or getattr(dto, "currency", None),
-        blockchain=getattr(dto, "blockchain", None),
-        network=getattr(dto, "network", None),
-        decimals=safe_int(getattr(dto, "decimals", 0)),
-        logo_url=getattr(dto, "logo_url", None) or getattr(dto, "logoUrl", None),
-        enabled=safe_bool(getattr(dto, "enabled", True)),
-        is_token=safe_bool(getattr(dto, "is_token", False) or getattr(dto, "isToken", False)),
-        contract_address=getattr(dto, "contract_address", None)
-        or getattr(dto, "contractAddress", None),
-    )
-
-
-def assets_from_dto(dtos: Any) -> List[Asset]:
-    """
-    Convert a list of OpenAPI asset DTOs to domain models.
-
-    Args:
-        dtos: List of OpenAPI DTO objects.
-
-    Returns:
-        List of Asset models.
-    """
-    if dtos is None:
-        return []
-    return [a for dto in dtos if (a := asset_from_dto(dto)) is not None]
 
 
 def _enum_value(value: Any) -> Optional[str]:
@@ -281,11 +238,6 @@ class AssetService(BaseService):
                 contract_address=info.contract_address,
             )
         except Exception as e:
-            # Consistent with the siblings in this file: IntegrityError is not an
-            # APIError, so omitting it here turns a security failure into a retryable
-            # ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_wallets(
@@ -348,8 +300,6 @@ class AssetService(BaseService):
             )
             return wallets, page
         except Exception as e:
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_addresses(
@@ -429,11 +379,6 @@ class AssetService(BaseService):
             )
             return verified, page
         except Exception as e:
-            # IntegrityError is NOT an APIError, so without naming it here a failed
-            # address signature check would be remapped to a retryable ServerError and a
-            # caller following isRetryable() would retry a suspected forgery.
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def query_assets(
@@ -495,8 +440,6 @@ class AssetService(BaseService):
             assets = [a for dto in resp.result or [] if (a := asset_v2_from_dto(dto)) is not None]
             return assets, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def query_asset_addresses(
@@ -569,10 +512,6 @@ class AssetService(BaseService):
                 addresses=addresses, page=page, excluded_unverified=excluded
             )
         except Exception as e:
-            # WhitelistError too: remapped, a failed whitelist verification would become
-            # a retryable ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def _verified_asset_addresses(
@@ -706,8 +645,6 @@ class AssetService(BaseService):
             ]
             return operations, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
 

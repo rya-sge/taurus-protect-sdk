@@ -45,25 +45,29 @@ class TestListValidators:
 
 
 class TestGetStakingInfo:
-    """get_staking_info reads the first stake account, asking for a page of one."""
+    """get_staking_info returns the address's stake account (Solana), read from the wire."""
 
     def _service(self) -> StakingService:
         ac = api_client()
         return StakingService(ac, StakingApi(ac))
 
     def test_raises_on_invalid_address_id(self) -> None:
-        with pytest.raises(ValueError, match="address_id must be positive"):
+        with pytest.raises(ValueError, match="address_id"):
             self._service().get_staking_info(address_id=0)
 
-    def test_returns_empty_info_when_no_data(self) -> None:
-        with StubTransport({}) as transport:
-            info = self._service().get_staking_info(address_id=123)
+    def test_returns_none_when_the_address_has_no_stake_account(self) -> None:
+        with StubTransport({}):
+            assert self._service().get_staking_info(address_id=42) is None
 
-        assert info.address_id == "123"
-        assert transport.last.query == [("addressId", "123"), ("cursor.pageSize", "1")]
+    def test_reads_the_stake_account(self) -> None:
+        reply = {"stakeAccounts": [{
+            "id": "s1", "addressId": "42", "accountAddress": "Stake111", "accountType": "StakeAccountTypeSolana",
+            "solanaStakeAccount": {"state": "active", "validatorAddress": "Vote111", "activeBalance": "1000000000"},
+        }]}
+        with StubTransport(reply) as transport:
+            account = self._service().get_staking_info(address_id=42)
 
-    def test_reads_the_stake_accounts_field(self) -> None:
-        with StubTransport({"stakeAccounts": [{"id": "sa1", "addressId": "42"}]}):
-            info = self._service().get_staking_info(address_id=42)
-
-        assert info.address_id == "42"
+        assert (account.id, account.account_address) == ("s1", "Stake111")
+        assert account.solana_stake_account.validator_address == "Vote111"
+        assert account.solana_stake_account.active_balance == "1000000000"
+        assert transport.last.param("addressId") == "42"

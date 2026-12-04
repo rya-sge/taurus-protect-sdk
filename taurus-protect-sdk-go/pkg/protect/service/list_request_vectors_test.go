@@ -38,7 +38,7 @@ const listRequestVectorsRelPath = "../../../../scripts/resources/list-request-ve
 // The file's declared totals, asserted so a vector added without being consumed here fails.
 const (
 	listRequestVectorMethods = 53
-	listRequestVectorCount   = 278
+	listRequestVectorCount   = 280
 )
 
 // notWrappedOperations are paged operations the Go SDK has no method for.
@@ -91,6 +91,8 @@ type canonicalOptions struct {
 	Provider           string
 	Label              string
 	Currency           string
+	Blockchain         string
+	Network            string
 }
 
 func decodeCanonicalOptions(raw map[string]json.RawMessage) (canonicalOptions, error) {
@@ -122,6 +124,10 @@ func decodeCanonicalOptions(raw map[string]json.RawMessage) (canonicalOptions, e
 			target = &o.Label
 		case "currency":
 			target = &o.Currency
+		case "blockchain":
+			target = &o.Blockchain
+		case "network":
+			target = &o.Network
 		default:
 			return o, fmt.Errorf("canonical option %q has no Go option field", name)
 		}
@@ -193,8 +199,8 @@ var listAdapters = map[string]listAdapter{
 		_, p, err := s.addresses.ListAddresses(ctx, &model.ListAddressesOptions{Limit: o.Limit, Offset: o.Offset, ExcludeDisabled: o.ExcludeDisabled})
 		return offsetObs(p), err
 	}},
-	"WalletService_GetWalletsV2": {[]string{"limit", "offset", "exclude_disabled"}, func(ctx context.Context, s *vectorServices, _ map[string]string, o canonicalOptions) (observation, error) {
-		_, p, err := s.wallets.ListWallets(ctx, &model.ListWalletsOptions{Limit: o.Limit, Offset: o.Offset, ExcludeDisabled: o.ExcludeDisabled})
+	"WalletService_GetWalletsV2": {[]string{"limit", "offset", "exclude_disabled", "blockchain", "network"}, func(ctx context.Context, s *vectorServices, _ map[string]string, o canonicalOptions) (observation, error) {
+		_, p, err := s.wallets.ListWallets(ctx, &model.ListWalletsOptions{Limit: o.Limit, Offset: o.Offset, ExcludeDisabled: o.ExcludeDisabled, Blockchain: o.Blockchain, Network: o.Network})
 		return offsetObs(p), err
 	}},
 	"WhitelistService_GetWhitelistedAddresses": {offsetOptions, func(ctx context.Context, s *vectorServices, _ map[string]string, o canonicalOptions) (observation, error) {

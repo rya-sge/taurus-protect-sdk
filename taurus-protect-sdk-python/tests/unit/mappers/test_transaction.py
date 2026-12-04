@@ -1,125 +1,99 @@
-"""Unit tests for transaction mapper."""
+"""Transaction mapper, from wire JSON.
 
-from types import SimpleNamespace
+Until 1.1.0 ``block_height`` and the record time read fields the API does not send (``block_height``,
+``block_number``, ``created_at``), so they were always empty; the wire has ``block`` and
+``receptionDate``. ``wallet_id``, ``address_id``, ``block_hash`` and ``confirmations`` had no wire
+field at all. Fixtures are generated transactions built from wire JSON.
+"""
 
-import pytest
+from datetime import datetime, timezone
 
+from taurus_protect._internal.openapi.models.tgvalidatord_transaction import TgvalidatordTransaction
 from taurus_protect.mappers.transaction import map_transaction, map_transactions
+
+ISO = "2024-06-15T12:00:00Z"
+T = datetime(2024, 6, 15, 12, 0, tzinfo=timezone.utc)
 
 
 class TestMapTransaction:
-    """Tests for map_transaction function."""
-
-    def test_maps_all_fields(self) -> None:
-        dto = SimpleNamespace(
-            id="tx-1",
-            request_id="req-1",
-            wallet_id="w-1",
-            address_id="a-1",
-            currency="BTC",
-            blockchain="BTC",
-            tx_hash="0xabc",
-            hash=None,
-            block_height=100,
-            block_number=None,
-            block_hash="0xblock",
-            amount="1.5",
-            fee="0.001",
-            direction="OUTGOING",
-            status="CONFIRMED",
-            confirmations=6,
-            created_at="2024-01-15T10:30:00Z",
-            creation_date=None,
-            confirmed_at="2024-01-15T11:00:00Z",
-            confirmation_date=None,
+    def test_maps_every_wire_field(self) -> None:
+        dto = TgvalidatordTransaction.from_dict(
+            {
+                "id": "tx-1",
+                "uniqueId": "u-1",
+                "transactionId": "t-1",
+                "requestId": "r-1",
+                "hash": "0xabc",
+                "direction": "outgoing",
+                "type": "transfer",
+                "status": "CONFIRMED",
+                "currency": "ETH",
+                "blockchain": "ETH",
+                "network": "mainnet",
+                "amount": "1000",
+                "amountMainUnit": "0.000000000000001",
+                "fee": "21000",
+                "feeMainUnit": "0.000000000000021",
+                "block": "20000000",
+                "confirmationBlock": "20000012",
+                "isConfirmed": True,
+                "receptionDate": ISO,
+                "confirmationDate": ISO,
+                "sources": [
+                    {
+                        "address": "0xfrom",
+                        "label": "hot",
+                        "amount": "1000",
+                        "internalAddressId": "42",
+                    }
+                ],
+                "destinations": [
+                    {"address": "0xto", "whitelistedAddressId": "7", "type": "whitelisted"}
+                ],
+            }
         )
-        result = map_transaction(dto)
-        assert result.id == "tx-1"
-        assert result.request_id == "req-1"
-        assert result.wallet_id == "w-1"
-        assert result.currency == "BTC"
-        assert result.tx_hash == "0xabc"
-        assert result.block_height == 100
-        assert result.amount == "1.5"
-        assert result.fee == "0.001"
-        assert result.direction == "OUTGOING"
-        assert result.status == "CONFIRMED"
-        assert result.confirmations == 6
-
-    def test_uses_fallback_hash_field(self) -> None:
-        dto = SimpleNamespace(
-            id="tx-2",
-            request_id=None,
-            wallet_id=None,
-            address_id=None,
-            currency="ETH",
-            blockchain="ETH",
-            tx_hash=None,
-            hash="0xfallback",
-            block_height=None,
-            block_number=200,
-            block_hash=None,
-            amount="0",
-            fee="0",
-            direction="INCOMING",
-            status="PENDING",
-            confirmations=0,
-            created_at=None,
-            creation_date="2024-06-01T10:30:00Z",
-            confirmed_at=None,
-            confirmation_date=None,
+        tx = map_transaction(dto)
+        assert (tx.id, tx.unique_id, tx.transaction_id, tx.request_id, tx.tx_hash) == (
+            "tx-1",
+            "u-1",
+            "t-1",
+            "r-1",
+            "0xabc",
         )
-        result = map_transaction(dto)
-        assert result.tx_hash == "0xfallback"
-        assert result.block_height == 200
-
-    def test_handles_all_none_fields(self) -> None:
-        dto = SimpleNamespace(
-            id=None,
-            request_id=None,
-            wallet_id=None,
-            address_id=None,
-            currency=None,
-            blockchain=None,
-            tx_hash=None,
-            hash=None,
-            block_height=None,
-            block_number=None,
-            block_hash=None,
-            amount=None,
-            fee=None,
-            direction=None,
-            status=None,
-            confirmations=None,
-            created_at=None,
-            creation_date=None,
-            confirmed_at=None,
-            confirmation_date=None,
+        assert (tx.direction, tx.type, tx.status, tx.network) == (
+            "outgoing",
+            "transfer",
+            "CONFIRMED",
+            "mainnet",
         )
-        result = map_transaction(dto)
-        assert result.id == ""
-        assert result.confirmations == 0
+        assert (tx.amount, tx.fee, tx.fee_main_unit) == ("1000", "21000", "0.000000000000021")
+        assert (tx.block_height, tx.confirmation_block, tx.is_confirmed) == (
+            20000000,
+            "20000012",
+            True,
+        )
+        assert (tx.reception_date, tx.confirmed_at) == (T, T)
+        assert [(s.address, s.label, s.internal_address_id) for s in tx.sources] == [
+            ("0xfrom", "hot", "42")
+        ]
+        assert [(d.address, d.whitelisted_address_id, d.type) for d in tx.destinations] == [
+            ("0xto", "7", "whitelisted")
+        ]
+
+    def test_handles_a_transaction_with_only_an_id(self) -> None:
+        tx = map_transaction(TgvalidatordTransaction.from_dict({"id": "tx-2"}))
+        assert tx.id == "tx-2"
+        assert tx.block_height is None and tx.reception_date is None
+        assert tx.sources == [] and tx.destinations == []
 
 
 class TestMapTransactions:
-    """Tests for map_transactions function."""
-
     def test_maps_list(self) -> None:
         dtos = [
-            SimpleNamespace(
-                id="1", request_id=None, wallet_id=None, address_id=None,
-                currency="BTC", blockchain="BTC", tx_hash="0xa", hash=None,
-                block_height=1, block_number=None, block_hash=None,
-                amount="1", fee="0", direction="OUT", status="OK",
-                confirmations=1, created_at=None, creation_date=None,
-                confirmed_at=None, confirmation_date=None,
-            ),
+            TgvalidatordTransaction.from_dict({"id": "a"}),
+            TgvalidatordTransaction.from_dict({"id": "b"}),
         ]
-        result = map_transactions(dtos)
-        assert len(result) == 1
+        assert [t.id for t in map_transactions(dtos)] == ["a", "b"]
 
-    def test_returns_empty_for_none(self) -> None:
-        assert map_transactions(None) == []
-
-    def test_returns_empty_for_empty(self) -> None:
-        assert map_transactions([]) == []
+    def test_empty(self) -> None:
+        assert map_transactions(None) == [] and map_transactions([]) == []

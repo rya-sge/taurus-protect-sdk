@@ -6,6 +6,12 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
+from taurus_protect._internal.openapi.models.tgvalidatord_tn_shared_address import (
+    TgvalidatordTnSharedAddress,
+)
+from taurus_protect._internal.openapi.models.tgvalidatord_tn_shared_asset import (
+    TgvalidatordTnSharedAsset,
+)
 from taurus_protect.models.pagination import CursorPage, cursor_page
 from taurus_protect.models.taurus_network.sharing import (
     ListSharedAddressesOptions,
@@ -20,72 +26,89 @@ if TYPE_CHECKING:
 @dataclass
 class SharedAddressTrail:
     """
-    Trail entry for a shared address status change.
+    One entry of a shared address's status history. Same shape as the Go ``SharedAddressTrail``.
 
-    Attributes:
-        status: The status at this point in the trail.
-        changed_at: When the status changed.
+    Until 1.1.0 this was ``(status, changed_at)``, read from a ``trail`` list the API does not
+    have (it is ``trails``), so the history was always empty.
     """
 
-    status: str = ""
-    changed_at: Optional[datetime] = None
+    id: str = ""
+    shared_address_id: str = ""
+    address_status: str = ""
+    comment: str = ""
+    created_at: Optional[datetime] = None
 
 
 @dataclass
 class SharedAddress:
     """
-    A shared address in Taurus Network.
+    An address shared with another participant. Same shape as the Go ``SharedAddress``, without
+    its proof of ownership (nothing verifies it yet; see TODOS.md).
 
-    Represents an address shared between two participants for settlement
-    and collateral operations.
-
-    Attributes:
-        id: The shared address ID.
-        owner_participant_id: The participant who owns/shared the address.
-        target_participant_id: The participant the address is shared with.
-        address_id: The underlying address ID.
-        address: The blockchain address string.
-        blockchain: The blockchain type (e.g., ETH, BTC).
-        network: The network (e.g., mainnet, testnet).
-        status: Current sharing status.
-        key_value_attributes: Key-value attributes attached to the shared address.
-        trail: Status change trail.
-        created_at: When the sharing was created.
-        updated_at: When the sharing was last updated.
+    Until 1.1.0 ``address_id`` and ``key_value_attributes`` were read from fields the API does not
+    have; the internal address is ``internal_address_id``.
     """
 
     id: str = ""
+    internal_address_id: str = ""
+    whitelisted_address_id: str = ""
     owner_participant_id: str = ""
     target_participant_id: str = ""
-    address_id: str = ""
-    address: str = ""
     blockchain: str = ""
     network: str = ""
-    status: str = ""
-    key_value_attributes: List[Dict[str, str]] = field(default_factory=list)
-    trail: List[SharedAddressTrail] = field(default_factory=list)
+    address: str = ""
+    origin_label: str = ""
+    origin_creation_date: Optional[datetime] = None
+    origin_deletion_date: Optional[datetime] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
+    target_accepted_at: Optional[datetime] = None
+    status: str = ""
+    pledges_count: Optional[str] = None
+    trails: List[SharedAddressTrail] = field(default_factory=list)
+
+
+@dataclass
+class SharedAssetTrail:
+    """One entry of a shared asset's status history. Same shape as the Go ``SharedAssetTrail``."""
+
+    id: str = ""
+    shared_asset_id: str = ""
+    asset_status: str = ""
+    comment: str = ""
+    created_at: Optional[datetime] = None
 
 
 @dataclass
 class SharedAsset:
     """
-    A shared whitelisted asset in Taurus Network.
+    A whitelisted asset shared between two participants. Same fields as the Go ``SharedAsset``.
 
-    Represents a whitelisted contract/asset shared between two participants.
+    ``whitelisted_contract_id`` is the wire's ``wlContractAddressID``. Until 1.1.0 it was read
+    from a name the API does not send, so it was always empty, and the asset's name, symbol,
+    decimals, token id, kind, dates and history were not mapped.
 
     Attributes:
         id: The shared asset ID.
-        owner_participant_id: The participant who owns/shared the asset.
+        owner_participant_id: The participant who shared the asset.
         target_participant_id: The participant the asset is shared with.
-        whitelisted_contract_id: The underlying whitelisted contract ID.
-        blockchain: The blockchain type.
+        whitelisted_contract_id: The underlying whitelisted contract address ID.
+        blockchain: The blockchain.
         network: The network.
+        name: Asset name.
+        symbol: Asset symbol.
+        decimals: Asset decimals.
         contract_address: The contract address.
+        token_id: Token id (NFTs).
+        kind: Asset kind.
         status: Current sharing status.
+        origin_creation_date: When the owner created the asset.
+        origin_deletion_date: When the owner deleted it, if it did.
+        target_accepted_at: When the target accepted the share.
+        target_rejected_at: When the target rejected it.
         created_at: When the sharing was created.
         updated_at: When the sharing was last updated.
+        trails: The sharing's status history.
     """
 
     id: str = ""
@@ -94,10 +117,20 @@ class SharedAsset:
     whitelisted_contract_id: str = ""
     blockchain: str = ""
     network: str = ""
+    name: str = ""
+    symbol: str = ""
+    decimals: str = ""
     contract_address: str = ""
+    token_id: str = ""
+    kind: str = ""
     status: str = ""
+    origin_creation_date: Optional[datetime] = None
+    origin_deletion_date: Optional[datetime] = None
+    target_accepted_at: Optional[datetime] = None
+    target_rejected_at: Optional[datetime] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
+    trails: List[SharedAssetTrail] = field(default_factory=list)
 
 
 @dataclass
@@ -130,61 +163,79 @@ class ShareWhitelistedAssetRequest:
     whitelisted_contract_id: str
 
 
-def _shared_address_from_dto(dto: Any) -> Optional[SharedAddress]:
-    """Convert OpenAPI shared address DTO to domain model."""
+def _raw(value: Any) -> str:
+    """The raw wire value of a generated enum: an unknown one keeps its string in ``.value``."""
+    return "" if value is None else str(getattr(value, "value", value))
+
+
+def _shared_address_from_dto(dto: Optional[TgvalidatordTnSharedAddress]) -> Optional[SharedAddress]:
+    """Convert a generated shared address to the domain model, reading only the fields it has."""
     if dto is None:
         return None
-
-    key_value_attributes = []
-    for attr in getattr(dto, "key_value_attributes", None) or []:
-        key_value_attributes.append(
-            {
-                "key": getattr(attr, "key", "") or "",
-                "value": getattr(attr, "value", "") or "",
-            }
-        )
-
-    trail = []
-    for entry in getattr(dto, "trail", None) or []:
-        trail.append(
-            SharedAddressTrail(
-                status=getattr(entry, "status", "") or "",
-                changed_at=getattr(entry, "changed_at", None),
-            )
-        )
-
     return SharedAddress(
-        id=getattr(dto, "id", "") or "",
-        owner_participant_id=getattr(dto, "owner_participant_id", "") or "",
-        target_participant_id=getattr(dto, "target_participant_id", "") or "",
-        address_id=getattr(dto, "address_id", "") or "",
-        address=getattr(dto, "address", "") or "",
-        blockchain=getattr(dto, "blockchain", "") or "",
-        network=getattr(dto, "network", "") or "",
-        status=getattr(dto, "status", "") or "",
-        key_value_attributes=key_value_attributes,
-        trail=trail,
-        created_at=getattr(dto, "created_at", None),
-        updated_at=getattr(dto, "updated_at", None),
+        id=dto.id or "",
+        internal_address_id=dto.internal_address_id or "",
+        whitelisted_address_id=dto.wladdress_id or "",
+        owner_participant_id=dto.owner_participant_id or "",
+        target_participant_id=dto.target_participant_id or "",
+        blockchain=dto.blockchain or "",
+        network=dto.network or "",
+        address=dto.address or "",
+        origin_label=dto.origin_label or "",
+        origin_creation_date=dto.origin_creation_date,
+        origin_deletion_date=dto.origin_deletion_date,
+        created_at=dto.created_at,
+        updated_at=dto.updated_at,
+        target_accepted_at=dto.target_accepted_at,
+        status=_raw(dto.status),
+        pledges_count=dto.pledges_count,
+        trails=[
+            SharedAddressTrail(
+                id=t.id or "",
+                shared_address_id=t.shared_address_id or "",
+                address_status=_raw(t.address_status),
+                comment=t.comment or "",
+                created_at=t.created_at,
+            )
+            for t in dto.trails or []
+        ],
     )
 
 
-def _shared_asset_from_dto(dto: Any) -> Optional[SharedAsset]:
-    """Convert OpenAPI shared asset DTO to domain model."""
+def _shared_asset_from_dto(dto: Optional[TgvalidatordTnSharedAsset]) -> Optional[SharedAsset]:
+    """Map a generated shared asset, reading only the fields it has."""
     if dto is None:
         return None
-
     return SharedAsset(
-        id=getattr(dto, "id", "") or "",
-        owner_participant_id=getattr(dto, "owner_participant_id", "") or "",
-        target_participant_id=getattr(dto, "target_participant_id", "") or "",
-        whitelisted_contract_id=getattr(dto, "whitelisted_contract_id", "") or "",
-        blockchain=getattr(dto, "blockchain", "") or "",
-        network=getattr(dto, "network", "") or "",
-        contract_address=getattr(dto, "contract_address", "") or "",
-        status=getattr(dto, "status", "") or "",
-        created_at=getattr(dto, "created_at", None),
-        updated_at=getattr(dto, "updated_at", None),
+        id=dto.id or "",
+        owner_participant_id=dto.owner_participant_id or "",
+        target_participant_id=dto.target_participant_id or "",
+        whitelisted_contract_id=dto.wl_contract_address_id or "",
+        blockchain=dto.blockchain or "",
+        network=dto.network or "",
+        name=dto.name or "",
+        symbol=dto.symbol or "",
+        decimals=dto.decimals or "",
+        contract_address=dto.contract_address or "",
+        token_id=dto.token_id or "",
+        kind=dto.kind or "",
+        status=_raw(dto.status),
+        origin_creation_date=dto.origin_creation_date,
+        origin_deletion_date=dto.origin_deletion_date,
+        target_accepted_at=dto.target_accepted_at,
+        target_rejected_at=dto.target_rejected_at,
+        created_at=dto.created_at,
+        updated_at=dto.updated_at,
+        trails=[
+            SharedAssetTrail(
+                id=t.id or "",
+                shared_asset_id=t.shared_asset_id or "",
+                asset_status=_raw(t.asset_status),
+                comment=t.comment or "",
+                created_at=t.created_at,
+            )
+            for t in dto.trails or []
+        ],
     )
 
 
@@ -264,12 +315,6 @@ class SharingService(BaseService):
             ]
             return addresses, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def share_address(self, request: ShareAddressRequest) -> None:
@@ -302,12 +347,6 @@ class SharingService(BaseService):
 
             self._shared_api.taurus_network_service_share_address(body=body)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def unshare_address(self, shared_address_id: str) -> None:
@@ -332,12 +371,6 @@ class SharingService(BaseService):
                 tn_shared_address_id=shared_address_id, body={}
             )
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     # =========================================================================
@@ -384,12 +417,6 @@ class SharingService(BaseService):
             ]
             return assets, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def share_whitelisted_asset(self, request: ShareWhitelistedAssetRequest) -> None:
@@ -416,12 +443,6 @@ class SharingService(BaseService):
 
             self._shared_api.taurus_network_service_share_whitelisted_asset(body=body)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def unshare_whitelisted_asset(self, shared_asset_id: str) -> None:
@@ -446,10 +467,4 @@ class SharingService(BaseService):
                 tn_shared_asset_id=shared_asset_id, body={}
             )
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if type(e).__name__ == "ApiException":
-                raise self._handle_error(e) from e
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e

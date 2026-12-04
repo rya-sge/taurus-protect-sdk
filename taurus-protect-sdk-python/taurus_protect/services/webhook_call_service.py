@@ -5,6 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, List, Optional, Tuple, Union
 
+from taurus_protect.errors import (
+    NotFoundError,
+)
 from taurus_protect.mappers.webhook import webhook_calls_from_dto
 from taurus_protect.models.pagination import (
     MAX_PAGE_SIZE,
@@ -201,8 +204,6 @@ class WebhookCallService(BaseService):
         """
         self._validate_required(call_id, "call_id")
 
-        from taurus_protect.errors import NotFoundError
-
         cursor: Optional[str] = None
         while True:
             calls, page = self.list(page_size=MAX_PAGE_SIZE, cursor=cursor)
@@ -222,8 +223,4 @@ class WebhookCallService(BaseService):
             calls = webhook_calls_from_dto(resp.calls or [])
             return calls, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e

@@ -43,7 +43,7 @@ func (s *TokenMetadataService) GetCryptoPunkMetadata(ctx context.Context, networ
 	}
 
 	if resp.Result == nil {
-		return nil, fmt.Errorf("CryptoPunk metadata not found")
+		return nil, notFound("CryptoPunk metadata")
 	}
 
 	return mapper.CryptoPunkMetadataFromDTO(resp.Result), nil
@@ -81,7 +81,7 @@ func (s *TokenMetadataService) GetERCTokenMetadata(ctx context.Context, network,
 	}
 
 	if resp.Result == nil {
-		return nil, fmt.Errorf("ERC token metadata not found")
+		return nil, notFound("ERC token metadata")
 	}
 
 	return mapper.ERCTokenMetadataFromDTO(resp.Result), nil

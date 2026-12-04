@@ -16,6 +16,7 @@ from taurus_protect.models.pagination import (
     resolve_page_size,
 )
 from taurus_protect.services._base import BaseService
+from taurus_protect.services._repeated_ids import repeated_id_reason, repeated_ids
 
 # validatord caps an addressIds filter at 50.
 MAX_ADDRESS_IDS = 50
@@ -111,12 +112,6 @@ class AddressService(BaseService):
 
             return address
         except Exception as e:
-
-            # IntegrityError is NOT an APIError, so without naming it here a failed HSM
-            # signature check would be remapped to a retryable ServerError(500) and a
-            # caller following is_retryable() would retry a suspected forgery.
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def _verified_address(
@@ -262,12 +257,6 @@ class AddressService(BaseService):
             )
             return addresses, pagination
         except Exception as e:
-
-            # IntegrityError is NOT an APIError, so without naming it here a failed HSM
-            # signature check would be remapped to a retryable ServerError(500) and a
-            # caller following is_retryable() would retry a suspected forgery.
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def _verified_addresses_by_id(
@@ -278,7 +267,8 @@ class AddressService(BaseService):
 
         One request per ``MAX_ADDRESS_IDS`` ids. A row whose signature is missing or does
         not verify is reported under its id, not raised, so the caller decides without
-        it. A rules container that cannot verify any address is not a property of one
+        it; so is an id the reply returns more than once, none of whose copies is used.
+        A rules container that cannot verify any address is not a property of one
         row, so it aborts the call, as does any request error.
 
         Args:
@@ -304,7 +294,13 @@ class AddressService(BaseService):
                 resp = self._addresses_api.wallet_service_get_addresses(
                     address_ids=chunk, limit=str(len(chunk))
                 )
-                for dto in resp.result or []:
+                rows = list(resp.result or [])
+                repeated = repeated_ids(dto.id for dto in rows)
+                for row_id in repeated:
+                    failed[row_id] = repeated_id_reason(row_id)
+                for dto in rows:
+                    if str(dto.id) in repeated:
+                        continue
                     try:
                         address = self._verified_address(dto, rules_container)
                     except ContainerIntegrityError:
@@ -315,8 +311,6 @@ class AddressService(BaseService):
                     if address is not None and address.id:
                         verified[str(address.id)] = address
         except Exception as e:
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
         return verified, failed
 
@@ -403,11 +397,6 @@ class AddressService(BaseService):
 
             return address
         except Exception as e:
-
-            # See list(): an unverifiable freshly-created address must not be reported
-            # as a retryable server error -- retrying would create a second address.
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def create_attribute(
@@ -439,9 +428,6 @@ class AddressService(BaseService):
             }
             self._addresses_api.wallet_service_create_address_attributes(str(address_id), body=body)
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def delete_attribute(
@@ -470,9 +456,6 @@ class AddressService(BaseService):
                 str(address_id), str(attribute_id)
             )
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_proof_of_reserve(
@@ -503,9 +486,6 @@ class AddressService(BaseService):
             )
             return getattr(resp, "result", None)
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def _verify_address_signature(

@@ -12,7 +12,8 @@ suite, by `build.sh`, or by a script at the repo root:
 | Gate | File / command | Covers | Enforced |
 |---|---|---|---|
 | Cell wire parity | `scripts/resources/governance-cell-vectors.json` (39 vectors) | Each typed `RuleCell` encodes to exact recorded bytes and decodes back | all 4 unit suites |
-| Lossless / non-canonical parity | `scripts/resources/governance-lossless-vectors.json` (8 vectors) | Schema-newer and deliberately non-canonical wire forms survive a round trip | all 4 unit suites |
+| Lossless / non-canonical parity | `scripts/resources/governance-lossless-vectors.json` (11 vectors) | Schema-newer and deliberately non-canonical wire forms survive a round trip | all 4 unit suites |
+| Request-list exclusions | `scripts/resources/request-list-exclusion-vectors.json` (7 pages) | Excluded request rows are named `{id, reason}` on the result; rows returned with none verifying is an integrity error | all 4 unit suites |
 | Authorization-error parsing | `scripts/resources/authorization-error-vectors.json` (8 vectors) | The 403 role-list parser agrees on every server wording | all 4 unit suites |
 | Verification behaviour | `scripts/resources/verification-behaviour-vectors.json` (`rule_key` 12, `hash_coverage` 8, `contains_hash` 7, `memo_key` 8, **`legacy_hash` 7**, **`rule_tier_candidates` 5**) | The verification primitives: which `(blockchain, network)` selects the rules, hash coverage, memo-key injectivity, **which payload step 6 parses**, **which rule tiers apply when the network is unsigned** | all 4 unit suites |
 | Signed fixtures | `scripts/resources/verification-signed-fixtures.json` (10 SuperAdmin + 8 group vectors) | Both thresholds count DISTINCT SIGNING KEYS, not signature entries | all 4 unit suites |
@@ -512,6 +513,14 @@ server-side answer about which values `RequestStatus` can actually take. Earlier
 this report claimed "43 values matching the Java source of truth" in all four, and listed 38
 names, 23 of which were not in `RequestStatus.java`.
 
+**`SignedRequest.attributes` is mapped in all four SDKs (resolved 2026-12-02).** The spec and all
+four generated clients carry `attributes` (`id`, `key`, `value`, `contentType`) on each signed
+request; some chains put the on-chain hash there as `transaction_hash` (Canton, ICP). Java and Go
+mapped them (Go since 2026-11-03); Python and TypeScript dropped them until 2026-12-02. Python
+reuses its shared `Attribute` model (`id` as an int, like `Request.attributes`), TypeScript has a
+`SignedRequestAttribute` (`id` as a string, like Go); both return an empty list when the server
+sends none, where Go returns nil.
+
 ## Deferred work
 
 Captured with full context in [`TODOS.md`](../TODOS.md):
@@ -541,7 +550,7 @@ cd taurus-protect-sdk-java && mvn compile -o -pl client \
 cd taurus-protect-sdk-python && .venv/bin/python -m pytest tests/unit -o addopts= -q
 
 # TypeScript
-cd taurus-protect-sdk-typescript && ./build.sh unit && npx eslint src --ext .ts
+cd taurus-protect-sdk-typescript && ./build.sh unit && npm run lint
 
 # Cross-SDK gates
 ./scripts/api-surface/generate.sh all check    # surface parity + docs match code

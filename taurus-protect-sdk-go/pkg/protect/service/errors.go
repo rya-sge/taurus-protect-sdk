@@ -117,6 +117,15 @@ type APIError struct {
 	RetryAfter time.Duration
 }
 
+// notFound is the one shape a single read returns when the server's reply carries nothing: a
+// 404 *APIError, exactly what the server itself returns for a missing entity. So
+// errors.Is(err, protect.ErrNotFound) holds and IsRetryable is false. Reads used to report this
+// three ways: (nil, nil), an untyped fmt.Errorf("… not found"), or a real 404, and a consumer
+// had to map all three by hand.
+func notFound(what string) *APIError {
+	return &APIError{Code: 404, Message: what + " not found"}
+}
+
 func (e *APIError) Error() string {
 	switch {
 	case e.Description != "" && e.Message != "":

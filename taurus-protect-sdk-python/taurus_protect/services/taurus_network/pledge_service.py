@@ -10,24 +10,19 @@ from cryptography.hazmat.primitives.asymmetric.ec import EllipticCurvePrivateKey
 
 from taurus_protect.crypto.hashing import calculate_hex_hash
 from taurus_protect.crypto.signing import sign_data
-from taurus_protect.errors import (
-    APIError,
-    IntegrityError,
-    NotFoundError,
-    WhitelistError,
-)
+from taurus_protect.errors import APIError, IntegrityError, NotFoundError, ServerError
 from taurus_protect.mappers.taurus_network.pledge import (
-    pledge_action_from_dto,
     pledge_actions_from_dto,
     pledge_from_dto,
-    pledge_withdrawal_from_dto,
     pledge_withdrawals_from_dto,
     pledges_from_dto,
 )
 from taurus_protect.models.pagination import CursorPage, cursor_page
 from taurus_protect.models.taurus_network.pledge import (
     AddPledgeCollateralRequest,
+    AddPledgeCollateralResult,
     CreatePledgeRequest,
+    CreatePledgeResult,
     InitiateWithdrawPledgeRequest,
     ListPledgeActionsOptions,
     ListPledgesOptions,
@@ -37,8 +32,10 @@ from taurus_protect.models.taurus_network.pledge import (
     PledgeWithdrawal,
     RejectPledgeActionsRequest,
     RejectPledgeRequest,
+    UnpledgeResult,
     UpdatePledgeRequest,
     WithdrawPledgeRequest,
+    WithdrawPledgeResult,
 )
 from taurus_protect.services._base import BaseService
 
@@ -154,9 +151,6 @@ class PledgeService(BaseService):
 
             return pledge
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_pledges(
@@ -195,15 +189,12 @@ class PledgeService(BaseService):
             pledges = pledges_from_dto(resp.pledges or [])
             return pledges, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def create_pledge(
         self,
         req: CreatePledgeRequest,
-    ) -> Tuple[Pledge, PledgeAction]:
+    ) -> CreatePledgeResult:
         """
         Create a new pledge.
 
@@ -215,7 +206,7 @@ class PledgeService(BaseService):
             req: Pledge creation parameters.
 
         Returns:
-            Tuple of (created pledge, pledge action requiring approval).
+            The created pledge and the id of the pledge action approvers sign.
 
         Raises:
             ValueError: If required fields are missing.
@@ -258,27 +249,13 @@ class PledgeService(BaseService):
 
             resp = self._pledge_api.taurus_network_service_create_pledge(body=body)
 
-            pledge_result = getattr(resp, "result", None)
-            if pledge_result is None:
-
-                raise APIError(500, "Failed to create pledge: no result returned")
-
-            pledge = pledge_from_dto(pledge_result)
+            # The reply carries the pledge and the pledge action id; it has no `action` (nor `result` beyond the pledge), which this
+            # used to require, so every successful call raised a 500 and a retry wrote twice.
+            pledge = pledge_from_dto(resp.result)
             if pledge is None:
-
-                raise APIError(500, "Failed to create pledge: invalid response")
-
-            action_result = getattr(resp, "action", None)
-            action = pledge_action_from_dto(action_result)
-            if action is None:
-
-                raise APIError(500, "Failed to create pledge: no action returned")
-
-            return pledge, action
+                raise ServerError("failed to create pledge: the reply carries no pledge")
+            return CreatePledgeResult(pledge=pledge, pledge_action_id=resp.pledge_action_id)
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def update_pledge(
@@ -332,16 +309,13 @@ class PledgeService(BaseService):
 
             return pledge
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def add_pledge_collateral(
         self,
         pledge_id: str,
         req: AddPledgeCollateralRequest,
-    ) -> Tuple[Pledge, PledgeAction]:
+    ) -> AddPledgeCollateralResult:
         """
         Add collateral to an existing pledge.
 
@@ -353,7 +327,7 @@ class PledgeService(BaseService):
             req: Collateral addition parameters.
 
         Returns:
-            Tuple of (updated pledge, pledge action requiring approval).
+            The id of the pledge action approvers sign.
 
         Raises:
             ValueError: If arguments are invalid.
@@ -372,34 +346,17 @@ class PledgeService(BaseService):
                 body=body,
             )
 
-            pledge_result = getattr(resp, "result", None)
-            if pledge_result is None:
-
-                raise APIError(500, "Failed to add collateral: no result returned")
-
-            pledge = pledge_from_dto(pledge_result)
-            if pledge is None:
-
-                raise APIError(500, "Failed to add collateral: invalid response")
-
-            action_result = getattr(resp, "action", None)
-            action = pledge_action_from_dto(action_result)
-            if action is None:
-
-                raise APIError(500, "Failed to add collateral: no action returned")
-
-            return pledge, action
+            # The reply carries the pledge action id only; it has no `action` (nor `result`), which this
+            # used to require, so every successful call raised a 500 and a retry wrote twice.
+            return AddPledgeCollateralResult(pledge_action_id=resp.pledge_action_id)
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def withdraw_pledge(
         self,
         pledge_id: str,
         req: WithdrawPledgeRequest,
-    ) -> Tuple[PledgeWithdrawal, PledgeAction]:
+    ) -> WithdrawPledgeResult:
         """
         Withdraw from a pledge (pledgee operation).
 
@@ -412,7 +369,7 @@ class PledgeService(BaseService):
             req: Withdrawal parameters.
 
         Returns:
-            Tuple of (withdrawal record, pledge action).
+            The pledge withdrawal id and the id of the pledge action approvers sign.
 
         Raises:
             ValueError: If arguments are invalid.
@@ -437,34 +394,20 @@ class PledgeService(BaseService):
                 body=body,
             )
 
-            withdrawal_result = getattr(resp, "result", None)
-            if withdrawal_result is None:
-
-                raise APIError(500, "Failed to withdraw: no result returned")
-
-            withdrawal = pledge_withdrawal_from_dto(withdrawal_result)
-            if withdrawal is None:
-
-                raise APIError(500, "Failed to withdraw: invalid response")
-
-            action_result = getattr(resp, "action", None)
-            action = pledge_action_from_dto(action_result)
-            if action is None:
-
-                raise APIError(500, "Failed to withdraw: no action returned")
-
-            return withdrawal, action
+            # The reply carries the pledge withdrawal id and the pledge action id; it has no `action` (nor `result`), which this
+            # used to require, so every successful call raised a 500 and a retry wrote twice.
+            return WithdrawPledgeResult(
+                pledge_withdrawal_id=resp.pledge_withdrawal_id,
+                pledge_action_id=resp.pledge_action_id,
+            )
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def initiate_withdraw_pledge(
         self,
         pledge_id: str,
         req: InitiateWithdrawPledgeRequest,
-    ) -> Tuple[PledgeWithdrawal, PledgeAction]:
+    ) -> WithdrawPledgeResult:
         """
         Initiate withdrawal from a pledge (pledgor operation).
 
@@ -477,7 +420,7 @@ class PledgeService(BaseService):
             req: Withdrawal parameters.
 
         Returns:
-            Tuple of (withdrawal record, pledge action).
+            The pledge withdrawal id and the id of the pledge action approvers sign.
 
         Raises:
             ValueError: If arguments are invalid.
@@ -498,33 +441,19 @@ class PledgeService(BaseService):
                 body=body,
             )
 
-            withdrawal_result = getattr(resp, "result", None)
-            if withdrawal_result is None:
-
-                raise APIError(500, "Failed to initiate withdrawal: no result returned")
-
-            withdrawal = pledge_withdrawal_from_dto(withdrawal_result)
-            if withdrawal is None:
-
-                raise APIError(500, "Failed to initiate withdrawal: invalid response")
-
-            action_result = getattr(resp, "action", None)
-            action = pledge_action_from_dto(action_result)
-            if action is None:
-
-                raise APIError(500, "Failed to initiate withdrawal: no action returned")
-
-            return withdrawal, action
+            # The reply carries the pledge withdrawal id and the pledge action id; it has no `action` (nor `result`), which this
+            # used to require, so every successful call raised a 500 and a retry wrote twice.
+            return WithdrawPledgeResult(
+                pledge_withdrawal_id=resp.pledge_withdrawal_id,
+                pledge_action_id=resp.pledge_action_id,
+            )
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def unpledge(
         self,
         pledge_id: str,
-    ) -> Tuple[Pledge, PledgeAction]:
+    ) -> UnpledgeResult:
         """
         Unpledge all funds from a pledge.
 
@@ -535,7 +464,7 @@ class PledgeService(BaseService):
             pledge_id: The pledge ID to unpledge.
 
         Returns:
-            Tuple of (updated pledge, pledge action requiring approval).
+            The id of the pledge action approvers sign.
 
         Raises:
             ValueError: If pledge_id is invalid.
@@ -544,31 +473,17 @@ class PledgeService(BaseService):
         self._validate_required(pledge_id, "pledge_id")
 
         try:
+            # The generated call requires a body (the endpoint takes an empty JSON object, as
+            # Go sends). Without it every call failed validation before reaching the network.
             resp = self._pledge_api.taurus_network_service_unpledge(
                 pledge_id=pledge_id,
+                body={},
             )
 
-            pledge_result = getattr(resp, "result", None)
-            if pledge_result is None:
-
-                raise APIError(500, "Failed to unpledge: no result returned")
-
-            pledge = pledge_from_dto(pledge_result)
-            if pledge is None:
-
-                raise APIError(500, "Failed to unpledge: invalid response")
-
-            action_result = getattr(resp, "action", None)
-            action = pledge_action_from_dto(action_result)
-            if action is None:
-
-                raise APIError(500, "Failed to unpledge: no action returned")
-
-            return pledge, action
+            # The reply carries the pledge action id only; it has no `action` (nor `result`), which this
+            # used to require, so every successful call raised a 500 and a retry wrote twice.
+            return UnpledgeResult(pledge_action_id=resp.pledge_action_id)
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def reject_pledge(
@@ -617,9 +532,6 @@ class PledgeService(BaseService):
 
             return pledge
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_pledge_actions(
@@ -658,9 +570,6 @@ class PledgeService(BaseService):
             _verify_pledge_action_metadata(actions)
             return actions, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_pledge_actions_for_approval(
@@ -702,9 +611,6 @@ class PledgeService(BaseService):
             _verify_pledge_action_metadata(actions)
             return actions, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def approve_pledge_actions(
@@ -783,18 +689,11 @@ class PledgeService(BaseService):
                 "signature": signature,
             }
 
-            resp = self._pledge_api.taurus_network_service_approve_pledge_actions(body=body)
+            self._pledge_api.taurus_network_service_approve_pledge_actions(body=body)
 
-            approved_count = getattr(resp, "approved_count", None)
-            if approved_count is not None:
-                return int(approved_count)
-
-            # If no count returned, assume all were approved
+            # The reply carries no count (only `signatures`); every action was in the one signed batch.
             return len(actions)
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def reject_pledge_actions(
@@ -835,9 +734,6 @@ class PledgeService(BaseService):
             # If no count returned, assume all were rejected
             return len(req.ids)
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list_pledge_withdrawals(
@@ -871,7 +767,4 @@ class PledgeService(BaseService):
             withdrawals = pledge_withdrawals_from_dto(resp.withdrawals or [])
             return withdrawals, cursor_page(req.page_size, resp.cursor)
         except Exception as e:
-
-            if isinstance(e, (APIError, IntegrityError, WhitelistError, ValueError)):
-                raise
             raise self._handle_error(e) from e

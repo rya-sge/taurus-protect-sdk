@@ -277,7 +277,7 @@ export function userSignaturesFromBase64(base64Data: string): RuleUserSignature[
   try {
     // Loaded lazily on purpose: protobuf decoding is the primary path but must not be a
     // hard static dependency, so the JSON fallback still works without the generated module.
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { UserSignatures: PbUserSignatures } = require('../internal/proto/request_reply') as typeof import('../internal/proto/request_reply');
     const pbSigs = PbUserSignatures.decode(decodedBytes);
     if (pbSigs.signatures && pbSigs.signatures.length > 0) {

@@ -51,26 +51,23 @@ func (s *AddressService) GetAddress(ctx context.Context, addressID string) (*mod
 	}
 
 	if resp.Result == nil {
-		return nil, fmt.Errorf("address not found")
+		return nil, notFound("address")
 	}
 
 	return s.verifiedAddress(ctx, resp.Result)
 }
 
-// verifiedAddress is the construction seam for a single *model.Address: GetAddress and
-// CreateAddress both go through it, because "remember to verify" was a rule rather than the
-// only available construction path, and CreateAddress is what that cost — GetAssetAddresses
-// had already been fixed for exactly this, and the create path was missed. Same reasoning as
+// verifiedAddress is the ONE construction seam for a *model.Address: GetAddress, CreateAddress,
+// and — through verifiedAddressPage — ListAddresses and AssetService.GetAssetAddresses all go
+// through it, because "remember to verify" was a rule rather than the only available
+// construction path, and CreateAddress is what that cost — GetAssetAddresses had already been
+// fixed for exactly this, and the create path was missed. Same reasoning as
 // RequestService.verifiedRequest.
 //
-// The two PAGE paths — ListAddresses and AssetService.GetAssetAddresses — verify through
-// helper.VerifyAddressSignatures instead, so this is not literally the only route to an
-// Address. That is a recorded divergence, not an oversight: the batch verifier is STRICTER
-// than this seam (it errors on an empty address string, where this seam returns it), so the
-// invariant "never return a non-empty address that has not been verified" holds on all four
-// paths — but a page containing an address still being created fails here and succeeds in
-// Java, whose list path shares the seam. See TODOS.md; do not "align" it by loosening the
-// batch verifier without deciding which behaviour is wanted.
+// The two page paths used the batch helper.VerifyAddressSignatures until 2026-12-02. It errors on
+// an empty address string, so a page containing an address still being created failed in Go
+// while Java and Python returned it; routing the pages here made that one rule, in line with
+// the other SDKs. Do not route a new Address path around this seam.
 //
 // Asynchronous creation is the one case that is NOT simply verify-and-throw. The DTO carries a
 // `status` of `created`/`creating`/`signed`/`observed`/`confirmed`, so a reply can legitimately
@@ -84,7 +81,7 @@ func (s *AddressService) verifiedAddress(
 ) (*model.Address, error) {
 	address := mapper.AddressFromDTO(dto)
 	if address == nil {
-		return nil, fmt.Errorf("address not found")
+		return nil, notFound("address")
 	}
 
 	if address.Address == "" {
@@ -126,7 +123,8 @@ const maxAddressIDsPerRequest = 50
 // verified keyed by id, plus why each other returned row did not.
 //
 // A row whose signature is missing or does not verify is reported, not fatal — the caller
-// decides what to do without it. A rules container that cannot verify any address (none, or no
+// decides what to do without it. So is an id the reply returns more than once (repeatedIDs):
+// none of its copies is used. A rules container that cannot verify any address (none, or no
 // HSMSLOT key) is not a property of one row, so it aborts the call, as does any request error.
 func (s *AddressService) verifiedAddressesByID(ctx context.Context, ids []string) (map[string]*model.Address, map[string]string, error) {
 	rulesContainer, err := s.rulesCache.Get(ctx)
@@ -149,7 +147,16 @@ func (s *AddressService) verifiedAddressesByID(ctx context.Context, ids []string
 		if err != nil {
 			return nil, nil, s.errMapper.MapError(err, httpResp)
 		}
+		replyIDs := make([]string, len(resp.Result))
 		for i := range resp.Result {
+			replyIDs[i] = safeString(resp.Result[i].Id)
+		}
+		repeated := repeatedIDs(replyIDs)
+		for i := range resp.Result {
+			if repeated[replyIDs[i]] {
+				failed[replyIDs[i]] = repeatedIDReason(replyIDs[i])
+				continue
+			}
 			address, err := s.verifiedAddress(ctx, &resp.Result[i])
 			if err != nil {
 				var integrity *model.IntegrityError
@@ -232,21 +239,30 @@ func (s *AddressService) ListAddresses(ctx context.Context, opts *model.ListAddr
 		return nil, nil, err
 	}
 
-	addresses := mapper.AddressesFromDTO(resp.Result)
-
-	// Mandatory address signature verification
-	rulesContainer, err := s.rulesCache.Get(ctx)
+	addresses, err := s.verifiedAddressPage(ctx, resp.Result)
 	if err != nil {
-		return nil, nil, fmt.Errorf("failed to get rules container for verification: %w", err)
-	}
-	if rulesContainer == nil {
-		return nil, nil, fmt.Errorf("rules container required for address signature verification")
-	}
-	if err := helper.VerifyAddressSignatures(addresses, rulesContainer); err != nil {
 		return nil, nil, err
 	}
 
 	return addresses, pagination, nil
+}
+
+// verifiedAddressPage runs every row of a page through verifiedAddress, the one seam, so a page
+// follows the rule a single read does: an address whose string is not generated yet (creation
+// is asynchronous) comes back with its status, and a non-empty address must carry a verifying
+// HSM signature. One unverifiable row fails the page, as before. ListAddresses and
+// AssetService.GetAssetAddresses both use it; they used to call the batch verifier, which also
+// failed the page on an address still being created.
+func (s *AddressService) verifiedAddressPage(ctx context.Context, dtos []openapi.TgvalidatordAddress) ([]*model.Address, error) {
+	addresses := make([]*model.Address, 0, len(dtos))
+	for i := range dtos {
+		address, err := s.verifiedAddress(ctx, &dtos[i])
+		if err != nil {
+			return nil, err
+		}
+		addresses = append(addresses, address)
+	}
+	return addresses, nil
 }
 
 // CreateAddress creates a new address in a wallet.
@@ -366,7 +382,7 @@ func (s *AddressService) GetAddressProofOfReserve(ctx context.Context, addressID
 	}
 
 	if resp.Result == nil {
-		return nil, nil
+		return nil, notFound("proof of reserve")
 	}
 
 	return mapper.ProofOfReserveFromDTO(resp.Result), nil

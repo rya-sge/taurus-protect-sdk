@@ -10,13 +10,32 @@ from pydantic import BaseModel, Field
 from taurus_protect.models.pagination import CursorListOptions, CursorPage
 
 
+class AuditUser(BaseModel):
+    """The user an audit entry names. Same shape as the Go ``UserInfo``."""
+
+    id: Optional[str] = None
+    external_user_id: Optional[str] = None
+    email: Optional[str] = None
+    deleted: Optional[bool] = None
+
+    model_config = {"frozen": True}
+
+
 class Audit(BaseModel):
-    """Audit event record."""
+    """
+    One audit trail entry, as the audits endpoint returns it. Same shape as the Go ``AuditTrail``.
+
+    Until 1.1.0 this model had ``type``, ``timestamp`` and ``description``, which the API does not
+    send, so every entry but its ``id`` was empty.
+    """
 
     id: str = Field(description="Unique audit event identifier")
-    type: str = Field(default="", description="Type of the audit event")
-    timestamp: Optional[datetime] = Field(default=None, description="When the event occurred")
-    description: str = Field(default="", description="Human-readable description")
+    user: Optional[AuditUser] = Field(default=None, description="User who performed the action")
+    entity: Optional[str] = Field(default=None, description="Entity acted on, e.g. 'Request'")
+    action: Optional[str] = Field(default=None, description="Action performed")
+    sub_action: Optional[str] = None
+    details: Optional[str] = Field(default=None, description="Free-text details")
+    creation_date: Optional[datetime] = Field(default=None, description="When the action happened")
 
     model_config = {"frozen": True}
 
@@ -83,13 +102,44 @@ class ListChangesOptions(CursorListOptions):
     entity_uuids: Optional[List[str]] = None
 
 
+class JobStatus(BaseModel):
+    """One run of a job: its last success or its last failure."""
+
+    id: Optional[str] = None
+    started_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+    timeout_at: Optional[datetime] = None
+    message: Optional[str] = None
+    status: Optional[str] = None
+
+    model_config = {"frozen": True}
+
+
+class JobStatistics(BaseModel):
+    """A job's run counters and durations. Counts are decimal strings, as on the wire."""
+
+    pending: Optional[str] = None
+    successes: Optional[str] = None
+    failures: Optional[str] = None
+    last_success: Optional[JobStatus] = None
+    last_failure: Optional[JobStatus] = None
+    avg_duration: Optional[str] = None
+    max_duration: Optional[str] = None
+    min_duration: Optional[str] = None
+
+    model_config = {"frozen": True}
+
+
 class Job(BaseModel):
-    """Job record. A job is identified by its name, which is also its ``id``."""
+    """Job record. A job is identified by its name, which is also its ``id``.
+
+    Same shape as the Go, Java and TypeScript ``Job`` (``name`` + ``statistics``). Until 1.1.0
+    it had ``type``, ``timestamp`` and ``description``, which the wire does not have, and
+    dropped the statistics the wire does carry.
+    """
 
     id: str = Field(description="Unique job identifier (the job name)")
     name: str = Field(default="", description="Job name")
-    type: str = Field(default="", description="Type of the job")
-    timestamp: Optional[datetime] = Field(default=None, description="When the job was created")
-    description: str = Field(default="", description="Human-readable description")
+    statistics: Optional[JobStatistics] = Field(default=None, description="Run counters and durations")
 
     model_config = {"frozen": True}

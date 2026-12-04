@@ -34,7 +34,6 @@ class FATokenMetadata:
     name: str = ""
     symbol: str = ""
     decimals: str = ""
-    description: str = ""
     uri: str = ""
     data_type: str = ""
     base64_data: str = ""
@@ -43,11 +42,13 @@ class FATokenMetadata:
 @dataclass
 class CryptoPunkMetadata:
     """
-    Represents metadata for CryptoPunk tokens.
+    Metadata of a CryptoPunk.
 
-    Contains information about a CryptoPunk NFT including attributes.
+    ``punk_index`` is the wire's ``punkId``, ``image_url`` its ``image`` and ``attributes`` its
+    ``punkAttributes`` (a string, as in Go). Until 1.1.0 all three were read from names the API does
+    not send, so they were always empty.
     """
 
     punk_index: str = ""
     image_url: str = ""
-    attributes: Optional[dict] = None
+    attributes: Optional[str] = None

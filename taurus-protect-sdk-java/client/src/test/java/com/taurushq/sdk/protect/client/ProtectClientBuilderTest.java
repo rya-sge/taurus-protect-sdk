@@ -313,7 +313,7 @@ class ProtectClientBuilderTest {
                 .build()) {
 
             assertNotNull(client);
-            assertEquals(TEST_HOST, client.getOpenApiClient().getBasePath());
+            assertEquals(TEST_HOST, ProtectClientTest.openApiClientOf(client).getBasePath());
             assertEquals(1, client.getSuperAdminPublicKeys().size());
             assertEquals(customTtl, client.getRulesContainerCache().getCacheTtlMs());
         }

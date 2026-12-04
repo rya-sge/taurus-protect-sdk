@@ -89,10 +89,6 @@ class AirGapService(BaseService):
             # Try to get bytes from response object
             return bytes(resp) if resp else bytes()
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def submit_signed_payload(self, request_id: int, signed_payload: bytes) -> None:
@@ -131,8 +127,4 @@ class AirGapService(BaseService):
 
             self._api.air_gap_service_submit_incoming_air_gap(body=body)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e

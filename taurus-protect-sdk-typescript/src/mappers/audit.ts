@@ -3,6 +3,7 @@
  */
 
 import type { AuditTrail } from '../models/audit';
+import type { TgvalidatordAuditTrail } from '../internal/openapi/models/TgvalidatordAuditTrail';
 import { safeDate, safeMap, safeString } from './base';
 
 /**
@@ -13,40 +14,32 @@ export function auditTrailFromDto(dto: unknown): AuditTrail | undefined {
     return undefined;
   }
 
-  const d = dto as Record<string, unknown>;
-  const user =
-    d.user && typeof d.user === 'object'
-      ? (d.user as { id?: unknown; email?: unknown; externalUserId?: unknown })
-      : undefined;
+  // Typed on the generated row so the compiler rejects a field the wire does not have:
+  // reading through a Record let isDisabled, price, … compile and stay forever undefined.
+  const d = dto as TgvalidatordAuditTrail;
 
-  // Handle details field - could be object or JSON string
+  // `details` is a JSON string on the wire.
   let details: Record<string, unknown> | undefined;
   if (d.details) {
-    if (typeof d.details === 'object') {
-      details = d.details as Record<string, unknown>;
-    } else if (typeof d.details === 'string') {
-      try {
-        details = JSON.parse(d.details);
-      } catch {
-        // Ignore JSON parse errors
+    try {
+      const parsed: unknown = JSON.parse(d.details);
+      if (parsed !== null && typeof parsed === 'object') {
+        details = parsed as Record<string, unknown>;
       }
+    } catch {
+      // Not JSON: leave details undefined.
     }
   }
 
   return {
-    id: safeString(d.id ?? d.auditId ?? d.audit_id),
-    entity: safeString(d.entity ?? d.entityType ?? d.entity_type),
-    entityId: safeString(d.entityId ?? d.entity_id),
-    action: safeString(d.action ?? d.actionType ?? d.action_type),
+    id: safeString(d.id),
+    entity: safeString(d.entity),
+    action: safeString(d.action),
     // The wire row carries the actor as a nested `user` object (TgvalidatordUserInfo).
-    userId: safeString(user?.id ?? d.userId ?? d.user_id),
-    userEmail: safeString(user?.email ?? d.userEmail ?? d.user_email ?? d.email),
-    externalUserId: safeString(
-      user?.externalUserId ?? d.externalUserId ?? d.external_user_id
-    ),
-    description: safeString(d.description ?? d.message),
-    ipAddress: safeString(d.ipAddress ?? d.ip_address ?? d.ip),
-    createdAt: safeDate(d.createdAt ?? d.created_at ?? d.creationDate ?? d.timestamp),
+    userId: safeString(d.user?.id),
+    userEmail: safeString(d.user?.email),
+    externalUserId: safeString(d.user?.externalUserId),
+    createdAt: safeDate(d.creationDate),
     details,
   };
 }

@@ -1,77 +1,28 @@
 /**
- * Unit tests for tag mapper functions.
+ * Unit tests for tag mapper functions (tagFromDto, tagsFromDto from the user mapper module).
  *
- * Tests tagFromDto and tagsFromDto from the user mapper module.
+ * Fixtures are typed as the generated row: the wire names the tag `value` and its date
+ * `creationDate`, and nothing else.
  */
 
 import { tagFromDto, tagsFromDto } from '../../../src/mappers/user';
+import type { TgvalidatordTag } from '../../../src/internal/openapi/models/TgvalidatordTag';
 
 describe('tagFromDto', () => {
-  it('should map all fields from DTO', () => {
-    const dto = {
+  it('should map every wire field', () => {
+    const dto: TgvalidatordTag = {
+      id: 'tag-1',
+      value: 'Important',
+      color: '#FF0000',
+      creationDate: new Date('2024-01-15T10:30:00Z'),
+    };
+
+    expect(tagFromDto(dto)).toEqual({
       id: 'tag-1',
       name: 'Important',
       color: '#FF0000',
-      createdAt: '2024-01-15T10:30:00Z',
-    };
-
-    const result = tagFromDto(dto);
-    expect(result).toBeDefined();
-    expect(result!.id).toBe('tag-1');
-    expect(result!.name).toBe('Important');
-    expect(result!.color).toBe('#FF0000');
-    expect(result!.createdAt).toBeDefined();
-  });
-
-  it('should handle value field as name fallback', () => {
-    const dto = {
-      id: 'tag-2',
-      value: 'Urgent',
-      color: '#FFAA00',
-    };
-
-    const result = tagFromDto(dto);
-    expect(result).toBeDefined();
-    expect(result!.name).toBe('Urgent');
-  });
-
-  it('should handle snake_case field names', () => {
-    const dto = {
-      tag_id: 'tag-3',
-      name: 'Low Priority',
-      color: '#00FF00',
-      created_at: '2024-03-01T00:00:00Z',
-    };
-
-    const result = tagFromDto(dto);
-    expect(result).toBeDefined();
-    expect(result!.id).toBe('tag-3');
-    expect(result!.createdAt).toBeDefined();
-  });
-
-  it('should handle tagId field', () => {
-    const dto = {
-      tagId: 'tag-4',
-      name: 'Special',
-      color: '#0000FF',
-    };
-
-    const result = tagFromDto(dto);
-    expect(result).toBeDefined();
-    expect(result!.id).toBe('tag-4');
-  });
-
-  it('should handle creationDate fallback', () => {
-    const dto = {
-      id: 'tag-5',
-      name: 'Archive',
-      color: '#808080',
-      creationDate: '2024-05-01T00:00:00Z',
-    };
-
-    const result = tagFromDto(dto);
-    expect(result).toBeDefined();
-    expect(result!.createdAt).toBeDefined();
+      createdAt: new Date('2024-01-15T10:30:00Z'),
+    });
   });
 
   it('should return undefined for null input', () => {
@@ -88,27 +39,25 @@ describe('tagFromDto', () => {
   });
 
   it('should handle empty object', () => {
-    const result = tagFromDto({});
-    expect(result).toBeDefined();
-    expect(result!.id).toBeUndefined();
-    expect(result!.name).toBeUndefined();
-    expect(result!.color).toBeUndefined();
-    expect(result!.createdAt).toBeUndefined();
+    expect(tagFromDto({})).toEqual({
+      id: undefined,
+      name: undefined,
+      color: undefined,
+      createdAt: undefined,
+    });
   });
 });
 
 describe('tagsFromDto', () => {
   it('should map array of DTOs', () => {
-    const dtos = [
-      { id: 'tag-1', name: 'Tag A', color: '#FF0000' },
-      { id: 'tag-2', name: 'Tag B', color: '#00FF00' },
-      { id: 'tag-3', name: 'Tag C', color: '#0000FF' },
+    const dtos: TgvalidatordTag[] = [
+      { id: 'tag-1', value: 'Tag A', color: '#FF0000' },
+      { id: 'tag-2', value: 'Tag B', color: '#00FF00' },
+      { id: 'tag-3', value: 'Tag C', color: '#0000FF' },
     ];
     const result = tagsFromDto(dtos);
-    expect(result).toHaveLength(3);
-    expect(result[0].name).toBe('Tag A');
+    expect(result.map((t) => t.name)).toEqual(['Tag A', 'Tag B', 'Tag C']);
     expect(result[1].color).toBe('#00FF00');
-    expect(result[2].id).toBe('tag-3');
   });
 
   it('should return empty array for null input', () => {
@@ -120,13 +69,7 @@ describe('tagsFromDto', () => {
   });
 
   it('should filter out invalid entries', () => {
-    const dtos = [
-      { id: 'tag-1', name: 'Valid' },
-      null,
-      undefined,
-      { id: 'tag-2', name: 'Also Valid' },
-    ];
-    const result = tagsFromDto(dtos as unknown[]);
-    expect(result).toHaveLength(2);
+    const dtos = [{ id: 'tag-1', value: 'Valid' }, null, undefined, { id: 'tag-2', value: 'Also Valid' }];
+    expect(tagsFromDto(dtos as unknown[])).toHaveLength(2);
   });
 });

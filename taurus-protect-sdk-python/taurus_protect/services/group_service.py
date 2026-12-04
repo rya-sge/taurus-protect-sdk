@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, List, Optional, Tuple
 
+from taurus_protect.errors import (
+    NotFoundError,
+)
 from taurus_protect.mappers.user import group_from_dto, groups_from_dto
 from taurus_protect.models.pagination import (
     PLUS_MIN_ROWS_LIMIT,
@@ -91,22 +94,14 @@ class GroupService(BaseService):
 
             result = getattr(resp, "result", None)
             if result is None or len(result) == 0:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Group {group_id} not found")
 
             group = group_from_dto(result[0])
             if group is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Group {group_id} not found")
 
             return _with_computed_flags(group)
         except Exception as e:
-            from taurus_protect.errors import APIError, NotFoundError
-
-            if isinstance(e, (APIError, NotFoundError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list(
@@ -147,8 +142,4 @@ class GroupService(BaseService):
             )
             return groups, pagination
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e

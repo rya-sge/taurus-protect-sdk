@@ -53,6 +53,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.PublicKey;
@@ -64,6 +65,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -1001,7 +1003,7 @@ class ProtectClientTest {
         ProtectClient client = ProtectClient.create(TEST_HOST, TEST_API_KEY, TEST_API_SECRET, testSuperAdminKeys, 1);
 
         // Get reference to API secret before close
-        ApiClient apiClient = client.getOpenApiClient();
+        ApiClient apiClient = openApiClientOf(client);
         ApiKeyTPV1Auth auth = null;
         for (Object authObj : apiClient.getAuthentications().values()) {
             if (authObj instanceof ApiKeyTPV1Auth) {
@@ -1066,10 +1068,14 @@ class ProtectClientTest {
         }
     }
 
+    // Raw access skips every verification the services perform (docs/SDK_OVERVIEW.md, "Raw API
+    // access was removed"). Checked on the return type, so the generated client cannot come back
+    // under another name either.
     @Test
-    void getOpenApiClient_returnsNonNull() throws ApiKeyTPV1Exception {
-        try (ProtectClient client = ProtectClient.create(TEST_HOST, TEST_API_KEY, TEST_API_SECRET, testSuperAdminKeys, 1)) {
-            assertNotNull(client.getOpenApiClient());
+    void noPublicMethodReturnsTheGeneratedClient() {
+        for (Method m : ProtectClient.class.getMethods()) {
+            assertNotEquals(ApiClient.class, m.getReturnType(),
+                    "ProtectClient." + m.getName() + "() exposes the generated client");
         }
     }
 
@@ -1081,9 +1087,21 @@ class ProtectClientTest {
     }
 
     @Test
-    void getOpenApiClient_hasCorrectBasePath() throws ApiKeyTPV1Exception {
+    void openApiClient_hasCorrectBasePath() throws ApiKeyTPV1Exception {
         try (ProtectClient client = ProtectClient.create(TEST_HOST, TEST_API_KEY, TEST_API_SECRET, testSuperAdminKeys, 1)) {
-            assertEquals(TEST_HOST, client.getOpenApiClient().getBasePath());
+            assertEquals(TEST_HOST, openApiClientOf(client).getBasePath());
+        }
+    }
+
+    /** The generated client, read by reflection: ProtectClient no longer exposes it. */
+    @SuppressWarnings("PMD.AvoidAccessibilityAlteration")
+    static ApiClient openApiClientOf(final ProtectClient client) {
+        try {
+            Field f = ProtectClient.class.getDeclaredField("openApiClient");
+            f.setAccessible(true);
+            return (ApiClient) f.get(client);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("ProtectClient.openApiClient not readable: renamed?", e);
         }
     }
 

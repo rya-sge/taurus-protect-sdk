@@ -32,9 +32,12 @@ public final class StrictBase64 {
     /**
      * Decodes base64, rejecting any character outside the base64 alphabet.
      *
-     * <p>ASCII whitespace is stripped before decoding: line-wrapped base64 is legitimate
-     * and introduces no ambiguity about the decoded bytes, whereas every other
-     * out-of-alphabet byte is rejected rather than silently dropped.
+     * <p>Only CR and LF are stripped before decoding: line-wrapped base64 is legitimate and
+     * introduces no ambiguity about the decoded bytes. Every other out-of-alphabet byte,
+     * spaces and tabs included, is rejected rather than silently dropped, and padding is
+     * required: {@code Base64.Decoder} accepts unpadded input on its own, so the length is
+     * checked first. That is Go's {@code base64.StdEncoding}, the cross-SDK contract pinned
+     * by {@code scripts/resources/strict-base64-vectors.json}.
      *
      * @param data base64 text; null and the empty string decode to an empty array
      * @return the decoded bytes
@@ -44,7 +47,10 @@ public final class StrictBase64 {
         if (data == null || data.isEmpty()) {
             return new byte[0];
         }
-        String compact = data.replaceAll("[ \t\n\r\f]+", "");
+        String compact = data.replaceAll("[\r\n]+", "");
+        if (compact.length() % 4 != 0) {
+            throw new IllegalArgumentException("invalid base64 encoding: missing padding or truncated input");
+        }
         return Base64.getDecoder().decode(compact.getBytes(StandardCharsets.US_ASCII));
     }
 }

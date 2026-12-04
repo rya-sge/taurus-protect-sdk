@@ -65,10 +65,6 @@ class ConfigService(BaseService):
 
             return config
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, APIError):
-                raise
             raise self._handle_error(e) from e
 
     def get_features(self) -> List[Feature]:
@@ -112,8 +108,4 @@ class ConfigService(BaseService):
 
             return features
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, APIError):
-                raise
             raise self._handle_error(e) from e

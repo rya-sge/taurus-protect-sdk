@@ -7,6 +7,10 @@ from typing import TYPE_CHECKING, Any, List, Optional, Tuple
 from taurus_protect._internal.openapi.models.user_service_create_attribute_body import (
     UserServiceCreateAttributeBody,
 )
+from taurus_protect.errors import (
+    APIError,
+    NotFoundError,
+)
 from taurus_protect.mappers.user import user_from_dto, users_from_dto
 from taurus_protect.models.pagination import (
     MAX_PAGE_SIZE,
@@ -91,22 +95,14 @@ class UserService(BaseService):
 
             result = getattr(resp, "result", None)
             if result is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"User {user_id} not found")
 
             user = user_from_dto(result)
             if user is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"User {user_id} not found")
 
             return user
         except Exception as e:
-            from taurus_protect.errors import APIError, NotFoundError
-
-            if isinstance(e, (APIError, NotFoundError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_current(self) -> User:
@@ -125,22 +121,14 @@ class UserService(BaseService):
 
             result = getattr(resp, "result", None)
             if result is None:
-                from taurus_protect.errors import APIError
-
                 raise APIError(500, "Failed to get current user: no result returned")
 
             user = user_from_dto(result)
             if user is None:
-                from taurus_protect.errors import APIError
-
                 raise APIError(500, "Failed to get current user: invalid response")
 
             return _with_computed_flags(user)
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, APIError):
-                raise
             raise self._handle_error(e) from e
 
     def list(
@@ -211,10 +199,6 @@ class UserService(BaseService):
             )
             return users, pagination
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def create_user_attribute(self, user_id: str, key: str, value: str) -> None:
@@ -240,8 +224,4 @@ class UserService(BaseService):
                 body=body,
             )
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e

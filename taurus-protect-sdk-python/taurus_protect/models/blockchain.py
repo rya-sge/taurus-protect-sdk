@@ -7,6 +7,8 @@ from typing import List, Optional
 
 from pydantic import BaseModel, Field
 
+from taurus_protect.models.currency import Currency
+
 
 class Asset(BaseModel):
     """
@@ -39,66 +41,85 @@ class Asset(BaseModel):
     model_config = {"frozen": True}
 
 
+class EVMBlockchainInfo(BaseModel):
+    """EVM-specific blockchain information."""
+
+    chain_id: Optional[str] = None
+
+    model_config = {"frozen": True}
+
+
+class DOTBlockchainInfo(BaseModel):
+    """Polkadot-specific blockchain information."""
+
+    current_era: Optional[str] = None
+    max_nominations: Optional[str] = None
+    fork_number: Optional[str] = None
+    fork_migrated_at: Optional[datetime] = None
+
+    model_config = {"frozen": True}
+
+
+class XTZBlockchainInfo(BaseModel):
+    """Tezos-specific blockchain information."""
+
+    current_cycle: Optional[str] = None
+
+    model_config = {"frozen": True}
+
+
 class Blockchain(BaseModel):
     """
-    A blockchain network.
+    A blockchain network, as the blockchains endpoint returns it. Same shape as the Go
+    ``Blockchain``.
 
-    Attributes:
-        id: Unique blockchain identifier.
-        name: Blockchain name (e.g., "ETH", "BTC").
-        network: Network name (e.g., "mainnet", "testnet").
-        display_name: Human-readable blockchain name.
-        enabled: Whether the blockchain is enabled.
-        native_currency: Native currency symbol.
-        block_height: Current block height (if requested).
-        block_time: Average block time in seconds.
-        confirmations_required: Required confirmations for transactions.
+    ``id`` is ``"<symbol>_<network>"`` (``"ETH_mainnet"``), built by the SDK for ``get_by_id``.
+    Until 1.1.0 ``name`` held the symbol when the reply had one, and ``display_name``,
+    ``enabled``, ``native_currency``, ``block_time`` and ``confirmations_required`` were read
+    from fields the endpoint does not return.
     """
 
-    id: str = Field(description="Unique blockchain identifier")
-    name: str = Field(description="Blockchain name")
+    id: str = Field(description='"<symbol>_<network>", for get_by_id')
+    symbol: str = Field(default="", description='Blockchain symbol, e.g. "ETH"')
+    name: Optional[str] = Field(default=None, description='Blockchain name, e.g. "Ethereum"')
     network: str = Field(default="", description="Network name")
-    display_name: Optional[str] = Field(default=None, description="Display name")
-    enabled: bool = Field(default=True, description="Whether enabled")
-    native_currency: Optional[str] = Field(default=None, description="Native currency symbol")
-    block_height: Optional[int] = Field(default=None, description="Current block height")
-    block_time: Optional[int] = Field(default=None, description="Average block time (seconds)")
-    confirmations_required: Optional[int] = Field(
-        default=None, description="Required confirmations"
-    )
+    chain_id: Optional[str] = Field(default=None, description="Chain ID")
+    blackhole_address: Optional[str] = None
+    confirmations: Optional[str] = Field(default=None, description="Confirmations required")
+    block_height: Optional[str] = Field(default=None, description="Current block height, when requested")
+    is_layer2_chain: Optional[bool] = None
+    layer1_network: Optional[str] = None
+    base_currency: Optional[Currency] = None
+    evm_info: Optional[EVMBlockchainInfo] = None
+    dot_info: Optional[DOTBlockchainInfo] = None
+    xtz_info: Optional[XTZBlockchainInfo] = None
 
     model_config = {"frozen": True}
 
 
 class Exchange(BaseModel):
     """
-    An exchange account.
+    An exchange account, as the exchanges endpoint returns it. Same shape as the Go ``Exchange``.
 
-    Attributes:
-        id: Unique exchange account identifier.
-        name: Exchange account name.
-        exchange_label: Exchange label (e.g., "Binance", "Kraken").
-        status: Exchange account status.
-        currency_id: Currency identifier.
-        currency: Currency symbol.
-        balance: Current balance.
-        pending_balance: Pending balance.
-        enabled: Whether the exchange account is enabled.
-        created_at: When the exchange account was created.
-        updated_at: When the exchange account was last updated.
+    Until 1.1.0 this had ``name``, ``exchange_label``, ``currency_id``, ``balance``,
+    ``pending_balance`` and ``enabled``, none of which the endpoint returns.
     """
 
-    id: str = Field(description="Unique exchange account identifier")
-    name: Optional[str] = Field(default=None, description="Exchange account name")
-    exchange_label: Optional[str] = Field(default=None, description="Exchange label")
-    status: Optional[str] = Field(default=None, description="Account status")
-    currency_id: Optional[str] = Field(default=None, description="Currency ID")
+    id: str = Field(description="Exchange account ID")
+    exchange: Optional[str] = Field(default=None, description='Exchange, e.g. "kraken"')
+    account: Optional[str] = None
     currency: Optional[str] = Field(default=None, description="Currency symbol")
-    balance: Optional[str] = Field(default=None, description="Current balance")
-    pending_balance: Optional[str] = Field(default=None, description="Pending balance")
-    enabled: bool = Field(default=True, description="Whether enabled")
-    created_at: Optional[datetime] = Field(default=None, description="Creation timestamp")
-    updated_at: Optional[datetime] = Field(default=None, description="Last update timestamp")
+    type: Optional[str] = None
+    total_balance: Optional[str] = None
+    status: Optional[str] = None
+    container: Optional[str] = None
+    label: Optional[str] = None
+    display_label: Optional[str] = None
+    has_wla: Optional[bool] = Field(default=None, description="Has a whitelisted address")
+    base_currency_valuation: Optional[str] = None
+    currency_info: Optional[Currency] = None
+    creation_date: Optional[datetime] = None
+    update_date: Optional[datetime] = None
 
     model_config = {"frozen": True}
 

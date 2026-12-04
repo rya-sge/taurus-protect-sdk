@@ -7,19 +7,25 @@ import json
 import logging
 from datetime import datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, List, Optional
 
 from cryptography.hazmat.primitives.asymmetric.ec import EllipticCurvePrivateKey
 
 from taurus_protect.crypto.hashing import calculate_hex_hash
 from taurus_protect.crypto.signing import sign_data
-from taurus_protect.errors import APIError, IntegrityError
+from taurus_protect.errors import (
+    APIError,
+    IntegrityError,
+    NotFoundError,
+)
 from taurus_protect.mappers.request import request_from_dto
 from taurus_protect.models.pagination import CursorPage, cursor_page, cursor_request
 from taurus_protect.models.request import (
     CreateExternalTransferRequest,
     CreateInternalTransferRequest,
+    ExcludedRequest,
     Request,
+    RequestListResult,
     RequestStatus,
 )
 from taurus_protect.services._base import BaseService
@@ -97,27 +103,12 @@ class RequestService(BaseService):
 
             result = getattr(resp, "result", None)
             if result is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Request {request_id} not found")
 
             # Mandatory hash verification, and mark the result so a caller can
             # tell a verified request from one that merely came back.
             return self._verified_request(result)
         except Exception as e:
-
-            # IntegrityError is a plain Exception, NOT an APIError, so a funnel that
-            # omits it hands the failure to _handle_error, which maps an unknown
-            # exception to ServerError(500) -- and ServerError.is_retryable() is True.
-            # The documented contract of IntegrityError is "security-critical, NEVER
-            # retry", so the omission inverts it.
-            #
-            # On the six create paths this is worse than a taxonomy slip: the request is
-            # ALREADY created server-side, so _verified_request puts the id in the error
-            # precisely so the caller can reconcile "rather than retrying and creating a
-            # second request". Reporting it as retryable invites exactly that.
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def list(
@@ -135,7 +126,7 @@ class RequestService(BaseService):
         sort_order: Optional[str] = None,
         current_page: Optional[str] = None,
         page_request: Optional[str] = None,
-    ) -> Tuple[List[Request], CursorPage]:
+    ) -> RequestListResult:
         """
         List requests with filtering, one page at a time.
 
@@ -178,14 +169,8 @@ class RequestService(BaseService):
                 **req.query_params(),
             )
 
-            requests = self._verified_requests(resp.result)
-            return requests, cursor_page(req.page_size, resp.cursor)
+            return self._verified_page(resp.result, cursor_page(req.page_size, resp.cursor))
         except Exception as e:
-
-            # See get(): IntegrityError is not an APIError, so omitting it here turns a
-            # security failure into a retryable ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get_for_approval(
@@ -200,7 +185,7 @@ class RequestService(BaseService):
         sort_order: Optional[str] = None,
         current_page: Optional[str] = None,
         page_request: Optional[str] = None,
-    ) -> Tuple[List[Request], CursorPage]:
+    ) -> RequestListResult:
         """
         List requests pending the caller's approval, one page at a time.
 
@@ -239,14 +224,8 @@ class RequestService(BaseService):
                 **req.query_params(),
             )
 
-            requests = self._verified_requests(resp.result)
-            return requests, cursor_page(req.page_size, resp.cursor)
+            return self._verified_page(resp.result, cursor_page(req.page_size, resp.cursor))
         except Exception as e:
-
-            # See get(): IntegrityError is not an APIError, so omitting it here turns a
-            # security failure into a retryable ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def approve_requests(
@@ -323,11 +302,6 @@ class RequestService(BaseService):
                 return int(signed_requests)
             return 0
         except Exception as e:
-
-            # See get(): IntegrityError is not an APIError, so omitting it here turns a
-            # security failure into a retryable ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def approve_request(
@@ -380,11 +354,6 @@ class RequestService(BaseService):
             }
             self._requests_api.request_service_reject_requests(body=body)
         except Exception as e:
-
-            # See get(): IntegrityError is not an APIError, so omitting it here turns a
-            # security failure into a retryable ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def reject_request(
@@ -449,11 +418,6 @@ class RequestService(BaseService):
 
             return self._verified_request(result)
         except Exception as e:
-
-            # See get(): IntegrityError is not an APIError, so omitting it here turns a
-            # security failure into a retryable ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def create_internal_transfer_from_wallet(
@@ -500,11 +464,6 @@ class RequestService(BaseService):
 
             return self._verified_request(result)
         except Exception as e:
-
-            # See get(): IntegrityError is not an APIError, so omitting it here turns a
-            # security failure into a retryable ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def create_external_transfer(
@@ -551,11 +510,6 @@ class RequestService(BaseService):
 
             return self._verified_request(result)
         except Exception as e:
-
-            # See get(): IntegrityError is not an APIError, so omitting it here turns a
-            # security failure into a retryable ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def create_external_transfer_from_wallet(
@@ -602,11 +556,6 @@ class RequestService(BaseService):
 
             return self._verified_request(result)
         except Exception as e:
-
-            # See get(): IntegrityError is not an APIError, so omitting it here turns a
-            # security failure into a retryable ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def create_cancel_request(
@@ -647,11 +596,6 @@ class RequestService(BaseService):
 
             return self._verified_request(result)
         except Exception as e:
-
-            # See get(): IntegrityError is not an APIError, so omitting it here turns a
-            # security failure into a retryable ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def create_incoming_request(
@@ -698,11 +642,6 @@ class RequestService(BaseService):
 
             return self._verified_request(result)
         except Exception as e:
-
-            # See get(): IntegrityError is not an APIError, so omitting it here turns a
-            # security failure into a retryable ServerError(500).
-            if isinstance(e, (APIError, IntegrityError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def _verified_request(self, dto: Any) -> Request:
@@ -732,8 +671,6 @@ class RequestService(BaseService):
         """
         request = request_from_dto(dto)
         if request is None:
-            from taurus_protect.errors import NotFoundError
-
             raise NotFoundError("request not found")
         try:
             return self._verify_and_mark(request)
@@ -743,12 +680,14 @@ class RequestService(BaseService):
             # "IntegrityError: request 2: IntegrityError: ...".
             raise IntegrityError(f"request {request.id}: {exc.message}") from exc
 
-    def _verified_requests(self, dtos: Optional[List[Any]]) -> List[Request]:
+    def _verified_requests(
+        self, dtos: Optional[List[Any]], excluded: List[ExcludedRequest]
+    ) -> List[Request]:
         """
         Keep only the rows whose metadata integrity verifies.
 
         rows -> _verified_request -+- ok    -> kept, marked hash_verified
-                                   +- fails -> excluded + logged
+                                   +- fails -> excluded, named in ``excluded`` + logged
 
         The list endpoints previously returned every row without verifying any of
         them, so a payload altered in transit reached the caller with no error and
@@ -765,6 +704,8 @@ class RequestService(BaseService):
             try:
                 kept.append(self._verified_request(dto))
             except IntegrityError as exc:
+                row_id = getattr(dto, "id", None)
+                excluded.append(ExcludedRequest(id=None if row_id is None else str(row_id), reason=exc.message))
                 _LOGGER.warning(
                     "request excluded: metadata integrity verification failed "
                     "(request_id=%s, reason=%s)",
@@ -773,6 +714,23 @@ class RequestService(BaseService):
                 )
                 continue
         return kept
+
+    def _verified_page(self, dtos: Optional[List[Any]], pagination: CursorPage) -> RequestListResult:
+        """One verified page: kept rows, the exclusions on the result, and an error when rows
+        came back and none verified. Both list paths go through it.
+
+        The all-excluded case raises rather than returning an empty page: an empty page reads
+        as "nothing there", the confident empty answer the whitelist lists already refuse.
+        """
+        excluded: List[ExcludedRequest] = []
+        kept = self._verified_requests(dtos, excluded)
+        if not kept and excluded:
+            first = excluded[0]
+            raise IntegrityError(
+                f"none of the {len(excluded)} requests on this page passed verification "
+                f"(first: request {first.id}: {first.reason})"
+            )
+        return RequestListResult(requests=kept, pagination=pagination, excluded_unverified=excluded)
 
     def _verify_and_mark(self, request: Request) -> Request:
         """

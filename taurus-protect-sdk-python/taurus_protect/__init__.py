@@ -34,7 +34,7 @@ from taurus_protect.errors import (
     WhitelistError,
 )
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 __all__ = [
     "ProtectClient",

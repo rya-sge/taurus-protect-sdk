@@ -121,6 +121,33 @@ class TestApproveWhitelistedAddresses:
         assert submit.body["ids"] == sorted(ids, key=int)
         assert submit.body["signature"]
 
+    def test_refuses_a_row_the_reread_returns_twice(self) -> None:
+        """Both copies verify and carry the reviewed hash, yet the reply contradicts itself,
+        so nothing is signed: keeping one copy would let the server's row order decide."""
+        from taurus_protect._internal.openapi import AddressWhitelistingApi
+        from tests.unit.transport_stub import StubTransport, api_client
+
+        ac = api_client()
+        service = WhitelistedAddressService(
+            ac,
+            AddressWhitelistingApi(ac),
+            [ec.generate_private_key(ec.SECP256R1()).public_key()],
+            1,
+        )
+
+        def verified(rows, _cache):
+            return [_envelope(str(r.id), f"hash-{r.id}") for r in rows], []
+
+        reply = {"result": [{"id": "3"}, {"id": "7"}, {"id": "3"}], "totalItems": "3"}
+        with StubTransport(reply, {}) as transport:
+            with patch.object(service, "_verified_addresses", side_effect=verified):
+                with pytest.raises(IntegrityError, match="address 3 was not returned"):
+                    service.approve(
+                        _reviewed(**{"3": "hash-3", "7": "hash-7"}), _key(), "batch approval"
+                    )
+
+        assert [r.method for r in transport.requests] == ["GET"], "nothing was submitted"
+
     def test_aborts_when_the_verified_read_omits_a_row(self) -> None:
         service = _service()
         api = service._api

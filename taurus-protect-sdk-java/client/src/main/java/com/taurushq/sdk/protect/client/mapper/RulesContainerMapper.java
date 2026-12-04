@@ -420,6 +420,11 @@ public interface RulesContainerMapper {
         try {
             RequestReply.RuleSource p = RequestReply.RuleSource.parseFrom(cellBytes);
             source.setType(RuleSourceType.fromValue(p.getTypeValue()));
+            if (source.getType() == RuleSourceType.UNRECOGNIZED) {
+                // No typed form to re-encode (the encoder refuses this type): keep it verbatim.
+                source.setRaw(cellBytes);
+                return source;
+            }
             ByteString payload = p.getPayload();
             // An empty payload leaves the typed variant unset, as in the other three
             // SDKs: parsing it would materialize a default sub-message, so a caller
@@ -823,14 +828,25 @@ public interface RulesContainerMapper {
     /**
      * Encodes a typed rule source to its serialized cell bytes.
      *
+     * <p>Only a NON-EMPTY {@code raw} is emitted verbatim, as in Go, Python and TypeScript. An
+     * empty one used to be emitted as an empty cell, which decodes as {@code RuleSourceAny}
+     * ("match any source"): a typed restriction set beside it was dropped, widening the rule
+     * in a container that is then signed. A type this SDK does not model has no defined
+     * payload encoding, so it is refused rather than emitted without its payload.
+     *
      * @param s the rule source
      * @return the serialized RuleSource cell
+     * @throws IllegalArgumentException if the source has no raw bytes and an unrecognized type
      */
     default ByteString ruleSourceToBytes(RuleSource s) {
-        if (s.getRaw() != null) {
+        if (s.getRaw() != null && !s.getRaw().isEmpty()) {
             return s.getRaw();
         }
         RuleSourceType type = s.getType() != null ? s.getType() : RuleSourceType.RuleSourceAny;
+        if (type == RuleSourceType.UNRECOGNIZED) {
+            throw new IllegalArgumentException("unknown rule source type: a source of a type this SDK "
+                    + "does not model can only be encoded from its raw bytes");
+        }
         RequestReply.RuleSource.Builder b = RequestReply.RuleSource.newBuilder().setTypeValue(type.getValue());
         byte[] payload = null;
         switch (type) {

@@ -10,6 +10,9 @@
 
 set -euo pipefail
 
+# Minimum Node.js major version; keep in step with "engines" in package.json.
+MIN_NODE_VERSION=22
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
@@ -39,8 +42,8 @@ check_node() {
     fi
 
     NODE_VERSION=$(node -v | cut -d'v' -f2 | cut -d'.' -f1)
-    if [ "$NODE_VERSION" -lt 18 ]; then
-        error "Node.js 18+ is required (found: $(node -v))"
+    if [ "$NODE_VERSION" -lt "$MIN_NODE_VERSION" ]; then
+        error "Node.js $MIN_NODE_VERSION+ is required (found: $(node -v))"
         exit 1
     fi
 
@@ -181,8 +184,8 @@ COMMAND="${1:-}"
 
 
 # Regenerates the generated method index in docs/SERVICES.md from the source, and with
-# --check fails when the docs drift from the code. This repo has no CI, so build.sh is
-# the only place a gate can live: the four SERVICES.md files had accumulated ~100
+# --check fails when the docs drift from the code. The gate lives here, not in a CI file,
+# so it runs the same locally and in CI: the four SERVICES.md files had accumulated ~100
 # documented methods that did not exist, which is worse than missing docs because a
 # reader cannot tell.
 docs() {
@@ -191,6 +194,19 @@ docs() {
         mode="check"
     fi
     "$(dirname "$0")/../scripts/api-surface/generate.sh" typescript "$mode"
+}
+
+# The static-analysis gates: the steps of the CI `gates` job, which calls this, so a local run
+# and CI cannot drift. `npm ci` reinstalls node_modules exactly from the lock file, without
+# dependency install scripts. scripts/gates/docker.sh runs it in a pinned Node image.
+do_gates() {
+    info "Installing dependencies from the lock file (npm ci --ignore-scripts)..."
+    npm ci --ignore-scripts
+    info "Type-checking (tsc --noEmit)..."
+    npx tsc --noEmit
+    do_lint
+    docs --check
+    info "All gates passed"
 }
 
 usage() {
@@ -207,7 +223,9 @@ Commands:
     e2e                Run E2E tests (requires API access)
     e2e-one <pattern>  Run a single E2E test matching pattern
     lint               Run linter
-    generate           Generate OpenAPI and Protobuf code
+    docs [--check]     Regenerate the docs method index (--check: fail on drift)
+    gates              The CI gates: npm ci, tsc --noEmit, lint, docs --check
+    generate          Generate OpenAPI and Protobuf code
     clean              Clean build artifacts
     (default)          Build and run unit tests
     help               Show this help message
@@ -268,6 +286,9 @@ case "$COMMAND" in
         ;;
     "docs")
         docs "${2:-}"
+        ;;
+    "gates")
+        do_gates
         ;;
     "generate")
         install_deps

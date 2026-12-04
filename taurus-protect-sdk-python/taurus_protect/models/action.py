@@ -21,9 +21,9 @@ class ActionTrail:
     """Trail entry for action history."""
 
     id: str = ""
-    user_id: str = ""
     action: str = ""
     status: str = ""
+    comment: str = ""
     timestamp: Optional[datetime] = None
 
 

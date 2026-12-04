@@ -56,4 +56,4 @@ def test_list_audit_trails(client: ProtectClient) -> None:
         print(f"Total items: {pagination.total_items}, HasMore: {pagination.has_more}")
 
     for audit in audits:
-        print(f"Audit: ID={audit.id}, Type={audit.type}, Description={audit.description}")
+        print(f"Audit: ID={audit.id}, Action={audit.action}, Entity={audit.entity}, Details={audit.details}")

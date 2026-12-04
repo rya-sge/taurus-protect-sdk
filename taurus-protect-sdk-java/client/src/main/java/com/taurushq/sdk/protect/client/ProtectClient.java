@@ -372,15 +372,6 @@ public final class ProtectClient implements AutoCloseable {
     }
 
     /**
-     * returns the internal OpenApi client, allowing for raw API access
-     *
-     * @return the internal OpenApiClient
-     */
-    public ApiClient getOpenApiClient() {
-        return openApiClient;
-    }
-
-    /**
      * Gets wallet service.
      *
      * @return the wallet service

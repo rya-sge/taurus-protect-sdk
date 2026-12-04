@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
 from typing import TYPE_CHECKING, Any, List, Optional, Tuple
 
+from taurus_protect._internal.openapi.models.tgvalidatord_fee_payer import TgvalidatordFeePayer
+from taurus_protect._internal.openapi.models.tgvalidatord_fee_payer_envelope import (
+    TgvalidatordFeePayerEnvelope,
+)
+from taurus_protect.errors import (
+    NotFoundError,
+)
 from taurus_protect.models.pagination import (
     PLUS_ROWS,
     Pagination,
@@ -13,7 +19,13 @@ from taurus_protect.models.pagination import (
     resolve_offset,
     resolve_page_size,
 )
-from taurus_protect.models.staking import FeePayer
+from taurus_protect.models.staking import (
+    FeePayer,
+    FeePayerEth,
+    FeePayerEthLocal,
+    FeePayerEthRemote,
+    FeePayerInfo,
+)
 from taurus_protect.services._base import BaseService
 
 if TYPE_CHECKING:
@@ -35,11 +47,11 @@ class FeePayerService(BaseService):
         >>> # List all fee payers
         >>> fee_payers, pagination = client.fee_payers.list(limit=100)
         >>> for fp in fee_payers:
-        ...     print(f"{fp.id}: {fp.address} ({fp.balance})")
+        ...     print(f"{fp.id}: {fp.name} on {fp.blockchain}")
         >>>
         >>> # Get a specific fee payer
         >>> fee_payer = client.fee_payers.get(fee_payer_id="fp-123")
-        >>> print(f"Balance: {fee_payer.balance}")
+        >>> print(fee_payer.fee_payer_info.eth.kind)
     """
 
     def __init__(self, api_client: Any, fee_payers_api: "FeePayersApi") -> None:
@@ -106,10 +118,6 @@ class FeePayerService(BaseService):
             return fee_payers, pagination
 
         except Exception as e:
-            from taurus_protect.errors import APIError
-
-            if isinstance(e, (APIError, ValueError)):
-                raise
             raise self._handle_error(e) from e
 
     def get(self, fee_payer_id: str) -> FeePayer:
@@ -129,71 +137,86 @@ class FeePayerService(BaseService):
 
         Example:
             >>> fee_payer = client.fee_payers.get(fee_payer_id="fp-123")
-            >>> print(f"Address: {fee_payer.address}")
-            >>> print(f"Balance: {fee_payer.balance}")
+            >>> print(f"{fee_payer.name} on {fee_payer.blockchain}")
         """
         self._validate_required(fee_payer_id, "fee_payer_id")
 
         try:
             resp = self._api.fee_payer_service_get_fee_payer(id=fee_payer_id)
 
-            result = getattr(resp, "result", None) or getattr(resp, "fee_payer", resp)
-
-            if result is None:
-                from taurus_protect.errors import NotFoundError
-
-                raise NotFoundError(f"Fee payer {fee_payer_id} not found")
-
-            fee_payer = self._map_fee_payer(result)
+            # The reply's field is ``feepayer``. This read ``result`` / ``fee_payer``, which the
+            # reply does not have, then mapped the reply object itself: it has no id, so every
+            # get raised NotFoundError.
+            fee_payer = self._map_fee_payer(resp.feepayer)
             if fee_payer is None:
-                from taurus_protect.errors import NotFoundError
-
                 raise NotFoundError(f"Fee payer {fee_payer_id} not found")
 
             return fee_payer
 
         except Exception as e:
-            from taurus_protect.errors import APIError, NotFoundError
-
-            if isinstance(e, (APIError, ValueError, NotFoundError)):
-                raise
             raise self._handle_error(e) from e
 
-    def _map_fee_payer(self, dto: Any) -> Optional[FeePayer]:
-        """Map fee payer DTO to FeePayer model."""
-        if dto is None:
+    def _map_fee_payer(self, dto: Optional[TgvalidatordFeePayerEnvelope]) -> Optional[FeePayer]:
+        """Map a generated fee payer envelope (a list row, or a get reply's ``feepayer``).
+
+        Reads only fields the generated envelope has. It used to read ``address``,
+        ``balance``, ``status`` and ``updated_at`` through ``getattr``; the wire has none of
+        them, so they were always empty and ``status`` always read ``"active"``.
+        """
+        if dto is None or not dto.id:
             return None
-
-        fee_payer_id = getattr(dto, "id", None)
-        if not fee_payer_id:
-            return None
-
-        blockchain = getattr(dto, "blockchain", None) or ""
-        network = getattr(dto, "network", None) or ""
-        address = (
-            getattr(dto, "address", None)
-            or getattr(dto, "public_key", None)
-            or getattr(dto, "pubkey", None)
-            or ""
-        )
-
-        balance_raw = getattr(dto, "balance", None)
-        balance = Decimal(str(balance_raw)) if balance_raw is not None else None
-
-        status = getattr(dto, "status", None) or "active"
-        if isinstance(status, bool):
-            status = "active" if status else "disabled"
-
-        created_at = getattr(dto, "created_at", None)
-        updated_at = getattr(dto, "updated_at", None)
-
         return FeePayer(
-            id=str(fee_payer_id),
-            blockchain=str(blockchain),
-            network=str(network),
-            address=str(address),
-            balance=balance,
-            status=str(status),
-            created_at=created_at,
-            updated_at=updated_at,
+            id=dto.id,
+            tenant_id=dto.tenant_id,
+            blockchain=dto.blockchain or "",
+            network=dto.network or "",
+            name=dto.name,
+            created_at=dto.creation_date,
+            fee_payer_info=_fee_payer_info(dto.fee_payer),
         )
+
+
+def _forwarder_kind(value: Any) -> Optional[str]:
+    """The raw wire value of a generated enum: an unknown one keeps its string in ``.value``."""
+    return None if value is None else getattr(value, "value", str(value))
+
+
+def _fee_payer_info(dto: Optional[TgvalidatordFeePayer]) -> Optional[FeePayerInfo]:
+    if dto is None:
+        return None
+    eth = dto.eth
+    return FeePayerInfo(
+        blockchain=dto.blockchain,
+        eth=(
+            None
+            if eth is None
+            else FeePayerEth(
+                kind=eth.kind,
+                local=(
+                    None
+                    if eth.local is None
+                    else FeePayerEthLocal(
+                        address_id=eth.local.address_id,
+                        forwarder_address_id=eth.local.forwarder_address_id,
+                        auto_approve=eth.local.auto_approve,
+                        creator_address_id=eth.local.creator_address_id,
+                        forwarder_kind=_forwarder_kind(eth.local.forwarder_kind),
+                    )
+                ),
+                remote=(
+                    None
+                    if eth.remote is None
+                    else FeePayerEthRemote(
+                        url=eth.remote.url,
+                        username=eth.remote.username,
+                        from_address_id=eth.remote.from_address_id,
+                        forwarder_address=eth.remote.forwarder_address,
+                        forwarder_address_id=eth.remote.forwarder_address_id,
+                        creator_address=eth.remote.creator_address,
+                        creator_address_id=eth.remote.creator_address_id,
+                        forwarder_kind=_forwarder_kind(eth.remote.forwarder_kind),
+                    )
+                ),
+            )
+        ),
+    )

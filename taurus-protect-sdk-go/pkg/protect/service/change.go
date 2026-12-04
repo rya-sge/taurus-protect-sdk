@@ -35,7 +35,7 @@ func (s *ChangeService) GetChange(ctx context.Context, changeID string) (*model.
 	}
 
 	if resp.Result == nil {
-		return nil, fmt.Errorf("change not found")
+		return nil, notFound("change")
 	}
 
 	return mapper.ChangeFromDTO(resp.Result), nil

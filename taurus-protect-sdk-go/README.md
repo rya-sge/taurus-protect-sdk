@@ -14,26 +14,29 @@ A Go SDK for interacting with the Taurus-PROTECT API, providing secure cryptocur
 | [Services Reference](docs/SERVICES.md) | Complete API documentation for all 44 services |
 | [Usage Examples](docs/USAGE_EXAMPLES.md) | Go code examples and common patterns |
 | [Whitelisted Address Verification](docs/WHITELISTED_ADDRESS_VERIFICATION.md) | 6-step verification flow |
+| [Migrating from 1.0 to 1.1](docs/MIGRATION_1.1.md) | Every Go change in 1.1.0 that affects 1.0 code, with a summary table |
 
 ## Quick Start
 
 ### Prerequisites
 
-- Go 1.24 or higher
+- Go 1.26.11 or higher (a supported Go release with current security fixes)
 - Go modules enabled
 
 ### Installation
 
-Install the SDK using Go modules:
+No version of the SDK is tagged yet, so `go get` cannot resolve `v1.1.0` (it would fetch an untagged snapshot of the default branch instead). Clone the repository and point your module at the local copy:
 
 ```bash
-go get github.com/taurushq-io/taurus-protect-sdk/taurus-protect-sdk-go
+git clone https://github.com/taurushq-io/taurus-protect-sdk.git
 ```
 
-Or add to your `go.mod`:
+Then add to your `go.mod`:
 
 ```go
-require github.com/taurushq-io/taurus-protect-sdk/taurus-protect-sdk-go v1.0.0
+require github.com/taurushq-io/taurus-protect-sdk/taurus-protect-sdk-go v1.1.0
+
+replace github.com/taurushq-io/taurus-protect-sdk/taurus-protect-sdk-go => /path/to/taurus-protect-sdk/taurus-protect-sdk-go
 ```
 
 ### Dependencies
@@ -290,8 +293,11 @@ See [Usage Examples](docs/USAGE_EXAMPLES.md) for comprehensive examples.
 # Run unit tests only
 ./build.sh unit
 
-# Run linter (requires golangci-lint)
+# Run golangci-lint (pinned release, fetched on first use; no install needed)
 ./build.sh lint
+
+# Report reachable known vulnerabilities (govulncheck, stdlib included)
+./build.sh vuln
 
 # Code generation (OpenAPI + protobuf)
 ./build.sh generate
@@ -333,4 +339,4 @@ export PROTECT_API_SECRET="your-hex-encoded-secret"
 
 ## License
 
-This code is copyright (c) 2025 Taurus SA. It is released under the [MIT license](./LICENSE).
+This code is copyright (c) 2025 Taurus SA. It is released under the [MIT license](../LICENSE).

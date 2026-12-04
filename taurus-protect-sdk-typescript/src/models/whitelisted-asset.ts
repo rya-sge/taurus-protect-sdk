@@ -200,7 +200,8 @@ export function parseWhitelistedAssetFromJson(
     payload = JSON.parse(jsonPayload) as WhitelistedAssetPayload;
   } catch (error) {
     throw new Error(
-      `Failed to parse whitelist payload: ${error instanceof Error ? error.message : "unknown error"}`
+      `Failed to parse whitelist payload: ${error instanceof Error ? error.message : "unknown error"}`,
+      { cause: error }
     );
   }
 

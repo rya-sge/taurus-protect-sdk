@@ -1,6 +1,7 @@
 package com.taurushq.sdk.protect.client.service;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.taurushq.sdk.protect.client.cache.RulesContainerCache;
 import com.taurushq.sdk.protect.client.mapper.ApiExceptionMapper;
@@ -10,6 +11,7 @@ import com.taurushq.sdk.protect.client.model.AssetAddressV2Result;
 import com.taurushq.sdk.protect.client.model.ContainerIntegrityException;
 import com.taurushq.sdk.protect.client.model.ExcludedWhitelistedAddress;
 import com.taurushq.sdk.protect.client.model.IntegrityException;
+import com.taurushq.sdk.protect.client.testutil.SharedVectors;
 import com.taurushq.sdk.protect.client.testutil.SignedWhitelist;
 import com.taurushq.sdk.protect.client.testutil.StubTransport;
 import com.taurushq.sdk.protect.openapi.ApiClient;
@@ -17,7 +19,9 @@ import com.taurushq.sdk.protect.openapi.auth.CryptoTPV1;
 import com.taurushq.sdk.protect.proto.v1.RequestReply;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestFactory;
 
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
@@ -67,6 +71,10 @@ class AssetHoldersVerificationTest {
     private final Map<String, JsonObject> managed = new HashMap<>();
     /** What the whitelisted-address reader returns, by id. */
     private final Map<String, JsonObject> whitelisted = new HashMap<>();
+    /** When set, what the managed-address reader returns verbatim and in order, so a row can repeat. */
+    private List<JsonObject> managedReply;
+    /** When set, what the whitelisted-address reader returns verbatim and in order. */
+    private List<JsonObject> whitelistedReply;
     private boolean noHsmKey;
     private int managedStatus = 200;
     private StubTransport stub;
@@ -133,13 +141,19 @@ class AssetHoldersVerificationTest {
 
     /** Makes the managed-address reader return id with an HSM signature over signedAddress. */
     private void manage(final String id, final String address, final String signedAddress) throws Exception {
+        managed.put(id, managedRow(id, address, signedAddress));
+    }
+
+    /** A managed-address row for id with an HSM signature over signedAddress. */
+    private JsonObject managedRow(final String id, final String address, final String signedAddress)
+            throws Exception {
         JsonObject row = new JsonObject();
         row.addProperty("id", id);
         row.addProperty("address", address);
         row.addProperty("signature", CryptoTPV1.calculateBase64Signature(hsm.getPrivate(),
                 signedAddress.getBytes(StandardCharsets.UTF_8)));
         row.addProperty("status", "confirmed");
-        managed.put(id, row);
+        return row;
     }
 
     /**
@@ -166,10 +180,14 @@ class AssetHoldersVerificationTest {
         stub = StubTransport.replying()
                 .route(HOLDERS, r -> holdersReply())
                 .route(RULES, r -> rulesReply())
-                .route(MANAGED, managedStatus, r -> managedStatus == 200
-                        ? SignedWhitelist.page(managed, r.values("addressIds"))
-                        : "{\"code\":13,\"message\":\"unavailable\"}")
-                .route(WHITELIST, r -> SignedWhitelist.page(whitelisted, r.values("ids")));
+                .route(MANAGED, managedStatus, r -> managedStatus != 200
+                        ? "{\"code\":13,\"message\":\"unavailable\"}"
+                        : managedReply != null
+                        ? SignedWhitelist.page(managedReply, String.valueOf(managedReply.size()))
+                        : SignedWhitelist.page(managed, r.values("addressIds")))
+                .route(WHITELIST, r -> whitelistedReply != null
+                        ? SignedWhitelist.page(whitelistedReply, String.valueOf(whitelistedReply.size()))
+                        : SignedWhitelist.page(whitelisted, r.values("ids")));
         ApiClient client = stub.client();
         ApiExceptionMapper mapper = new ApiExceptionMapper();
         List<PublicKey> superAdminKeys = signedWhitelist.superAdminKeys();
@@ -465,5 +483,71 @@ class AssetHoldersVerificationTest {
         ApiException e = assertThrows(ApiException.class, this::query);
         assertEquals(503, e.getCode());
         assertFalse(stub.requestsTo(MANAGED).isEmpty());
+    }
+
+    // --- the shared vectors (scripts/resources/asset-holder-vectors.json) -------------
+
+    /**
+     * The asset-holder contract shared by the four SDKs. Each case gets a fresh fixture, since
+     * the fields above are reset only before a {@code @Test}, not before a dynamic test.
+     */
+    @TestFactory
+    List<DynamicTest> sharedVectors() {
+        JsonObject doc = SharedVectors.load("asset-holder-vectors.json", "repeated_reread", 4);
+        List<DynamicTest> tests = new ArrayList<>();
+        for (JsonElement e : doc.getAsJsonArray("repeated_reread")) {
+            final JsonObject vector = e.getAsJsonObject();
+            tests.add(DynamicTest.dynamicTest(vector.get("description").getAsString(), () -> runVector(vector)));
+        }
+        return tests;
+    }
+
+    private void runVector(final JsonObject vector) throws Exception {
+        setUp();
+        holders.clear();
+        managedReply = null;
+        whitelistedReply = null;
+        boolean internal = "internal".equals(vector.get("kind").getAsString());
+        assertTrue(internal || "whitelisted".equals(vector.get("kind").getAsString()), vector.toString());
+        for (JsonElement h : vector.getAsJsonArray("holders")) {
+            String address = h.getAsJsonObject().get("address").getAsString();
+            String id = h.getAsJsonObject().get("id").getAsString();
+            holders.add(internal ? holder(address, INTERNAL, id, null) : holder(address, WHITELISTED, null, id));
+        }
+        List<JsonObject> reread = new ArrayList<>();
+        for (JsonElement r : vector.getAsJsonArray("reread")) {
+            JsonObject row = r.getAsJsonObject();
+            String id = row.get("id").getAsString();
+            boolean valid = row.get("valid").getAsBoolean();
+            if (internal) {
+                String address = row.get("address").getAsString();
+                reread.add(managedRow(id, address, valid ? address : "not " + address));
+            } else {
+                reread.add(signedWhitelist.row(id, !valid));
+            }
+        }
+        if (internal) {
+            managedReply = reread;
+        } else {
+            whitelistedReply = reread;
+        }
+
+        AssetAddressV2Result result = query();
+
+        JsonObject expect = vector.getAsJsonObject("expect");
+        List<String> wantKept = new ArrayList<>();
+        for (JsonElement k : expect.getAsJsonArray("kept")) {
+            wantKept.add(k.getAsString() + ":true");
+        }
+        assertEquals(wantKept, kept(result));
+        JsonArray wantExcluded = expect.getAsJsonArray("excluded");
+        assertEquals(wantExcluded.size(), result.getExcludedUnverified().size(),
+                result.getExcludedUnverified().toString());
+        for (int i = 0; i < wantExcluded.size(); i++) {
+            JsonObject want = wantExcluded.get(i).getAsJsonObject();
+            ExcludedWhitelistedAddress got = result.getExcludedUnverified().get(i);
+            assertEquals(want.get("id").getAsString(), got.getId());
+            assertTrue(got.getReason().contains(want.get("reason_contains").getAsString()), got.getReason());
+        }
     }
 }

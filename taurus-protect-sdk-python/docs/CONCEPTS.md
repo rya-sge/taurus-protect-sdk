@@ -436,7 +436,8 @@ opaque base64 strings: pass them back verbatim.
 ```python
 cursor = None
 while True:
-    requests, page = client.requests.list(page_size=100, cursor=cursor)
+    result = client.requests.list(page_size=100, cursor=cursor)
+    requests, page = result.requests, result.pagination
     for request in requests:
         print(request.id)
     if not page.has_more:

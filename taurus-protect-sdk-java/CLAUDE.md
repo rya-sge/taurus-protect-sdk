@@ -8,7 +8,8 @@
 ./build.sh unit      # Unit tests only
 ./build.sh build     # Compile only
 ./build.sh verify    # Full verification (compile + test + static analysis)
-./build.sh lint      # SpotBugs, PMD, Checkstyle
+./build.sh lint      # install, then Checkstyle, PMD, SpotBugs on -pl client (JDK 21; refuses >= 25)
+./build.sh gates     # the CI gates job: lint + docs --check (../scripts/gates/docker.sh java: in Docker)
 ./build.sh generate  # OpenAPI + protobuf code generation
 ./build.sh clean     # Clean artifacts
 ./build.sh install   # Fast local install (skip checks)
@@ -18,7 +19,7 @@
 
 **Single test:** `./build.sh unit-one ClassName#methodName` (e.g., `RequestServiceTest#testApprove`)
 
-**Build/test without `mvn clean` (this environment):** `./build.sh` runs `mvn clean compile` first, and `clean` fails deleting the large generated `proto/target/classes/.../proto/v1` dir (owned by the dev user — not a permission issue, the delete just chokes). `build.sh` also needs `java` on **PATH**, not just `JAVA_HOME`. Iterate against the already-installed `proto`/`openapi` `1.0-SNAPSHOT` artifacts in `~/.m2` instead:
+**Build/test without `mvn clean` (this environment):** `./build.sh` runs `mvn clean compile` first, and `clean` fails deleting the large generated `proto/target/classes/.../proto/v1` dir (owned by the dev user — not a permission issue, the delete just chokes). `build.sh` also needs `java` on **PATH**, not just `JAVA_HOME`. Iterate against the already-installed `proto`/`openapi` `1.1.0` artifacts in `~/.m2` instead:
 ```bash
 export JAVA_HOME=/workspace/java/jdk-17.0.19+10 && export PATH="$JAVA_HOME/bin:$PATH"
 mvn test -o -pl client -Dspotbugs.skip=true -Dpmd.skip=true -Dcheckstyle.skip=true            # whole client suite
@@ -664,6 +665,15 @@ size is unset — sends the first page with `Pagination.DEFAULT_PAGE_SIZE`. It u
 BusinessRuleResult result = client.getBusinessRuleService().getBusinessRules(20, null);
 result = client.getBusinessRuleService().getBusinessRules(20, result.getPage().getNextCursor());
 ```
+
+### `ProtectClient.getOpenApiClient()` was removed — do not re-add raw access
+
+Deprecated then removed 2026-12-02: raw access to the generated client skips every verification the
+services do (reason for users: `docs/SDK_OVERVIEW.md`, "Raw API access was removed").
+`ProtectClientTest.noPublicMethodReturnsTheGeneratedClient` fails if any public `ProtectClient`
+method returns `ApiClient` again, under any name. Tests that need the client read the private field
+through `ProtectClientTest.openApiClientOf(client)` (reflection) — not a package-private getter, which
+a caller could reach by declaring a class in the same package.
 
 ### ProtectClient Secret Cleanup — Validate Reflection Targets
 
